@@ -1,0 +1,53 @@
+# main ব্রাঞ্চে কোড আপডেট হলেই নিজে থেকে দুটো APK তৈরি হয়:
+#   jatriqo-apk         → যাত্রীর অ্যাপ (app/)
+#   jatriqo-driver-apk  → চালকের অ্যাপ (driver/)
+# Actions ট্যাব থেকে "Run workflow" চেপেও চালানো যায়।
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'driver/**'
+      - 'shared/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      # একটা অ্যাপ আটকে গেলেও অন্যটা বানানো চলবে
+      fail-fast: false
+      matrix:
+        include:
+          - folder: app
+            artifact: jatriqo-apk
+          - folder: driver
+            artifact: jatriqo-driver-apk
+    defaults:
+      run:
+        working-directory: ${{ matrix.folder }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.folder }}/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
