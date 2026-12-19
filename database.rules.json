@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "driverLocations": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.driver === true",
+        ".validate": "newData.hasChildren(['lat', 'lng', 'at']) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('at').val() === now"
+      }
+    }
+  }
+}

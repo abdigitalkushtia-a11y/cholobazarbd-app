@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// কড়া নিয়ম: যা স্পষ্টভাবে অনুমতি দেওয়া নেই, তা সব বন্ধ।
+// অ্যাডমিন চেনা হয় লগইন টোকেনের "admin" দাবি (custom claim) দিয়ে, যা শুধু Cloud Function বসাতে পারে।
+// টাকা, ভাড়া, রাইডের অবস্থা, চালকের অনুমোদন: এগুলো শুধু Cloud Function বদলায়, অ্যাপ নিজে না।
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    // শুধু এই ঘরগুলোই বদলানো হচ্ছে কি না
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // যাত্রী/ব্যবহারকারীর প্রোফাইল: নিজেরটা নিজে দেখবে, শুধু নাম আর ছবি বদলাতে পারবে
+    match /users/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['name', 'photoUrl', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60;
+      allow update: if isMe(uid)
+        && onlyChanges(['name', 'photoUrl'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60;
+      allow delete: if false;
+    }
+
+    // চালকের তথ্য: চালক নিজে আর অ্যাডমিন দেখবে।
+    // অনুমোদন (status), পাওনা (due), আটকানো (blocked) শুধু সার্ভার বদলাবে।
+    match /drivers/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে। তৈরি ও বদল শুধু Cloud Function দিয়ে।
+    match /rides/{rideId} {
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.riderId == request.auth.uid
+                           || resource.data.driverId == request.auth.uid));
+      allow write: if false;
+    }
+
+    // ভাড়ার রেট ও অন্যান্য সেটিং: লগইন করা সবাই পড়বে, বদলাবে শুধু অ্যাডমিন
+    match /settings/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // বাকি সব বন্ধ
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

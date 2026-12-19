@@ -1,0 +1,245 @@
+import 'package:flutter/material.dart';
+
+import 'strings.dart';
+
+/// রং
+const kGreen = Color(0xFF0B7A5E);
+const kGreenLight = Color(0xFFE6F3EE);
+const kInk = Color(0xFF1D2B26);
+const kMuted = Color(0xFF5B6B65);
+const kGround = Color(0xFFF4F6F3);
+const kLine = Color(0xFFD5DED8);
+const kDark = Color(0xFF0F1F1A);
+const kDarkCard = Color(0xFF1A2E28);
+const kRed = Color(0xFFB3261E);
+
+/// ফন্টটা shared অংশে রাখা, তাই নামের আগে package-এর ঠিকানা লাগে
+const kFont = 'packages/jatriqo_shared/HindSiliguri';
+
+/// [dark] = চালকের অ্যাপের গাঢ় থিম
+ThemeData buildTheme({bool dark = false}) {
+  return ThemeData(
+    useMaterial3: true,
+    fontFamily: kFont,
+    colorScheme: ColorScheme.fromSeed(seedColor: kGreen, primary: kGreen, surface: kGround),
+    scaffoldBackgroundColor: dark ? kDark : kGround,
+  );
+}
+
+/// নিচে ছোট একটা বার্তা দেখায় (ডেমোতে যেসব কাজ আসলে হয় না, তার জন্য)
+void showDemoNote(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(text, style: const TextStyle(fontFamily: kFont, fontSize: 15)),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ));
+}
+
+/// বড় সবুজ বাটন
+class PrimaryButton extends StatelessWidget {
+  const PrimaryButton(this.label, {super.key, required this.onTap, this.color = kGreen});
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: color,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFamily: kFont),
+        ),
+        onPressed: onTap,
+        child: Text(label),
+      ),
+    );
+  }
+}
+
+/// সাদা কার্ড
+class CardBox extends StatelessWidget {
+  const CardBox({super.key, required this.child, this.color = Colors.white, this.padding = 16});
+  final Widget child;
+  final Color color;
+  final double padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(padding),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+      child: child,
+    );
+  }
+}
+
+/// নিচের সাদা শিট (ম্যাপের ওপর)
+class BottomSheetBox extends StatelessWidget {
+  const BottomSheetBox({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
+}
+
+/// ছোট গোল পেছনে যাওয়ার বাটন
+class BackCircle extends StatelessWidget {
+  const BackCircle({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: S.back,
+        icon: const Icon(Icons.arrow_back, color: kInk),
+        onPressed: onTap,
+      ),
+    );
+  }
+}
+
+/// আঁকা ম্যাপ। ডেমোতে আসল ম্যাপের বদলে এটা দেখানো হয়।
+class DemoMap extends StatelessWidget {
+  const DemoMap({super.key, this.showRoute = false, this.bike, this.label, this.dark = false});
+  final bool showRoute;
+  final Offset? bike; // 0–1 অনুপাতে বাইকের অবস্থান
+  final String? label;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(child: CustomPaint(painter: _MapPainter(showRoute, bike, dark))),
+        if (label != null)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 28,
+            child: CardBox(
+              padding: 12,
+              child: Text(label!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MapPainter extends CustomPainter {
+  _MapPainter(this.showRoute, this.bike, this.dark);
+  final bool showRoute;
+  final Offset? bike;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.drawRect(Offset.zero & size, Paint()..color = dark ? const Color(0xFF17302A) : const Color(0xFFE3EBE5));
+
+    // নদী (গড়াই)
+    final river = Path()
+      ..moveTo(-10, h * 0.78)
+      ..cubicTo(w * 0.25, h * 0.68, w * 0.4, h * 0.9, w * 0.65, h * 0.75)
+      ..cubicTo(w * 0.8, h * 0.66, w * 0.95, h * 0.7, w + 10, h * 0.67);
+    canvas.drawPath(
+      river,
+      Paint()
+        ..color = dark ? const Color(0xFF1F4A55) : const Color(0xFFB9D7E8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 22,
+    );
+
+    // রাস্তা
+    final road = Paint()
+      ..color = dark ? const Color(0xFF24433A) : Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(w * 0.13, -10), Offset(w * 0.26, h + 10), road..strokeWidth = 12);
+    canvas.drawLine(Offset(-10, h * 0.34), Offset(w + 10, h * 0.43), road..strokeWidth = 14);
+    canvas.drawLine(Offset(w * 0.62, -10), Offset(w * 0.72, h + 10), road..strokeWidth = 9);
+    canvas.drawLine(Offset(-10, h * 0.58), Offset(w + 10, h * 0.54), road..strokeWidth = 7);
+
+    final start = Offset(w * 0.23, h * 0.62);
+    final end = Offset(w * 0.67, h * 0.22);
+
+    if (showRoute) {
+      final route = Path()
+        ..moveTo(start.dx, start.dy)
+        ..lineTo(w * 0.2, h * 0.38)
+        ..lineTo(w * 0.655, h * 0.415)
+        ..lineTo(end.dx, end.dy);
+      canvas.drawPath(
+        route,
+        Paint()
+          ..color = kGreen
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+      final rect = Rect.fromCenter(center: end, width: 20, height: 20);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), Paint()..color = kInk);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
+
+    // আমার অবস্থান
+    final me = dark ? Offset(w * 0.5, h * 0.4) : start;
+    final meColor = dark ? const Color(0xFF7FD3B5) : kGreen;
+    canvas.drawCircle(me, 26, Paint()..color = meColor.withValues(alpha: 0.18));
+    canvas.drawCircle(me, 9, Paint()..color = meColor);
+    canvas.drawCircle(
+      me,
+      9,
+      Paint()
+        ..color = dark ? kDark : Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+
+    // চালকের বাইক
+    if (bike != null) {
+      final b = Offset(w * bike!.dx, h * bike!.dy);
+      canvas.drawCircle(b, 15, Paint()..color = kInk);
+      canvas.drawCircle(
+        b,
+        15,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+      canvas.drawCircle(b, 4, Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MapPainter old) =>
+      old.showRoute != showRoute || old.bike != bike || old.dark != dark;
+}

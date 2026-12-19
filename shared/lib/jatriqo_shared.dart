@@ -1,0 +1,7 @@
+/// Jatriqo-র যাত্রী আর চালকের অ্যাপ দুটোই এই অংশ ব্যবহার করে।
+/// এখানে কিছু বদলালে দুই অ্যাপেই বদলাবে।
+library;
+
+export 'src/language_screen.dart';
+export 'src/strings.dart';
+export 'src/ui.dart';

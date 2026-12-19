@@ -1,0 +1,23 @@
+{
+  "name": "jatriqo-functions",
+  "private": true,
+  "description": "Jatriqo-র Cloud Functions (সিঙ্গাপুর, asia-southeast1)",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "24"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

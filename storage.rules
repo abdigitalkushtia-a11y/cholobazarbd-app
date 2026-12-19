@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// চালকের কাগজ (NID, লাইসেন্স, ছবি): চালক নিজে শুধু আপলোড করতে পারবে, দেখতে পারবে শুধু অ্যাডমিন।
+// প্রোফাইল ছবি: নিজে আপলোড করবে, লগইন করা সবাই দেখতে পারবে (চালকের ছবি যাত্রী দেখবে)।
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function isImageOrPdf() {
+      return request.resource.contentType.matches('image/.*')
+        || request.resource.contentType == 'application/pdf';
+    }
+
+    match /driverDocs/{uid}/{fileName} {
+      allow read: if isAdmin();
+      // নতুন ফাইল আপলোড, সর্বোচ্চ ৫ MB; পুরোনো ফাইল চালক মুছতে বা বদলাতে পারবে না
+      allow create: if isMe(uid) && isImageOrPdf() && request.resource.size < 5 * 1024 * 1024;
+      allow update, delete: if isAdmin();
+    }
+
+    match /profilePhotos/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow write: if isMe(uid)
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size < 2 * 1024 * 1024;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
