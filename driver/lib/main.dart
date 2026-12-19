@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'driver_screens.dart';
+import 'driver_state.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // আগে বেছে নেওয়া ভাষা মনে রাখার জন্য
+  final prefs = await SharedPreferences.getInstance();
+  runApp(DriverApp(DriverState(prefs)));
+}
+
+class DriverApp extends StatefulWidget {
+  const DriverApp(this.d, {super.key});
+  final DriverState d;
+
+  @override
+  State<DriverApp> createState() => _DriverAppState();
+}
+
+class _DriverAppState extends State<DriverApp> {
+  DriverState get d => widget.d;
+
+  @override
+  void dispose() {
+    d.dispose();
+    super.dispose();
+  }
+
+  Widget _screen() {
+    switch (d.screen) {
+      case DriverScreenId.language:
+        return LanguageScreen(appName: S.driverAppName, dark: true, onChoose: d.setLanguage);
+      case DriverScreenId.home:
+        return DriverHomeScreen(d);
+      case DriverScreenId.trip:
+        return DriverTripScreen(d);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: d,
+      builder: (context, _) {
+        return MaterialApp(
+          title: S.driverAppName,
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(dark: true),
+          // ফোনের নিজস্ব লেখাগুলোও (যেমন কপি/পেস্ট মেনু) বেছে নেওয়া ভাষায় দেখাবে
+          locale: Locale(d.bangla ? 'bn' : 'en'),
+          supportedLocales: const [Locale('bn'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: PopScope(
+            // ফোনের ব্যাক বাটন চাপলে হোমে ফিরবে
+            canPop: d.screen == DriverScreenId.home || d.screen == DriverScreenId.language,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) d.go(DriverScreenId.home);
+            },
+            child: Scaffold(
+              backgroundColor: kDark,
+              body: SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 430),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: KeyedSubtree(key: ValueKey('${d.screen}-${d.bangla}'), child: _screen()),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
