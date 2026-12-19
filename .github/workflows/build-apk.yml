@@ -24,8 +24,10 @@ jobs:
         include:
           - folder: app
             artifact: jatriqo-apk
+            apk: Jatriqo.apk
           - folder: driver
             artifact: jatriqo-driver-apk
+            apk: Jatriqo-Driver.apk
     defaults:
       run:
         working-directory: ${{ matrix.folder }}
@@ -46,8 +48,11 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release
 
+      # app-release.apk-এর নাম বদলে Jatriqo.apk / Jatriqo-Driver.apk করা
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/${{ matrix.apk }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.folder }}/build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ matrix.folder }}/build/app/outputs/flutter-apk/${{ matrix.apk }}
           retention-days: 30
