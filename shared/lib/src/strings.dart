@@ -122,6 +122,15 @@ class S {
   static String get rideFinished => _t('রাইড শেষ হয়েছে', 'Ride completed');
   static String get rateDriver => _t('চালককে রেটিং দিন', 'Rate your driver');
   static String stars(int n) => _t('${digits(n)} তারা', '${digits(n)} ${n == 1 ? 'star' : 'stars'}');
+  static String ratingLabel(int n) => switch (n) {
+    1 => _t('খুব খারাপ', 'Very bad'),
+    2 => _t('খারাপ', 'Bad'),
+    3 => _t('মোটামুটি', 'Okay'),
+    4 => _t('ভালো', 'Good'),
+    5 => _t('চমৎকার', 'Excellent'),
+    _ => '',
+  };
+  static String totalFareWith(String pay) => _t('মোট ভাড়া · $pay', 'Total fare · $pay');
 
   // ---------- পার্সেল ----------
   static String get sendParcel => _t('পার্সেল পাঠান', 'Send a parcel');
@@ -132,6 +141,7 @@ class S {
   static String get phoneHint => _t('০১XXXXXXXXX', '01XXXXXXXXX');
   static String get estimatedCharge => _t('আনুমানিক চার্জ', 'Estimated charge');
   static String get findRider => _t('রাইডার খুঁজুন', 'Find a rider');
+  static String get chargeCash => _t('আনুমানিক চার্জ · নগদ', 'Estimated charge · Cash');
 
   // ---------- ফুড ----------
   static String get deliveryTo => _t('ডেলিভারি: ', 'Delivery: ') + myArea;
@@ -150,6 +160,14 @@ class S {
   static String get stepCooking => _t('খাবার তৈরি হচ্ছে', 'Food is being prepared');
   static String get stepOnTheWay => _t('রাইডার খাবার নিয়ে আসছেন', 'Rider is on the way');
   static String get stepDelivered => _t('পৌঁছে গেছে', 'Delivered');
+  static String removeFromCart(String item) => _t('$item একটা কমান', 'Remove one $item');
+  static String get deliveryAddress => _t('ডেলিভারি ঠিকানা', 'Delivery address');
+  static String get foodWord => _t('খাবার', 'Food');
+  static String get arrivingIn => _t('আনুমানিক পৌঁছাবে', 'Arriving in about');
+  static String get thirtyMin => _t('৩০ মিনিট', '30 min');
+  static String orderInfo(int total, String pay) =>
+      _t('অর্ডার নং ১০২৪ · ${taka(total)} $pay', 'Order no. 1024 · ${taka(total)} $pay');
+  static List<String> get stepTimes => [_t('২:১০', '2:10'), _t('২:১২', '2:12'), '', ''];
 
   // ---------- চালক মোড ----------
   static String get driverMode => _t('চালক মোড', 'Driver mode');

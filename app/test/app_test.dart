@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -6,6 +7,10 @@ import 'package:cholobazarbd/main.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 Future<AppState> _start(WidgetTester tester, Map<String, Object> saved) async {
+  // সাধারণ ফোনের মাপ (৩৬০ x ৮০০)
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(saved);
   final app = AppState(await SharedPreferences.getInstance());
   await tester.pumpWidget(CholoBazarBDApp(app));
@@ -41,5 +46,54 @@ void main() {
     S.bangla = false;
     expect(taka(95), '৳95');
     expect(toAsciiDigits('৪৮২৭'), '4827');
+  });
+
+  testWidgets('কার্টে খাবার বাড়ানো-কমানো যায়, অর্ডারে মোট ঠিক থাকে', (tester) async {
+    final app = await _start(tester, {'language': 'en'});
+    app.go(Screen.food);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(S.addToCart(foods[0].name)));
+    await tester.pump();
+    await tester.tap(find.byTooltip(S.addToCart(foods[0].name)));
+    await tester.pump();
+    expect(app.countOf(foods[0]), 2);
+    await tester.tap(find.byTooltip(S.removeFromCart(foods[0].name)));
+    await tester.pump();
+    expect(app.cartItems, 1);
+    expect(app.cartTotal, foods[0].price);
+
+    app.go(Screen.cart);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text(S.placeOrder(foods[0].price + 30)));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.ordered);
+    expect(app.lastOrderTotal, foods[0].price + 30);
+    expect(app.cartItems, 0);
+  });
+
+  testWidgets('কার্টের শেষ খাবার কমালে তালিকায় ফেরে', (tester) async {
+    final app = await _start(tester, {'language': 'en'});
+    app.addFood(foods[1]);
+    app.go(Screen.cart);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(S.removeFromCart(foods[1].name)));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.food);
+  });
+
+  testWidgets('রাইড শেষে তারা দিলে শব্দ দেখায়, পার্সেল পাতা ঠিক খোলে', (tester) async {
+    final app = await _start(tester, {'language': 'en'});
+    app.go(Screen.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(S.stars(4)));
+    await tester.pump();
+    expect(app.rating, 4);
+    expect(find.text(S.ratingLabel(4)), findsOneWidget);
+
+    app.go(Screen.parcel);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text(S.chargeCash), findsOneWidget);
   });
 }

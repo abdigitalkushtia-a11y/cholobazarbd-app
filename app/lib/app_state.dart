@@ -32,11 +32,7 @@ class FoodItem {
   String get shop => S.bangla ? shopBn : shopEn;
 }
 
-const vehicles = [
-  Vehicle('bike', 95, 3, 1),
-  Vehicle('auto', 120, 5, 3),
-  Vehicle('car', 220, 8, 4),
-];
+const vehicles = [Vehicle('bike', 95, 3, 1), Vehicle('auto', 120, 5, 3), Vehicle('car', 220, 8, 4)];
 
 const payMethodIds = ['cash', 'bkash', 'nagad'];
 
@@ -69,9 +65,20 @@ class AppState extends ChangeNotifier {
   String vehicleId = 'bike';
   String pay = 'cash';
   int rating = 0;
-  int cartItems = 0;
-  int cartTotal = 0;
+
+  /// কার্ট: কোন খাবার (foods তালিকার ক্রম) কয়টা
+  final Map<int, int> cart = {};
+
+  /// শেষ অর্ডারের তথ্য (অর্ডারের অবস্থার পাতায় দেখানোর জন্য)
+  int lastOrderTotal = 0;
+  String lastOrderShop = '';
+  int lastOrderItems = 0;
+
   Timer? _timer;
+
+  int get cartItems => cart.values.fold(0, (a, b) => a + b);
+  int get cartTotal => cart.entries.fold(0, (a, e) => a + foods[e.key].price * e.value);
+  int countOf(FoodItem f) => cart[foods.indexOf(f)] ?? 0;
 
   bool get bangla => S.bangla;
   Vehicle get vehicle => vehicles.firstWhere((v) => v.id == vehicleId);
@@ -116,14 +123,29 @@ class AppState extends ChangeNotifier {
   }
 
   void addFood(FoodItem f) {
-    cartItems++;
-    cartTotal += f.price;
+    final i = foods.indexOf(f);
+    cart[i] = (cart[i] ?? 0) + 1;
     notifyListeners();
   }
 
-  void placeOrder() {
-    cartItems = 0;
-    cartTotal = 0;
+  void removeFood(FoodItem f) {
+    final i = foods.indexOf(f);
+    final n = (cart[i] ?? 0) - 1;
+    if (n <= 0) {
+      cart.remove(i);
+    } else {
+      cart[i] = n;
+    }
+    // কার্ট খালি হলে কার্টের পাতা থেকে খাবারের তালিকায় ফেরো
+    if (cart.isEmpty && screen == Screen.cart) screen = Screen.food;
+    notifyListeners();
+  }
+
+  void placeOrder(int total) {
+    lastOrderTotal = total;
+    lastOrderItems = cartItems;
+    lastOrderShop = cart.isEmpty ? '' : foods[cart.keys.first].shop;
+    cart.clear();
     go(Screen.ordered);
   }
 

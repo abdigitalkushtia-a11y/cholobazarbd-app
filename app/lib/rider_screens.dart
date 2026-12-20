@@ -356,7 +356,7 @@ class FareScreen extends StatelessWidget {
                                 Expanded(
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    child: _PayChip(id, app.pay == id, () => app.choosePay(id)),
+                                    child: PayChip(id, app.pay == id, () => app.choosePay(id)),
                                   ),
                                 ),
                             ],
@@ -519,8 +519,8 @@ class _VehicleTile extends StatelessWidget {
 }
 
 /// পেমেন্টের ছোট বোতাম: নগদ / bKash / Nagad
-class _PayChip extends StatelessWidget {
-  const _PayChip(this.id, this.selected, this.onTap);
+class PayChip extends StatelessWidget {
+  const PayChip(this.id, this.selected, this.onTap, {super.key});
   final String id;
   final bool selected;
   final VoidCallback onTap;
@@ -1103,10 +1103,7 @@ class RideScreen extends StatelessWidget {
             const Icon(Icons.two_wheeler, color: kInk, size: 22),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                '${app.vehicle.name} · ${app.payName}',
-                style: const TextStyle(fontSize: 15, color: kInk),
-              ),
+              child: Text('${app.vehicle.name} · ${app.payName}', style: const TextStyle(fontSize: 15, color: kInk)),
             ),
             Text(
               taka(app.vehicle.fare),
@@ -1127,44 +1124,98 @@ class DoneScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-      child: Column(
-        children: [
-          const CircleAvatar(
-            radius: 42,
-            backgroundColor: kGreen,
-            child: Icon(Icons.check, color: Colors.white, size: 44),
-          ),
-          const SizedBox(height: 16),
-          Text(S.rideFinished, style: _title),
-          Text(
-            taka(app.vehicle.fare),
-            style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
-          ),
-          Text('${app.payName} · ${S.tripInfo}', style: _muted),
-          const SizedBox(height: 28),
-          Text(S.rateDriver, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
             children: [
-              for (var i = 1; i <= 5; i++)
-                IconButton(
-                  tooltip: S.stars(i),
-                  iconSize: 40,
-                  onPressed: () => app.rate(i),
-                  icon: Icon(
-                    Icons.star_rounded,
-                    color: i <= app.rating ? const Color(0xFFE0A100) : const Color(0xFFC9D2CD),
-                  ),
+              const Center(
+                child: CircleAvatar(
+                  radius: 34,
+                  backgroundColor: kGreen,
+                  child: Icon(Icons.check_rounded, color: Colors.white, size: 40),
                 ),
+              ),
+              const SizedBox(height: 10),
+              Text(S.rideFinished, textAlign: TextAlign.center, style: _title),
+              const SizedBox(height: 16),
+
+              // মোট ভাড়া
+              CardBox(
+                child: Column(
+                  children: [
+                    Text(S.totalFareWith(app.payName), style: _muted),
+                    Text(
+                      taka(app.vehicle.fare),
+                      style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // কোথা থেকে কোথায়
+              const _RouteSummary(),
+              const SizedBox(height: 12),
+
+              // চালক আর রেটিং
+              CardBox(
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: const Color(0xFFD2E2D6),
+                      child: Text(
+                        S.driverInitial,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kGreen),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      S.driverName,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                    ),
+                    Text(S.bikePlate, style: _muted),
+                    const SizedBox(height: 10),
+                    Text(
+                      S.rateDriver,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 1; i <= 5; i++)
+                          IconButton(
+                            tooltip: S.stars(i),
+                            iconSize: 40,
+                            onPressed: () => app.rate(i),
+                            icon: Icon(
+                              Icons.star_rounded,
+                              color: i <= app.rating ? const Color(0xFFE0A100) : const Color(0xFFC9D2CD),
+                            ),
+                          ),
+                      ],
+                    ),
+                    // তারা বাছলে একটা শব্দ দেখায়, যেমন "ভালো"
+                    SizedBox(
+                      height: 22,
+                      child: Text(
+                        S.ratingLabel(app.rating),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kGreen),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          const Spacer(),
-          PrimaryButton(S.done, onTap: () => app.go(Screen.home)),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: PrimaryButton(S.done, onTap: () => app.go(Screen.home)),
+        ),
+      ],
     );
   }
 }
@@ -1178,55 +1229,134 @@ class ParcelScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     InputDecoration deco(String hint) => InputDecoration(
       hintText: hint,
+      isDense: true,
       filled: true,
       fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: kLine),
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: kLine),
       ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: kGreen, width: 1.5),
+      ),
     );
-    const label = TextStyle(fontWeight: FontWeight.w600);
-    return ListView(
-      padding: const EdgeInsets.all(20),
+    const label = TextStyle(fontSize: 13, color: kMuted);
+    const value = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk);
+
+    return Column(
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: BackCircle(onTap: () => app.go(Screen.home)),
-        ),
-        const SizedBox(height: 12),
-        Text(S.sendParcel, style: _title),
-        const SizedBox(height: 16),
-        Text(S.from, style: label),
-        const SizedBox(height: 6),
-        TextFormField(initialValue: S.myArea, decoration: deco('')),
-        const SizedBox(height: 14),
-        Text(S.to, style: label),
-        const SizedBox(height: 6),
-        TextField(decoration: deco(S.receiverAddress)),
-        const SizedBox(height: 14),
-        Text(S.receiverPhone, style: label),
-        const SizedBox(height: 6),
-        TextField(keyboardType: TextInputType.phone, decoration: deco(S.phoneHint)),
-        const SizedBox(height: 16),
-        CardBox(
-          child: Row(
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
             children: [
-              Expanded(child: Text(S.estimatedCharge, style: const TextStyle(fontSize: 16))),
-              Text(taka(60), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Row(
+                children: [
+                  BackCircle(onTap: () => app.go(Screen.home)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(S.sendParcel, style: _title)),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // কোথা থেকে → কোথায় (রাইডের মতো রুট-দাগ)
+              CardBox(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: kGreen,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: kGreenLight, width: 2),
+                            ),
+                          ),
+                          Container(width: 2, height: 52, color: kLine),
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(color: kInk, borderRadius: BorderRadius.circular(2)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(S.from, style: label),
+                          Text(S.myArea, style: value),
+                          const SizedBox(height: 14),
+                          Text(S.to, style: label),
+                          const SizedBox(height: 4),
+                          TextField(decoration: deco(S.receiverAddress)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // প্রাপকের ফোন
+              CardBox(
+                child: Row(
+                  children: [
+                    const Icon(Icons.call_rounded, color: kGreen),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(S.receiverPhone, style: label),
+                          const SizedBox(height: 4),
+                          TextField(keyboardType: TextInputType.phone, decoration: deco(S.phoneHint)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // চার্জ
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: kGreenLight, borderRadius: BorderRadius.circular(16)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.inventory_2_rounded, color: kGreen),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(S.chargeCash, style: const TextStyle(fontSize: 15, color: kInk)),
+                    ),
+                    Text(
+                      taka(60),
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
-        PrimaryButton(
-          S.findRider,
-          onTap: () {
-            app.chooseVehicle('bike');
-            app.findDriver();
-          },
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: PrimaryButton(
+            S.findRider,
+            onTap: () {
+              app.chooseVehicle('bike');
+              app.findDriver();
+            },
+          ),
         ),
       ],
     );
