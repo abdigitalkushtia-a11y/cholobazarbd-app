@@ -1,6 +1,6 @@
 # main ব্রাঞ্চে কোড আপডেট হলেই নিজে থেকে দুটো APK তৈরি হয়:
-#   jatriqo-apk         → যাত্রীর অ্যাপ (app/)
-#   jatriqo-driver-apk  → চালকের অ্যাপ (driver/)
+#   cholobazarbd-apk         → যাত্রীর অ্যাপ (app/)     → ভেতরে CholoBazarBD.apk
+#   cholobazarbd-driver-apk  → চালকের অ্যাপ (driver/)  → ভেতরে CholoBazarBD-Driver.apk
 # Actions ট্যাব থেকে "Run workflow" চেপেও চালানো যায়।
 name: Build APK
 
@@ -20,24 +20,29 @@ jobs:
     strategy:
       # একটা অ্যাপ আটকে গেলেও অন্যটা বানানো চলবে
       fail-fast: false
+      # দুই অ্যাপ একসাথে না, একটার পর একটা বানাবে।
+      # একসাথে বানালে সার্ভার "Too Many Requests" (429) দিয়ে আটকে দেয়।
+      max-parallel: 1
       matrix:
         include:
           - folder: app
-            artifact: jatriqo-apk
-            apk: Jatriqo.apk
+            artifact: cholobazarbd-apk
+            apk: CholoBazarBD.apk
           - folder: driver
-            artifact: jatriqo-driver-apk
-            apk: Jatriqo-Driver.apk
+            artifact: cholobazarbd-driver-apk
+            apk: CholoBazarBD-Driver.apk
     defaults:
       run:
         working-directory: ${{ matrix.folder }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+          # আগেরবার নামানো জিনিস মনে রাখবে, প্রতিবার নতুন করে নামাতে হবে না
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -46,9 +51,33 @@ jobs:
 
       - run: flutter --version
       - run: flutter pub get
-      - run: flutter build apk --release
 
-      # app-release.apk-এর নাম বদলে Jatriqo.apk / Jatriqo-Driver.apk করা
+      # স্থায়ী সই: GitHub Secrets থেকে সইয়ের ফাইল তৈরি (ফাইলটা কোডে বা রিপোজিটরিতে থাকে না)
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_BASE64 বা KEYSTORE_PASSWORD Secret পাওয়া যায়নি। Settings → Secrets and variables → Actions-এ যোগ করুন।"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cholobazarbd.jks"
+          echo "CHOLOBAZARBD_KEYSTORE=$RUNNER_TEMP/cholobazarbd.jks" >> "$GITHUB_ENV"
+
+      # নেটওয়ার্কের সাময়িক সমস্যায় আটকালে ১ মিনিট অপেক্ষা করে আবার চেষ্টা (মোট ৩ বার)
+      - name: Build APK (৩ বার পর্যন্ত চেষ্টা)
+        env:
+          CHOLOBAZARBD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          for i in 1 2 3; do
+            if flutter build apk --release; then exit 0; fi
+            echo "চেষ্টা $i ব্যর্থ হলো, ৬০ সেকেন্ড পর আবার চেষ্টা হবে"
+            sleep 60
+          done
+          exit 1
+
+      # app-release.apk-এর নাম বদলে CholoBazarBD.apk / CholoBazarBD-Driver.apk করা
       - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/${{ matrix.apk }}
 
       - uses: actions/upload-artifact@v4
