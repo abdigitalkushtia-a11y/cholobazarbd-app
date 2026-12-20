@@ -31,7 +31,7 @@ class AdminApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Jatriqo Admin',
+      title: 'Cholo Bazar BD Admin',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -60,7 +60,7 @@ class _AdminHomeState extends State<AdminHome> {
       children: [
         const Padding(
           padding: EdgeInsets.fromLTRB(12, 8, 12, 16),
-          child: Text('Jatriqo Admin',
+          child: Text('Cholo Bazar BD Admin',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
         ),
         for (var i = 0; i < sections.length; i++)
@@ -118,7 +118,7 @@ class _AdminHomeState extends State<AdminHome> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Text('Jatriqo Admin', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('Cholo Bazar BD Admin', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       drawer: Drawer(backgroundColor: Colors.white, child: SafeArea(child: _menu(closeDrawer: true))),
       body: body,

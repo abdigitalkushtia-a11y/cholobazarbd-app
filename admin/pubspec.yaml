@@ -1,5 +1,5 @@
-name: jatriqo_admin
-description: "Jatriqo অ্যাডমিন প্যানেল"
+name: cholobazarbd_admin
+description: "Cholo Bazar BD অ্যাডমিন প্যানেল"
 publish_to: 'none'
 version: 0.1.0+1
 

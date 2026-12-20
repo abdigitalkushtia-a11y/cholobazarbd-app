@@ -1,7 +1,7 @@
 {
-  "name": "jatriqo-functions",
+  "name": "cholobazarbd-functions",
   "private": true,
-  "description": "Jatriqo-র Cloud Functions (সিঙ্গাপুর, asia-southeast1)",
+  "description": "Cholo Bazar BD-র Cloud Functions (সিঙ্গাপুর, asia-southeast1)",
   "main": "lib/index.js",
   "engines": {
     "node": "24"

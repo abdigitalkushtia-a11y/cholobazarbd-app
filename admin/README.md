@@ -1,3 +1,3 @@
-# Jatriqo Admin
+# Cholo Bazar BD Admin
 
-Jatriqo-র অ্যাডমিন প্যানেল (Flutter Web)। এখন শুধু কাঠামো, আসল কাজ ধাপ ৬-এ।
+Cholo Bazar BD-র অ্যাডমিন প্যানেল (Flutter Web)। এখন শুধু কাঠামো, আসল কাজ ধাপ ৬-এ।

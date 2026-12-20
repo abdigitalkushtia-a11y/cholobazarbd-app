@@ -1,10 +1,10 @@
-# Jatriqo
+# Cholo Bazar BD
 
 রাইড, ফুড আর পার্সেল সেবা, শুরু কুষ্টিয়ায়। প্রজেক্টের সব সিদ্ধান্ত [CLAUDE.md](CLAUDE.md)-তে লেখা।
 
 ## ফোল্ডার
-- `app/` — যাত্রীর অ্যাপ **Jatriqo** (Flutter, Android), বাংলা ও ইংরেজি।
-- `driver/` — চালকের অ্যাপ **Jatriqo Driver** (Flutter, Android), বাংলা ও ইংরেজি, গাঢ় থিম।
+- `app/` — যাত্রীর অ্যাপ **Cholo Bazar BD** (Flutter, Android), বাংলা ও ইংরেজি।
+- `driver/` — চালকের অ্যাপ **Cholo Bazar BD Driver** (Flutter, Android), বাংলা ও ইংরেজি, গাঢ় থিম।
 - `shared/` — দুই অ্যাপের সাধারণ অংশ: রং, বাটন, আঁকা ম্যাপ, অনুবাদের তালিকা, ফন্ট।
 - `admin/` — অ্যাডমিন প্যানেল (Flutter Web)। এখন শুধু কাঠামো, আসল কাজ ধাপ ৬-এ।
 - `functions/` — Cloud Functions (TypeScript, সিঙ্গাপুর অঞ্চল)। এখন শুধু একটা পরীক্ষার ফাংশন।
@@ -17,8 +17,8 @@
 1. সব ফাইল GitHub রিপোজিটরির main ব্রাঞ্চে রাখুন।
 2. Actions ট্যাবে "Build APK" নিজে থেকে চলবে (না চললে Run workflow চাপুন)।
 3. সবুজ টিক এলে রানটায় ঢুকে নিচের Artifacts থেকে নামান:
-   - `jatriqo-apk` → যাত্রীর ফোনে
-   - `jatriqo-driver-apk` → চালকের ফোনে
+   - `cholobazarbd-apk` → যাত্রীর ফোনে
+   - `cholobazarbd-driver-apk` → চালকের ফোনে
 
 ## অনুবাদ
 দুই অ্যাপের সব লেখা `shared/lib/src/strings.dart` ফাইলে, প্রতিটার বাংলা আর ইংরেজি পাশাপাশি।

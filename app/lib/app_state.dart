@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 /// অ্যাপের সব স্ক্রিন
 enum Screen { language, home, fare, search, track, ride, done, parcel, food, cart, ordered }

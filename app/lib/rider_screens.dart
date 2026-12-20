@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
 
@@ -24,11 +24,18 @@ class HomeScreen extends StatelessWidget {
           left: 12,
           right: 12,
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _FloatingPill(
-                child: const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: JatriqoWordmark(size: 28)),
+              // ছোট পর্দায় নাম জায়গা না পেলে শেষে "…" দেখাবে, ভেঙে যাবে না
+              Flexible(
+                child: _FloatingPill(
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: CholoBazarBDWordmark(size: 28),
+                  ),
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               _FloatingPill(
                 onTap: () => app.go(Screen.language),
                 child: Padding(

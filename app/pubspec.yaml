@@ -1,5 +1,5 @@
-name: jatriqo
-description: "Jatriqo: যাত্রীর অ্যাপ — রাইড, ফুড ও পার্সেল (কুষ্টিয়া)"
+name: cholobazarbd
+description: "Cholo Bazar BD: যাত্রীর অ্যাপ — রাইড, ফুড ও পার্সেল (কুষ্টিয়া)"
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -12,7 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   shared_preferences: ^2.5.6
-  jatriqo_shared:
+  cholobazarbd_shared:
     path: ../shared
 
 dev_dependencies:

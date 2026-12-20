@@ -4,8 +4,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// স্থায়ী সই (signing key): GitHub Actions গোপন তথ্য (Secrets) থেকে এই দুটো দেয়।
+// না থাকলে (যেমন নিজের কম্পিউটারে পরীক্ষা) অস্থায়ী debug সই ব্যবহার হয়।
+val releaseKeystore: String? = System.getenv("CHOLOBAZARBD_KEYSTORE")
+val releasePassword: String? = System.getenv("CHOLOBAZARBD_KEYSTORE_PASSWORD")
+val hasReleaseKey = !releaseKeystore.isNullOrEmpty() && !releasePassword.isNullOrEmpty()
+
 android {
-    namespace = "com.jatriqo.app"
+    namespace = "com.cholobazarbd.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +22,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.jatriqo.app"
+        applicationId = "com.cholobazarbd.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +35,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseKeystore!!)
+                storePassword = releasePassword
+                keyAlias = "cholobazarbd"
+                keyPassword = releasePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 }

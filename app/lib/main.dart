@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_state.dart';
@@ -11,18 +11,18 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // আগে বেছে নেওয়া ভাষা মনে রাখার জন্য
   final prefs = await SharedPreferences.getInstance();
-  runApp(JatriqoApp(AppState(prefs)));
+  runApp(CholoBazarBDApp(AppState(prefs)));
 }
 
-class JatriqoApp extends StatefulWidget {
-  const JatriqoApp(this.app, {super.key});
+class CholoBazarBDApp extends StatefulWidget {
+  const CholoBazarBDApp(this.app, {super.key});
   final AppState app;
 
   @override
-  State<JatriqoApp> createState() => _JatriqoAppState();
+  State<CholoBazarBDApp> createState() => _CholoBazarBDAppState();
 }
 
-class _JatriqoAppState extends State<JatriqoApp> {
+class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
   AppState get app => widget.app;
 
   @override

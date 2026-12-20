@@ -1,11 +1,11 @@
 {
-    "name": "Jatriqo",
-    "short_name": "Jatriqo",
+    "name": "Cholo Bazar BD",
+    "short_name": "Cholo Bazar BD",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Jatriqo যাত্রীর অ্যাপ",
+    "description": "Cholo Bazar BD যাত্রীর অ্যাপ",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

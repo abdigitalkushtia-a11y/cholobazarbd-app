@@ -1,5 +1,5 @@
-name: jatriqo_shared
-description: "Jatriqo-র যাত্রী আর চালকের অ্যাপের সাধারণ অংশ: রং, বাটন, ম্যাপ, অনুবাদ"
+name: cholobazarbd_shared
+description: "Cholo Bazar BD-র যাত্রী আর চালকের অ্যাপের সাধারণ অংশ: রং, বাটন, ম্যাপ, অনুবাদ"
 publish_to: 'none'
 version: 0.1.0
 

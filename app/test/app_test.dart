@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:jatriqo/app_state.dart';
-import 'package:jatriqo/main.dart';
-import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:cholobazarbd/app_state.dart';
+import 'package:cholobazarbd/main.dart';
+import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 Future<AppState> _start(WidgetTester tester, Map<String, Object> saved) async {
   SharedPreferences.setMockInitialValues(saved);
   final app = AppState(await SharedPreferences.getInstance());
-  await tester.pumpWidget(JatriqoApp(app));
+  await tester.pumpWidget(CholoBazarBDApp(app));
   await tester.pumpAndSettle();
   return app;
 }

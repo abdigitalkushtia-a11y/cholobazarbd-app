@@ -14,7 +14,7 @@ const kDarkCard = Color(0xFF1A2E28);
 const kRed = Color(0xFFB3261E);
 
 /// ফন্টটা shared অংশে রাখা, তাই নামের আগে package-এর ঠিকানা লাগে
-const kFont = 'packages/jatriqo_shared/HindSiliguri';
+const kFont = 'packages/cholobazarbd_shared/HindSiliguri';
 
 /// [dark] = চালকের অ্যাপের গাঢ় থিম
 ThemeData buildTheme({bool dark = false}) {

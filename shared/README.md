@@ -1,4 +1,4 @@
-# jatriqo_shared
+# cholobazarbd_shared
 
 যাত্রীর অ্যাপ (`app/`) আর চালকের অ্যাপ (`driver/`) দুটোই এই অংশ ব্যবহার করে:
 

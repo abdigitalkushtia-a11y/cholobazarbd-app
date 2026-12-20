@@ -23,8 +23,8 @@ class S {
   static String _t(String bn, String en) => bangla ? bn : en;
 
   // ---------- সাধারণ ----------
-  static String get appName => 'Jatriqo';
-  static String get driverAppName => 'Jatriqo Driver';
+  static String get appName => 'Cholo Bazar BD';
+  static String get driverAppName => 'Cholo Bazar BD Driver';
   static String get back => _t('পেছনে যান', 'Go back');
   static String get cancel => _t('বাতিল করুন', 'Cancel');
   static String get done => _t('শেষ করুন', 'Done');

@@ -1,11 +1,11 @@
 {
-    "name": "Jatriqo Admin",
-    "short_name": "Jatriqo Admin",
+    "name": "Cholo Bazar BD Admin",
+    "short_name": "Cholo Bazar BD Admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Jatriqo অ্যাডমিন প্যানেল",
+    "description": "Cholo Bazar BD অ্যাডমিন প্যানেল",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
