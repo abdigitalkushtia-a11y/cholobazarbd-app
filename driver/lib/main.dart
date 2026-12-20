@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'driver_pages.dart';
 import 'driver_screens.dart';
 import 'driver_state.dart';
 
@@ -38,6 +39,18 @@ class _DriverAppState extends State<DriverApp> {
         return DriverHomeScreen(d);
       case DriverScreenId.trip:
         return DriverTripScreen(d);
+      case DriverScreenId.rate:
+        return DriverRateScreen(d);
+      case DriverScreenId.earnings:
+        return EarningsPage(d);
+      case DriverScreenId.history:
+        return HistoryPage(d);
+      case DriverScreenId.profile:
+        return ProfilePage(d);
+      case DriverScreenId.commission:
+        return CommissionPage(d);
+      case DriverScreenId.notices:
+        return NoticesPage(d);
     }
   }
 
@@ -55,10 +68,11 @@ class _DriverAppState extends State<DriverApp> {
           supportedLocales: const [Locale('bn'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: PopScope(
-            // ফোনের ব্যাক বাটন চাপলে হোমে ফিরবে
+            // ফোনের ব্যাক বাটন চাপলে হোমে ফিরবে। রাইড চলার সময় ব্যাক কাজ করবে না।
             canPop: d.screen == DriverScreenId.home || d.screen == DriverScreenId.language,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) d.go(DriverScreenId.home);
+              final inRide = d.screen == DriverScreenId.trip || d.screen == DriverScreenId.rate;
+              if (!didPop && !inRide) d.go(DriverScreenId.home);
             },
             child: Scaffold(
               backgroundColor: kDark,

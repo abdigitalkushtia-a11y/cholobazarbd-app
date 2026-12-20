@@ -283,26 +283,6 @@ class _Service extends StatelessWidget {
   }
 }
 
-/// ম্যাপের ওপর নিচের শিটওয়ালা স্ক্রিনের কাঠামো
-class _MapLayout extends StatelessWidget {
-  const _MapLayout({required this.map, required this.sheet});
-  final Widget map;
-  final List<Widget> sheet;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(child: map),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SingleChildScrollView(child: BottomSheetBox(children: sheet)),
-        ),
-      ],
-    );
-  }
-}
-
 /// ২. ভাড়া দেখা ও বুকিং
 class FareScreen extends StatelessWidget {
   const FareScreen(this.app, {super.key});
@@ -982,24 +962,160 @@ class RideScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _MapLayout(
+    return _SheetOverMap(
       map: DemoMap(showRoute: true, bike: const Offset(0.4, 0.4), label: S.onTheWay),
-      sheet: [
-        Text(S.rideInProgress, style: _title),
-        Text(S.rideEta, style: _muted),
-        const SizedBox(height: 14),
-        CardBox(
-          color: kGround,
-          child: Row(
+      content: [
+        // শিরোনাম আর "লাইভ" চিহ্ন
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                S.rideInProgress,
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk),
+              ),
+            ),
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: kGreen,
+                shape: BoxShape.circle,
+                border: Border.all(color: kGreenLight, width: 3),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // কত সময় আর কত পথ বাকি, সাথে অগ্রগতির দাগ
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: kGreenLight, borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text('${app.vehicle.name} · ${app.payName}', style: const TextStyle(fontSize: 16))),
-              Text(taka(app.vehicle.fare), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Icon(Icons.access_time_rounded, color: kGreen, size: 22),
+                  const SizedBox(width: 8),
+                  Text(
+                    S.minutesLeft,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen, height: 1.1),
+                  ),
+                  const Spacer(),
+                  Text(
+                    S.distanceLeft,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kInk),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(S.rideEta, style: const TextStyle(fontSize: 13, color: kMuted)),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: const LinearProgressIndicator(
+                  value: 0.4,
+                  minHeight: 8,
+                  color: kGreen,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      S.pickupPlace,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: kMuted),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      S.dropPlace,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        PrimaryButton(S.arrived, onTap: () => app.go(Screen.done)),
+        const SizedBox(height: 12),
+
+        // চালক (ছোট করে) আর কল বাটন
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          decoration: BoxDecoration(color: kGround, borderRadius: BorderRadius.circular(16)),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: const Color(0xFFD2E2D6),
+                child: Text(
+                  S.driverInitial,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kGreen),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      S.driverName,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
+                    ),
+                    Text(
+                      S.bikePlate,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, color: kMuted),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filledTonal(
+                style: IconButton.styleFrom(
+                  backgroundColor: kGreenLight,
+                  foregroundColor: kGreen,
+                  minimumSize: const Size(48, 48),
+                ),
+                tooltip: S.call,
+                onPressed: () => showDemoNote(context, S.callNote),
+                icon: const Icon(Icons.call_rounded),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // গাড়ি, পেমেন্ট আর ভাড়া
+        Row(
+          children: [
+            const Icon(Icons.two_wheeler, color: kInk, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${app.vehicle.name} · ${app.payName}',
+                style: const TextStyle(fontSize: 15, color: kInk),
+              ),
+            ),
+            Text(
+              taka(app.vehicle.fare),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
+            ),
+          ],
+        ),
       ],
+      footer: [PrimaryButton(S.arrived, onTap: () => app.go(Screen.done))],
     );
   }
 }

@@ -2,13 +2,123 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'driver_state.dart';
 
-const _darkLabel = TextStyle(fontSize: 14, color: Color(0xFFA9B8B2));
-const _softWhite = Color(0xFFD3DDD9);
+// চালকের গাঢ় থিমের রং
+const kSoftWhite = Color(0xFFD3DDD9);
+const kDarkMuted = Color(0xFFA9B8B2);
+const kMint = Color(0xFF7FD3B5);
+const kDarkLine = Color(0xFF2A4A40);
+const kGo = Color(0xFF1E8F6E);
+const kAmber = Color(0xFFE0A100);
+const kSoftRed = Color(0xFFF09595);
 
-/// ১. চালকের হোম: অনলাইন/অফলাইন, আজকের আয়, নতুন রিকোয়েস্ট
+/// গাঢ় কার্ড
+class DarkCard extends StatelessWidget {
+  const DarkCard({super.key, required this.child, this.padding = 14, this.onTap});
+  final Widget child;
+  final double padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: kDarkCard,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(padding: EdgeInsets.all(padding), child: child),
+      ),
+    );
+  }
+}
+
+/// Google Maps খুলে রাস্তা দেখায় (জায়গার নাম দিয়ে খোঁজে, কোনো খরচ নেই)
+Future<void> openMapsTo(BuildContext context, String place) async {
+  final url = Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '$place, Kushtia'});
+  var ok = false;
+  try {
+    ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    ok = false;
+  }
+  if (!ok && context.mounted) showDemoNote(context, S.mapsFailed);
+}
+
+class MapsButton extends StatelessWidget {
+  const MapsButton(this.place, {super.key});
+  final String place;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: kMint,
+          side: const BorderSide(color: kDarkLine, width: 1.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        onPressed: () => openMapsTo(context, place),
+        icon: const Icon(Icons.navigation_rounded, size: 20),
+        label: Text(S.openMaps, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+}
+
+/// ওপরে পেছনে যাওয়ার বাটন আর শিরোনাম (আয়, ইতিহাস ইত্যাদি পাতায়)
+class DarkHeader extends StatelessWidget {
+  const DarkHeader(this.title, {super.key, required this.onBack});
+  final String title;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: S.back,
+          style: IconButton.styleFrom(backgroundColor: kDarkCard, minimumSize: const Size(44, 44)),
+          onPressed: onBack,
+          icon: const Icon(Icons.arrow_back_rounded, color: kSoftWhite),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: Colors.white),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// ছোট গোল অক্ষর-ছবি
+class Initial extends StatelessWidget {
+  const Initial(this.letter, {super.key, this.radius = 22});
+  final String letter;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: kDarkLine,
+      child: Text(
+        letter,
+        style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700, color: kMint),
+      ),
+    );
+  }
+}
+
+/// ১. চালকের হোম: অনলাইন/অফলাইন, আয়, কমিশন, মেনু, নতুন রিকোয়েস্ট
 class DriverHomeScreen extends StatelessWidget {
   const DriverHomeScreen(this.d, {super.key});
   final DriverState d;
@@ -19,77 +129,223 @@ class DriverHomeScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        // নাম আর ভাষা বাটন
         Row(
           children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(S.driverAppName, style: _darkLabel),
-                Text(S.driverName,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white)),
-              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(S.driverAppName, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                  Text(
+                    S.driverName,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                ],
+              ),
             ),
-            // ভাষা বদলানোর বাটন
             IconButton(
               tooltip: S.changeLanguage,
               style: IconButton.styleFrom(backgroundColor: kDarkCard, minimumSize: const Size(44, 44)),
               onPressed: () => d.go(DriverScreenId.language),
-              icon: const Icon(Icons.translate, color: _softWhite),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: d.online ? const Color(0xFF1E8F6E) : kMuted,
-                minimumSize: const Size(0, 44),
-              ),
-              onPressed: d.toggleOnline,
-              child: Text(d.online ? S.online : S.offline,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              icon: const Icon(Icons.translate, color: kSoftWhite),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: _Stat(S.todayEarnings, taka(d.earnings))),
-          const SizedBox(width: 10),
-          Expanded(child: _Stat(S.todayRides, S.rideCount(d.ridesToday))),
-        ]),
-        const SizedBox(height: 16),
-        const SizedBox(
-          height: 200,
-          child: ClipRRect(
-            borderRadius: BorderRadius.all(Radius.circular(16)),
-            child: DemoMap(dark: true),
+
+        // অনলাইন/অফলাইন সুইচ
+        DarkCard(
+          onTap: d.toggleOnline,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      d.online ? S.online : S.offline,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: d.online ? kMint : kSoftWhite),
+                    ),
+                    Text(
+                      d.online ? S.onlineHint : S.offlineHint,
+                      style: const TextStyle(fontSize: 13, color: kDarkMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: d.online,
+                onChanged: (_) => d.toggleOnline(),
+                activeThumbColor: Colors.white,
+                activeTrackColor: kGo,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
+
+        // আজকের আয় আর রাইড (চাপলে বিস্তারিত পাতা)
+        Row(
+          children: [
+            Expanded(child: _Stat(S.todayEarnings, taka(d.earnings), () => d.go(DriverScreenId.earnings))),
+            const SizedBox(width: 10),
+            Expanded(child: _Stat(S.todayRides, S.rideCount(d.ridesToday), () => d.go(DriverScreenId.history))),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // কমিশন পাওনা (চাপলে কমিশনের পাতা)
+        CommissionCard(d, onTap: () => d.go(DriverScreenId.commission)),
+        const SizedBox(height: 10),
+
+        // মেনু
+        Row(
+          children: [
+            _MenuTile(Icons.account_balance_wallet_rounded, S.menuEarnings, () => d.go(DriverScreenId.earnings)),
+            _MenuTile(Icons.history_rounded, S.menuHistory, () => d.go(DriverScreenId.history)),
+            _MenuTile(Icons.campaign_rounded, S.menuNotices, () => d.go(DriverScreenId.notices)),
+            _MenuTile(Icons.person_rounded, S.menuProfile, () => d.go(DriverScreenId.profile)),
+          ],
+        ),
+        const SizedBox(height: 14),
+
         if (showRequest)
           _RequestCard(d)
-        else
-          CardBox(
-            color: kDarkCard,
-            child: Column(children: [
-              Text(
+        else ...[
+          const SizedBox(
+            height: 170,
+            child: ClipRRect(borderRadius: BorderRadius.all(Radius.circular(16)), child: DemoMap(dark: true)),
+          ),
+          const SizedBox(height: 12),
+          DarkCard(
+            child: Column(
+              children: [
+                Text(
                   !d.online
                       ? S.offlineNote
+                      : d.lastRideCancelled
+                      ? S.noShowDone
                       : d.requestMissed
-                          ? S.missedNote
-                          : S.waitingNote,
+                      ? S.missedNote
+                      : S.waitingNote,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: _softWhite)),
-              const SizedBox(height: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2A4A40), minimumSize: const Size(0, 44)),
-                onPressed: d.showNewRequest,
-                child: Text(S.showRequestDemo),
-              ),
-            ]),
+                  style: const TextStyle(fontSize: 15, color: kSoftWhite),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kDarkLine, minimumSize: const Size(0, 44)),
+                  onPressed: d.showNewRequest,
+                  child: Text(S.showRequestDemo),
+                ),
+              ],
+            ),
           ),
+        ],
       ],
     );
   }
 }
 
-/// নতুন রিকোয়েস্টের কার্ড, ১৫ সেকেন্ডের উল্টো গণনাসহ
+class _Stat extends StatelessWidget {
+  const _Stat(this.label, this.value, this.onTap);
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DarkCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// কমিশন পাওনা আর সীমার দাগ। সীমার কাছে গেলে দাগ লাল হয়।
+class CommissionCard extends StatelessWidget {
+  const CommissionCard(this.d, {super.key, this.onTap});
+  final DriverState d;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final part = (d.commissionDue / d.commissionLimit).clamp(0.0, 1.0);
+    return DarkCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(S.commissionDue, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+              ),
+              Text(S.limitOf(d.commissionLimit), style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+            ],
+          ),
+          Text(
+            taka(d.commissionDue),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: part,
+              minHeight: 6,
+              color: part > 0.8 ? const Color(0xFFE57368) : kAmber,
+              backgroundColor: kDark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  const _MenuTile(this.icon, this.label, this.onTap);
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: DarkCard(
+          padding: 10,
+          onTap: onTap,
+          child: Column(
+            children: [
+              Icon(icon, color: kMint, size: 24),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kSoftWhite),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// নতুন রিকোয়েস্ট: বড় গোল ঘড়িতে ১৫ সেকেন্ড উল্টো গোনা
 class _RequestCard extends StatefulWidget {
   const _RequestCard(this.d);
   final DriverState d;
@@ -124,81 +380,145 @@ class _RequestCardState extends State<_RequestCard> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
-    final urgent = left <= 5;
-    return CardBox(
-      padding: 18,
+    final ring = left <= 5 ? const Color(0xFFE57368) : kMint;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: kDarkCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kGo, width: 1.5),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Expanded(
-              child: Text(S.newRequest,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: kGreen)),
+          Text(
+            S.newRequest,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+          ),
+          const SizedBox(height: 12),
+
+          // গোল ঘড়ি
+          SizedBox.square(
+            dimension: 84,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CircularProgressIndicator(
+                  value: left / requestSeconds,
+                  strokeWidth: 7,
+                  color: ring,
+                  backgroundColor: kDark,
+                ),
+                Center(
+                  child: Text(
+                    digits(left),
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: ring),
+                  ),
+                ),
+              ],
             ),
-            Text(S.seconds(left),
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: urgent ? kRed : kInk)),
-          ]),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: left / requestSeconds,
-              minHeight: 6,
-              color: urgent ? kRed : kGreen,
-              backgroundColor: kGreenLight,
+          ),
+          const SizedBox(height: 4),
+          Text(S.secondsLeft, style: const TextStyle(fontSize: 12, color: kDarkMuted)),
+          const SizedBox(height: 12),
+
+          // কোথা থেকে কোথায়
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: kDark, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlaceLine(kMint, S.pickupPlace, round: true),
+                const SizedBox(height: 6),
+                PlaceLine(Colors.white, S.dropPlace, round: false),
+                const SizedBox(height: 8),
+                Text(S.requestDistance, style: const TextStyle(fontSize: 12, color: kDarkMuted)),
+              ],
             ),
           ),
           const SizedBox(height: 10),
-          Text(S.requestFare, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk)),
-          const SizedBox(height: 6),
-          Text(S.requestRoute, style: const TextStyle(fontSize: 15, color: kInk)),
-          Text(S.requestDistance, style: const TextStyle(fontSize: 13, color: kMuted)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(S.fareCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+              ),
+              Text(
+                taka(demoFare),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
-              child: SizedBox(
-                height: 52,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: d.rejectRequest,
-                  child: Text(S.reject,
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 56,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: kDarkLine, width: 1.5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: d.rejectRequest,
+                    child: Text(
+                      S.reject,
                       maxLines: 1,
                       softWrap: false,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kSoftRed),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(flex: 2, child: PrimaryButton(S.accept, onTap: d.acceptRequest)),
-          ]),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: PrimaryButton(S.accept, color: kGo, onTap: d.acceptRequest),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value);
-  final String label;
-  final String value;
+/// জায়গার এক লাইন: শুরুর জায়গা গোল চিহ্ন, গন্তব্য চৌকো চিহ্ন
+class PlaceLine extends StatelessWidget {
+  const PlaceLine(this.color, this.text, {super.key, required this.round});
+  final Color color;
+  final String text;
+  final bool round;
 
   @override
   Widget build(BuildContext context) {
-    return CardBox(
-      color: kDarkCard,
-      padding: 14,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFFA9B8B2))),
-        Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
-      ]),
+    return Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            shape: round ? BoxShape.circle : BoxShape.rectangle,
+            borderRadius: round ? null : BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// ২. চলমান রাইড: যাত্রীর কাছে যাওয়া, পিন দিয়ে শুরু, রাইড শেষ
+/// ২. চলমান রাইড: যাত্রীর কাছে যাওয়া → অপেক্ষা ও পিন → রাইড চলছে
 class DriverTripScreen extends StatefulWidget {
   const DriverTripScreen(this.d, {super.key});
   final DriverState d;
@@ -209,29 +529,53 @@ class DriverTripScreen extends StatefulWidget {
 
 class _DriverTripScreenState extends State<DriverTripScreen> {
   final pin = TextEditingController();
+  Timer? ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    // অপেক্ষার সময় প্রতি সেকেন্ডে বদলায়
+    ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (widget.d.tripStep == TripStep.waiting && mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
+    ticker?.cancel();
     pin.dispose();
     super.dispose();
   }
 
-  void _next() {
-    final d = widget.d;
+  void _start() {
     // যাত্রীর পিন না মিললে রাইড শুরু হবে না
-    if (d.tripStep == 0 && toAsciiDigits(pin.text.trim()) != demoPin) {
+    if (toAsciiDigits(pin.text.trim()) != demoPin) {
       showDemoNote(context, S.pinMismatch(demoPin));
       return;
     }
     pin.clear();
     FocusScope.of(context).unfocus();
-    d.tripNext();
+    widget.d.startRide();
+  }
+
+  static String _clock(Duration t) {
+    final m = t.inMinutes;
+    final s = (t.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
   }
 
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
-    final pickup = d.tripStep == 0;
+    final step = d.tripStep;
+    final riding = step == TripStep.riding;
+
+    final title = switch (step) {
+      TripStep.toPickup => S.goingToPassenger,
+      TripStep.waiting => S.waitingForPassenger,
+      TripStep.riding => S.rideInProgress,
+    };
+
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -240,55 +584,331 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           constraints: BoxConstraints(minHeight: box.maxHeight - 40),
           child: IntrinsicHeight(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(S.driverAppName, style: _darkLabel),
-                Text(pickup ? S.goingToPassenger : S.rideInProgress,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
-                Text(pickup ? S.pickupInfo : S.destinationInfo, style: const TextStyle(fontSize: 15, color: _softWhite)),
-                const SizedBox(height: 16),
-                const SizedBox(
-                  height: 180,
+                SizedBox(
+                  height: step == TripStep.waiting ? 120 : 170,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.all(Radius.circular(16)),
-                    child: DemoMap(dark: true, showRoute: true),
+                    borderRadius: const BorderRadius.all(Radius.circular(16)),
+                    child: DemoMap(dark: true, showRoute: true, bike: riding ? const Offset(0.4, 0.4) : null),
                   ),
                 ),
-                const SizedBox(height: 16),
-                CardBox(
-                  color: kDarkCard,
-                  child: Row(children: [
-                    Expanded(child: Text(S.passenger, style: const TextStyle(fontSize: 16, color: Colors.white))),
-                    Text(S.tripFare,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
-                  ]),
-                ),
-                const SizedBox(height: 16),
-                if (pickup) ...[
-                  Text(S.enterPin, style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: pin,
-                    keyboardType: TextInputType.number,
-                    maxLength: 4,
-                    style: const TextStyle(fontSize: 20, letterSpacing: 4),
-                    decoration: InputDecoration(
-                      hintText: S.pinHint,
-                      filled: true,
-                      fillColor: Colors.white,
-                      counterText: '',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
                     ),
-                  ),
+                    if (riding)
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: const BoxDecoration(color: kMint, shape: BoxShape.circle),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (!riding) ...[
+                  _PassengerCard(onCall: () => showDemoNote(context, S.callPassengerNote)),
+                  const SizedBox(height: 12),
                 ],
+                ..._stepBody(d, step),
                 const Spacer(),
                 const SizedBox(height: 16),
-                PrimaryButton(pickup ? S.startWithPin : S.endRide, color: const Color(0xFF1E8F6E), onTap: _next),
+                switch (step) {
+                  TripStep.toPickup => PrimaryButton(S.arrivedAtPickup, color: kGo, onTap: d.arriveAtPickup),
+                  TripStep.waiting => PrimaryButton(S.startWithPin, color: kGo, onTap: _start),
+                  TripStep.riding => PrimaryButton(S.endRide, color: kGo, onTap: d.endRide),
+                },
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  List<Widget> _stepBody(DriverState d, TripStep step) {
+    switch (step) {
+      case TripStep.toPickup:
+        return [
+          DarkCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlaceLine(kMint, S.pickupPlace, round: true),
+                const SizedBox(height: 4),
+                Text(S.pickupInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          MapsButton(S.pickupPlace),
+        ];
+
+      case TripStep.waiting:
+        final waited = DateTime.now().difference(d.arrivedAt ?? DateTime.now());
+        final left = noShowWait - waited;
+        final canCancel = left <= Duration.zero;
+        return [
+          DarkCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.notifications_active_rounded, color: kMint, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(S.passengerNotified, style: const TextStyle(fontSize: 13, color: kSoftWhite)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  S.waitedFor(_clock(waited)),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                ),
+                if (!canCancel) Text(S.noShowIn(_clock(left)), style: const TextStyle(fontSize: 12, color: kDarkMuted)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            S.enterPin,
+            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: pin,
+            keyboardType: TextInputType.number,
+            maxLength: 4,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w700, color: Colors.white),
+            decoration: InputDecoration(
+              hintText: S.pinHint,
+              hintStyle: const TextStyle(fontSize: 16, letterSpacing: 0, color: kDarkMuted),
+              filled: true,
+              fillColor: kDarkCard,
+              counterText: '',
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: kDarkLine, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: kMint, width: 2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (canCancel)
+            SizedBox(
+              height: 48,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Color(0xFF7A3A35), width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: d.cancelNoShow,
+                child: Text(
+                  S.noShowCancel,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kSoftRed),
+                ),
+              ),
+            )
+          else
+            TextButton(
+              onPressed: d.skipWaitDemo,
+              child: Text(S.skipWaitDemo, style: const TextStyle(color: kDarkMuted)),
+            ),
+        ];
+
+      case TripStep.riding:
+        return [
+          DarkCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      S.minutesLeft,
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kMint),
+                    ),
+                    const Spacer(),
+                    Text(S.distanceLeft, style: const TextStyle(fontSize: 13, color: kSoftWhite)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: const LinearProgressIndicator(value: 0.4, minHeight: 7, color: kGo, backgroundColor: kDark),
+                ),
+                const SizedBox(height: 8),
+                Text(S.destinationInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          DarkCard(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(S.collectCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+                ),
+                Text(
+                  taka(demoFare),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          MapsButton(S.dropPlace),
+        ];
+    }
+  }
+}
+
+/// যাত্রীর ছোট কার্ড: নাম, রেটিং, কল বাটন
+class _PassengerCard extends StatelessWidget {
+  const _PassengerCard({required this.onCall});
+  final VoidCallback onCall;
+
+  @override
+  Widget build(BuildContext context) {
+    return DarkCard(
+      padding: 12,
+      child: Row(
+        children: [
+          Initial(S.passengerInitial),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.passengerName,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                ),
+                Row(
+                  children: [
+                    const Icon(Icons.star_rounded, size: 14, color: kAmber),
+                    const SizedBox(width: 3),
+                    Text(S.passengerRatingValue, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          IconButton.filled(
+            tooltip: S.call,
+            style: IconButton.styleFrom(
+              backgroundColor: kDarkLine,
+              foregroundColor: kMint,
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: onCall,
+            icon: const Icon(Icons.call_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// ৩. রাইড শেষ: নগদ নেওয়া আর যাত্রীকে ১-৫ তারা
+class DriverRateScreen extends StatefulWidget {
+  const DriverRateScreen(this.d, {super.key});
+  final DriverState d;
+
+  @override
+  State<DriverRateScreen> createState() => _DriverRateScreenState();
+}
+
+class _DriverRateScreenState extends State<DriverRateScreen> {
+  int stars = 0;
+
+  void _submit() {
+    if (stars == 0) {
+      showDemoNote(context, S.pickStarsFirst);
+      return;
+    }
+    showDemoNote(context, S.commissionAdded(demoCommission));
+    widget.d.finishWithRating(stars);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const SizedBox(height: 12),
+        const Center(child: Icon(Icons.check_circle_rounded, color: kMint, size: 64)),
+        const SizedBox(height: 8),
+        Text(
+          S.rideDone,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+        ),
+        const SizedBox(height: 18),
+        DarkCard(
+          padding: 18,
+          child: Column(
+            children: [
+              Text(S.takeCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+              const SizedBox(height: 4),
+              Text(
+                taka(demoFare),
+                style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        DarkCard(
+          padding: 18,
+          child: Column(
+            children: [
+              Initial(S.passengerInitial, radius: 26),
+              const SizedBox(height: 6),
+              Text(
+                S.passengerName,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
+              const SizedBox(height: 10),
+              Text(S.ratePassenger, style: const TextStyle(fontSize: 15, color: kSoftWhite)),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      tooltip: digits(i),
+                      iconSize: 40,
+                      onPressed: () => setState(() => stars = i),
+                      icon: Icon(
+                        i <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                        color: i <= stars ? kAmber : kDarkMuted,
+                      ),
+                    ),
+                ],
+              ),
+              Text(
+                S.ratePassengerHint,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: kDarkMuted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        PrimaryButton(S.submit, color: kGo, onTap: _submit),
+      ],
     );
   }
 }

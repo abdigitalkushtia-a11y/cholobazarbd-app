@@ -12,6 +12,8 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   shared_preferences: ^2.5.6
+  # Google Maps-এ রাস্তা দেখানোর বাটনের জন্য (বিনামূল্যে)
+  url_launcher: ^6.3.1
   cholobazarbd_shared:
     path: ../shared
 

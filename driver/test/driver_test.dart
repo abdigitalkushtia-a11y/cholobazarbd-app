@@ -7,6 +7,10 @@ import 'package:cholobazarbd_driver/driver_state.dart';
 import 'package:cholobazarbd_driver/main.dart';
 
 Future<DriverState> _start(WidgetTester tester, Map<String, Object> saved) async {
+  // সাধারণ ফোনের মাপ (৩৬০ x ৮০০), যাতে পুরো স্ক্রিন দেখা যায়
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(saved);
   final d = DriverState(await SharedPreferences.getInstance());
   await tester.pumpWidget(DriverApp(d));
@@ -39,14 +43,66 @@ void main() {
     final d = await _start(tester, {'language': 'en'});
     d.acceptRequest();
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text(S.arrivedAtPickup));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(d.tripStep, TripStep.waiting);
     await tester.enterText(find.byType(TextField), '1111');
     await tester.tap(find.text(S.startWithPin));
     await tester.pump();
-    expect(d.tripStep, 0);
+    expect(d.tripStep, TripStep.waiting);
     await tester.enterText(find.byType(TextField), '4827');
     await tester.tap(find.text(S.startWithPin));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(d.tripStep, 1);
+    expect(d.tripStep, TripStep.riding);
+  });
+
+  testWidgets('যাত্রী ৫ মিনিটে না এলে বাতিল করা যায়', (tester) async {
+    final d = await _start(tester, {'language': 'en'});
+    d.acceptRequest();
+    d.arriveAtPickup();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(S.noShowCancel), findsNothing);
+    d.skipWaitDemo();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text(S.noShowCancel));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(d.screen, DriverScreenId.home);
+    expect(d.lastRideCancelled, isTrue);
+  });
+
+  testWidgets('রাইড শেষে রেটিং দিলে আয় আর কমিশন বাড়ে', (tester) async {
+    final d = await _start(tester, {'language': 'en'});
+    final earned = d.earnings;
+    final due = d.commissionDue;
+    d.acceptRequest();
+    d.arriveAtPickup();
+    d.startRide();
+    d.endRide();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text(S.submit));
+    await tester.pump();
+    expect(d.screen, DriverScreenId.rate); // তারা না বাছলে জমা হয় না
+    await tester.tap(find.byTooltip('5'));
+    await tester.tap(find.text(S.submit));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(d.screen, DriverScreenId.home);
+    expect(d.earnings, earned + demoFare);
+    expect(d.commissionDue, due + demoCommission);
+  });
+
+  testWidgets('আয়, ইতিহাস, প্রোফাইল, কমিশন আর ঘোষণার পাতা খোলে', (tester) async {
+    final d = await _start(tester, {'language': 'en'});
+    for (final page in [
+      DriverScreenId.earnings,
+      DriverScreenId.history,
+      DriverScreenId.profile,
+      DriverScreenId.commission,
+      DriverScreenId.notices,
+    ]) {
+      d.go(page);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip(S.back), findsWidgets);
+    }
   });
 }
-

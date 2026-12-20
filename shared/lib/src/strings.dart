@@ -37,18 +37,19 @@ class S {
 
   // ---------- যানবাহন ও পেমেন্ট ----------
   static String vehicleName(String id) => switch (id) {
-        'bike' => _t('বাইক', 'Bike'),
-        'auto' => _t('অটো', 'Auto'),
-        _ => _t('কার', 'Car'),
-      };
+    'bike' => _t('বাইক', 'Bike'),
+    'auto' => _t('অটো', 'Auto'),
+    _ => _t('কার', 'Car'),
+  };
   static String vehicleEta(int minutes, int seats) => _t(
-      '${digits(minutes)} মিনিটে চালক · ${digits(seats)} জন',
-      'Driver in ${digits(minutes)} min · ${digits(seats)} ${seats == 1 ? 'seat' : 'seats'}');
+    '${digits(minutes)} মিনিটে চালক · ${digits(seats)} জন',
+    'Driver in ${digits(minutes)} min · ${digits(seats)} ${seats == 1 ? 'seat' : 'seats'}',
+  );
   static String payName(String id) => switch (id) {
-        'cash' => _t('নগদ', 'Cash'),
-        'bkash' => 'bKash',
-        _ => 'Nagad',
-      };
+    'cash' => _t('নগদ', 'Cash'),
+    'bkash' => 'bKash',
+    _ => 'Nagad',
+  };
   static String get food => _t('ফুড', 'Food');
   static String get parcel => _t('পার্সেল', 'Parcel');
 
@@ -64,6 +65,7 @@ class S {
 
   // ---------- হোম ----------
   static String get myLocation => _t('আপনার অবস্থান: ', 'Your location: ') + myArea;
+
   /// দিনের সময় দেখে শুভেচ্ছা
   static String get greeting {
     final h = DateTime.now().hour;
@@ -110,7 +112,10 @@ class S {
   // ---------- রাইড চলছে ----------
   static String get onTheWay => _t('রেলস্টেশনের পথে', 'On the way to the station');
   static String get rideInProgress => _t('রাইড চলছে', 'Ride in progress');
-  static String get rideEta => _t('কুষ্টিয়া রেলস্টেশন পৌঁছাতে প্রায় ১৪ মিনিট', 'About 14 min to Kushtia Railway Station');
+  static String get rideEta =>
+      _t('কুষ্টিয়া রেলস্টেশন পৌঁছাতে প্রায় ১৪ মিনিট', 'About 14 min to Kushtia Railway Station');
+  static String get minutesLeft => _t('১৪ মিনিট', '14 min');
+  static String get distanceLeft => _t('বাকি ৩.১ কিমি', '3.1 km left');
   static String get arrived => _t('গন্তব্যে পৌঁছেছি (ডেমো)', 'I have arrived (demo)');
 
   // ---------- রাইড শেষ ----------
@@ -153,9 +158,12 @@ class S {
   static String get todayEarnings => _t('আজকের আয়', "Today's earnings");
   static String get todayRides => _t('আজকের রাইড', "Today's rides");
   static String rideCount(int n) => _t('${digits(n)}টি', digits(n));
-  static String get offlineNote => _t('আপনি অফলাইনে আছেন, রিকোয়েস্ট আসবে না', "You are offline, so no requests will come");
-  static String get missedNote => _t('১৫ সেকেন্ডে গ্রহণ করেননি, রিকোয়েস্টটা পরের কাছের চালকের কাছে চলে গেছে',
-      'Not accepted in 15 seconds, so the request went to the next nearest driver');
+  static String get offlineNote =>
+      _t('আপনি অফলাইনে আছেন, রিকোয়েস্ট আসবে না', "You are offline, so no requests will come");
+  static String get missedNote => _t(
+    '১৫ সেকেন্ডে গ্রহণ করেননি, রিকোয়েস্টটা পরের কাছের চালকের কাছে চলে গেছে',
+    'Not accepted in 15 seconds, so the request went to the next nearest driver',
+  );
   static String get waitingNote => _t('নতুন রিকোয়েস্টের অপেক্ষায়…', 'Waiting for new requests…');
   static String get showRequestDemo => _t('নতুন রিকোয়েস্ট দেখান (ডেমো)', 'Show a new request (demo)');
   static String get newRequest => _t('নতুন রাইড রিকোয়েস্ট', 'New ride request');
@@ -174,8 +182,155 @@ class S {
   static String get tripFare => _t('৳৯৫ নগদ', '৳95 Cash');
   static String get enterPin => _t('যাত্রীর পিন দিন', "Enter the passenger's PIN");
   static String get pinHint => _t('৪ অঙ্কের পিন', '4-digit PIN');
-  static String get startWithPin => _t('পৌঁছেছি, পিন দিয়ে রাইড শুরু', 'Arrived, start ride with PIN');
+  static String get startWithPin => _t('পিন দিয়ে রাইড শুরু', 'Start ride with PIN');
   static String get endRide => _t('রাইড শেষ করুন', 'End ride');
-  static String pinMismatch(String pin) => _t('পিন মেলেনি। যাত্রীর কাছ থেকে ৪ অঙ্কের পিনটা নিন (ডেমোতে ${digits(pin)})',
-      "PIN doesn't match. Ask the passenger for the 4-digit PIN (demo: ${digits(pin)})");
+  static String pinMismatch(String pin) => _t(
+    'পিন মেলেনি। যাত্রীর কাছ থেকে ৪ অঙ্কের পিনটা নিন (ডেমোতে ${digits(pin)})',
+    "PIN doesn't match. Ask the passenger for the 4-digit PIN (demo: ${digits(pin)})",
+  );
+
+  // ---------- চালকের হোম (নতুন ডিজাইন) ----------
+  static String get onlineHint => _t('রিকোয়েস্ট আসবে', 'Requests will come');
+  static String get offlineHint => _t('রিকোয়েস্ট আসবে না', 'No requests will come');
+  static String get commissionDue => _t('কমিশন পাওনা', 'Commission due');
+  static String limitOf(int n) => _t('সীমা ${taka(n)}', 'Limit ${taka(n)}');
+  static String get secondsLeft => _t('সেকেন্ড বাকি', 'seconds left');
+  static String get fareCash => _t('ভাড়া · নগদ', 'Fare · Cash');
+  static String get menuEarnings => _t('আয়', 'Earnings');
+  static String get menuHistory => _t('ইতিহাস', 'History');
+  static String get menuNotices => _t('ঘোষণা', 'Notices');
+  static String get menuProfile => _t('প্রোফাইল', 'Profile');
+
+  // ---------- চালকের রাইড: যাত্রী, অপেক্ষা, ম্যাপ ----------
+  static String get passengerName => _t('করিম উদ্দিন', 'Karim Uddin');
+  static String get passengerInitial => _t('ক', 'K');
+  static String get passengerRatingValue => _t('৪.৬', '4.6');
+  static String get openMaps => _t('Google Maps-এ রাস্তা', 'Route in Google Maps');
+  static String get mapsFailed => _t('Google Maps খোলা গেল না', "Couldn't open Google Maps");
+  static String get callPassengerNote =>
+      _t('আসল অ্যাপে এখানে যাত্রীকে কল যাবে', 'In the real app this will call the passenger');
+  static String get arrivedAtPickup => _t('যাত্রীর কাছে পৌঁছেছি', "I've reached the passenger");
+  static String get waitingForPassenger => _t('যাত্রীর জন্য অপেক্ষা', 'Waiting for the passenger');
+  static String get passengerNotified =>
+      _t('যাত্রীকে জানানো হয়েছে যে আপনি পৌঁছেছেন', 'The passenger has been told you have arrived');
+  static String waitedFor(String time) => _t('অপেক্ষা: ${digits(time)}', 'Waiting: $time');
+  static String noShowIn(String time) => _t(
+    'আরো ${digits(time)} পর "যাত্রী আসেননি" দিয়ে বাতিল করা যাবে',
+    'You can cancel as "passenger didn\'t come" in $time',
+  );
+  static String get noShowCancel => _t('যাত্রী আসেননি, রাইড বাতিল', "Passenger didn't come, cancel");
+  static String get noShowDone => _t('রাইড বাতিল হয়েছে: যাত্রী আসেননি', "Ride cancelled: passenger didn't come");
+  static String get skipWaitDemo => _t('৫ মিনিট পার করুন (ডেমো)', 'Skip 5 minutes (demo)');
+  static String get collectCash => _t('নগদ নিতে হবে', 'Collect in cash');
+
+  // ---------- রাইড শেষে যাত্রীকে রেটিং ----------
+  static String get rideDone => _t('রাইড শেষ', 'Ride finished');
+  static String get takeCash => _t('যাত্রীর কাছ থেকে নগদ নিন', 'Collect cash from the passenger');
+  static String get ratePassenger => _t('যাত্রীকে রেটিং দিন', 'Rate the passenger');
+  static String get ratePassengerHint =>
+      _t('খারাপ আচরণ হলে কম তারা দিন, অ্যাডমিন দেখবেন', 'Give fewer stars for bad behaviour; the admin will check');
+  static String get pickStarsFirst => _t('আগে তারা বাছুন', 'Choose the stars first');
+  static String get submit => _t('জমা দিন', 'Submit');
+  static String commissionAdded(int n) =>
+      _t('এই রাইডের কমিশন ${taka(n)} পাওনায় যোগ হলো', 'Commission of ${taka(n)} for this ride was added to your dues');
+
+  // ---------- আয়ের হিসাব ----------
+  static String get periodToday => _t('আজ', 'Today');
+  static String get periodWeek => _t('এই সপ্তাহ', 'This week');
+  static String get periodMonth => _t('এই মাস', 'This month');
+  static String get totalFare => _t('মোট ভাড়া', 'Total fares');
+  static String get commissionWord => _t('কমিশন', 'Commission');
+  static String get yourIncome => _t('আপনার আয়', 'Your income');
+  static String get ridesWord => _t('রাইড', 'Rides');
+  static List<String> get weekDays => bangla
+      ? ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র']
+      : ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  static String get last7Days => _t('গত ৭ দিনের আয়', 'Income in the last 7 days');
+
+  // ---------- রাইডের ইতিহাস (নমুনা) ----------
+  static String get historyTitle => _t('রাইডের ইতিহাস', 'Ride history');
+  static String get ratingFromPassenger => _t('যাত্রীর রেটিং', 'Passenger rating');
+  static String get todayWord => _t('আজ', 'Today');
+  static String get yesterdayWord => _t('গতকাল', 'Yesterday');
+
+  /// নমুনা রাইড: সময়, কোথা থেকে, কোথায়
+  static List<(String, String, String)> get demoTrips => [
+    (
+      _t('আজ, বিকেল ৪:১০', 'Today, 4:10 pm'),
+      _t('চৌড়হাস মোড়', 'Chourhas Mor'),
+      _t('কুষ্টিয়া রেলস্টেশন', 'Kushtia Railway Station'),
+    ),
+    (
+      _t('আজ, দুপুর ২:৩৫', 'Today, 2:35 pm'),
+      _t('মজমপুর গেট', 'Mojompur Gate'),
+      _t('কুষ্টিয়া মেডিকেল কলেজ', 'Kushtia Medical College'),
+    ),
+    (_t('আজ, সকাল ১১:২০', 'Today, 11:20 am'), _t('থানাপাড়া', 'Thanapara'), _t('এনএস রোড', 'NS Road')),
+    (_t('গতকাল, সন্ধ্যা ৭:০৫', 'Yesterday, 7:05 pm'), _t('কোর্টপাড়া', 'Courtpara'), _t('বড় বাজার', 'Boro Bazar')),
+    (
+      _t('গতকাল, বিকেল ৫:৪০', 'Yesterday, 5:40 pm'),
+      _t('ইসলামিয়া কলেজ', 'Islamia College'),
+      _t('চৌড়হাস মোড়', 'Chourhas Mor'),
+    ),
+  ];
+
+  // ---------- প্রোফাইল ও কাগজ ----------
+  static String get approvedByAdmin => _t('অ্যাডমিন অনুমোদিত', 'Approved by admin');
+  static String get totalRides => _t('মোট রাইড', 'Total rides');
+  static String get ratingWord => _t('রেটিং', 'Rating');
+  static String get memberSince => _t('যোগ দিয়েছেন', 'Joined');
+  static String get memberSinceValue => _t('ডিসে ২০২৬', 'Dec 2026');
+  static String get bikeWord => _t('বাইক', 'Bike');
+  static String get bikeModel => _t('মোটরসাইকেল · ১২৫ সিসি', 'Motorcycle · 125 cc');
+  static String get documents => _t('কাগজপত্র', 'Documents');
+  static String get docNid => _t('জাতীয় পরিচয়পত্র (NID)', 'National ID (NID)');
+  static String get docLicense => _t('ড্রাইভিং লাইসেন্স', 'Driving licence');
+  static String get docBikePaper => _t('বাইকের রেজিস্ট্রেশন', 'Bike registration');
+  static String get docPhoto => _t('নিজের ছবি', 'Your photo');
+  static String get docApproved => _t('অনুমোদিত', 'Approved');
+  static String get docsPrivateNote =>
+      _t('আপনার কাগজ শুধু অ্যাডমিন দেখতে পারেন, যাত্রীরা না', 'Only the admin can see your documents, not passengers');
+
+  // ---------- কমিশন পরিশোধ ----------
+  static String get commissionExplain => _t(
+    'নগদ রাইডের পুরো ভাড়া আপনার হাতে থাকে, তাই কমিশন আমাদের পাওনা হয়। পাওনা সীমা ছাড়ালে অ্যাকাউন্ট নিজে থেকে আটকে যাবে।',
+    'You keep the full fare on cash rides, so the commission is owed to us. If your dues pass the limit, your account is paused automatically.',
+  );
+  static String beforeLimit(int n) => _t('সীমার আগে আরো ${taka(n)}', '${taka(n)} left before the limit');
+  static String get howToPay => _t('কীভাবে দেবেন', 'How to pay');
+  static String get payAtOffice => _t('Cholo Bazar BD অফিসে নগদ জমা দিন', 'Pay cash at the Cholo Bazar BD office');
+  static String get payBkashSoon =>
+      _t('bKash ও Nagad দিয়ে দেওয়া শিগগির আসছে', 'Paying by bKash and Nagad is coming soon');
+  static String get recentCommission => _t('সাম্প্রতিক কমিশন', 'Recent commission');
+
+  // ---------- অ্যাডমিনের ঘোষণা (নমুনা) ----------
+  static String get noticesTitle => _t('অ্যাডমিনের ঘোষণা', 'Notices from admin');
+
+  /// নমুনা ঘোষণা: তারিখ, শিরোনাম, লেখা
+  static List<(String, String, String)> get demoNotices => [
+    (
+      _t('আজ', 'Today'),
+      _t('শুক্রবার সন্ধ্যায় বেশি রিকোয়েস্ট', 'More requests on Friday evening'),
+      _t(
+        'শুক্রবার সন্ধ্যা ৬টা থেকে ৯টা কোর্টপাড়া আর এনএস রোডে যাত্রী বেশি থাকে। অনলাইনে থাকুন।',
+        'From 6 to 9 pm on Friday there are more passengers around Courtpara and NS Road. Stay online.',
+      ),
+    ),
+    (
+      _t('গতকাল', 'Yesterday'),
+      _t('হেলমেট বাধ্যতামূলক', 'Helmets are required'),
+      _t(
+        'প্রতিটা রাইডে চালক আর যাত্রী দুজনের জন্য হেলমেট রাখুন।',
+        'Carry a helmet for both you and the passenger on every ride.',
+      ),
+    ),
+    (
+      _t('১৫ ডিসে', '15 Dec'),
+      _t('কমিশন জমার নতুন সময়', 'New hours for paying commission'),
+      _t(
+        'অফিসে কমিশন জমা দেওয়া যাবে প্রতিদিন সকাল ১০টা থেকে সন্ধ্যা ৬টা।',
+        'You can pay commission at the office every day from 10 am to 6 pm.',
+      ),
+    ),
+  ];
 }
