@@ -58,7 +58,8 @@ class S {
   static String get dropPlace => _t('কুষ্টিয়া রেলস্টেশন', 'Kushtia Railway Station');
   static String get tripInfo => _t('৫.২ কিমি · ১৮ মিনিট', '5.2 km · 18 min');
   static String get driverName => _t('রফিক হাসান', 'Rafiq Hasan');
-  static String get driverInfo => _t('৪.৮ রেটিং · কুষ্টিয়া ল ১২-৩৪৫৬', '4.8 rating · Kushtia La 12-3456');
+  static String get driverRating => _t('৪.৮', '4.8');
+  static String get bikePlate => _t('কুষ্টিয়া ল ১২-৩৪৫৬', 'Kushtia La 12-3456');
   static String get driverInitial => _t('র', 'R');
 
   // ---------- হোম ----------
@@ -73,6 +74,8 @@ class S {
   }
 
   static String get services => _t('সেবাসমূহ', 'Services');
+  static String get chooseRide => _t('রাইড বেছে নিন', 'Choose a ride');
+  static String get paymentTitle => _t('পেমেন্ট', 'Payment');
   static String get bikeNearby => _t('কাছেই বাইক আছে · ৩ মিনিটে আসবে', 'Bikes nearby · 3 min away');
   static String get mapRiver => _t('গড়াই নদী', 'Gorai River');
   static String get mapArea1 => _t('মজমপুর', 'Majampur');
@@ -89,6 +92,8 @@ class S {
 
   // ---------- চালক খোঁজা ----------
   static String get searchingDriver => _t('কাছের চালক খোঁজা হচ্ছে…', 'Finding a driver nearby…');
+  static String get searchingHint =>
+      _t('আশেপাশের চালকদের কাছে আপনার রিকোয়েস্ট যাচ্ছে', 'Sending your request to drivers around you');
 
   // ---------- চালক আসছেন ----------
   static String get driverComing => _t('চালক ৩ মিনিটে আসছেন', 'Driver arriving in 3 min');
