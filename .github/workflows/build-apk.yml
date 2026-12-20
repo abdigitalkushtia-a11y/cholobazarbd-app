@@ -52,6 +52,19 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
 
+      # Firebase-এর google-services.json: GitHub Secrets থেকে তৈরি (রিপোজিটরিতে থাকে না)।
+      # Secret না থাকলে APK তবুও বানানো হবে, শুধু Firebase যুক্ত থাকবে না।
+      - name: Prepare Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON Secret নেই, তাই এই APK-তে Firebase যুক্ত হবে না।"
+          else
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "google-services.json তৈরি হলো"
+          fi
+
       # স্থায়ী সই: GitHub Secrets থেকে সইয়ের ফাইল তৈরি (ফাইলটা কোডে বা রিপোজিটরিতে থাকে না)
       - name: Prepare signing key
         env:
