@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase: google-services.json থাকলে তবেই যুক্ত হবে।
+// ফাইলটা GitHub-এ থাকে না; GitHub Actions Secrets থেকে বানিয়ে এখানে রাখে।
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // স্থায়ী সই (signing key): GitHub Actions গোপন তথ্য (Secrets) থেকে এই দুটো দেয়।
 // না থাকলে (যেমন নিজের কম্পিউটারে পরীক্ষা) অস্থায়ী debug সই ব্যবহার হয়।
 val releaseKeystore: String? = System.getenv("CHOLOBAZARBD_KEYSTORE")

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,12 @@ import 'driver_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Firebase-এর সাথে সংযোগ (google-services.json থেকে)। সেটিং না থাকলেও অ্যাপ ডেমো হিসেবে চলবে।
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('Firebase সংযোগ হয়নি: $e');
+  }
   // আগে বেছে নেওয়া ভাষা মনে রাখার জন্য
   final prefs = await SharedPreferences.getInstance();
   runApp(DriverApp(DriverState(prefs)));

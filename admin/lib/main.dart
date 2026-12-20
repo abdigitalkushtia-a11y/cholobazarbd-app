@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'firebase_setup.dart';
+
 // অ্যাডমিন প্যানেলের কাঠামো (ধাপ ১)। আসল কাজ ধাপ ৬-এ যোগ হবে।
 
 const kGreen = Color(0xFF0B7A5E);
@@ -23,10 +25,13 @@ const sections = <(String, IconData)>[
   ('রিপোর্ট', Icons.bar_chart),
 ];
 
-void main() => runApp(const AdminApp());
+void main() => runApp(AdminApp(firebase: connectFirebase()));
 
 class AdminApp extends StatelessWidget {
-  const AdminApp({super.key});
+  const AdminApp({super.key, this.firebase});
+
+  /// Firebase সংযোগ পরীক্ষার ফল (পরীক্ষার সময় null)
+  final Future<FirebaseStatus>? firebase;
 
   @override
   Widget build(BuildContext context) {
@@ -39,13 +44,14 @@ class AdminApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: kGreen, primary: kGreen, surface: kGround),
         scaffoldBackgroundColor: kGround,
       ),
-      home: const AdminHome(),
+      home: AdminHome(firebase: firebase),
     );
   }
 }
 
 class AdminHome extends StatefulWidget {
-  const AdminHome({super.key});
+  const AdminHome({super.key, this.firebase});
+  final Future<FirebaseStatus>? firebase;
 
   @override
   State<AdminHome> createState() => _AdminHomeState();
@@ -96,6 +102,10 @@ class _AdminHomeState extends State<AdminHome> {
           Text(sections[selected].$1,
               style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk)),
           const SizedBox(height: 16),
+          if (selected == 0) ...[
+            FirebaseBadge(widget.firebase),
+            const SizedBox(height: 12),
+          ],
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
@@ -122,6 +132,51 @@ class _AdminHomeState extends State<AdminHome> {
       ),
       drawer: Drawer(backgroundColor: Colors.white, child: SafeArea(child: _menu(closeDrawer: true))),
       body: body,
+    );
+  }
+}
+
+/// ড্যাশবোর্ডে Firebase সংযোগের অবস্থা
+class FirebaseBadge extends StatelessWidget {
+  const FirebaseBadge(this.firebase, {super.key});
+  final Future<FirebaseStatus>? firebase;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<FirebaseStatus>(
+      future: firebase ?? Future.value(FirebaseStatus.notConfigured),
+      builder: (context, snap) {
+        final (text, color, bg, icon) = switch (snap.data) {
+          null => ('Firebase পরীক্ষা চলছে...', kMuted, Colors.white, Icons.hourglass_top),
+          FirebaseStatus.connected => ('Firebase সংযুক্ত ✓', kGreen, kGreenLight, Icons.cloud_done_outlined),
+          FirebaseStatus.notConfigured => (
+            'Firebase সেটিং নেই (FIREBASE_WEB_CONFIG Secret দেখুন)',
+            const Color(0xFF8A5A00),
+            const Color(0xFFFFF4D6),
+            Icons.info_outline,
+          ),
+          FirebaseStatus.failed => (
+            'Firebase সংযোগ হয়নি',
+            const Color(0xFFB3261E),
+            const Color(0xFFFDECEA),
+            Icons.cloud_off_outlined,
+          ),
+        };
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

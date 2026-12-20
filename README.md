@@ -22,3 +22,11 @@
 
 ## অনুবাদ
 দুই অ্যাপের সব লেখা `shared/lib/src/strings.dart` ফাইলে, প্রতিটার বাংলা আর ইংরেজি পাশাপাশি।
+
+## Firebase (ধাপ ১)
+গোপন ফাইলগুলো রিপোজিটরিতে থাকে না, GitHub Secrets-এ থাকে:
+- `GOOGLE_SERVICES_JSON` — Firebase থেকে নামানো google-services.json-এর পুরো লেখা (দুই অ্যাপের জন্য একটাই)। না থাকলে APK তবুও বানানো হয়, শুধু Firebase যুক্ত থাকে না।
+- `FIREBASE_WEB_CONFIG` — Firebase-এর ওয়েব অ্যাপের firebaseConfig লেখা (অ্যাডমিন প্যানেলের জন্য)।
+- `FIREBASE_SERVICE_ACCOUNT` — Google Cloud service account-এর JSON key (Firebase-এ তোলার অনুমতি)।
+
+"Deploy Firebase" workflow অ্যাডমিন প্যানেল `https://<প্রজেক্ট-ID>.web.app`-এ তোলে আর ডাটাবেসের নিয়মগুলো বসায়। ড্যাশবোর্ডে "Firebase সংযুক্ত ✓" দেখালে সংযোগ ঠিক আছে।
