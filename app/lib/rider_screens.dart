@@ -13,140 +13,223 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Stack(
       children: [
-        SizedBox(
-          height: 330,
-          child: Stack(children: [
-            Positioned.fill(child: DemoMap(label: S.myLocation)),
-            // ভাষা বদলানোর বাটন
-            Positioned(
-              top: 12,
-              right: 12,
-              child: Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => app.go(Screen.language),
-                  child: SizedBox(
-                    height: 44,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.translate, size: 20, color: kGreen, semanticLabel: S.changeLanguage),
-                        const SizedBox(width: 6),
-                        Text(S.otherLanguageName,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk)),
-                      ]),
-                    ),
-                  ),
+        // পুরো পর্দা জুড়ে ম্যাপ
+        const Positioned.fill(child: DemoMap(nearbyBikes: true)),
+
+        // ওপরে লোগো আর ভাষা বাটন
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 12,
+          child: Row(
+            children: [
+              _FloatingPill(
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: JatriqoWordmark(size: 28),
                 ),
               ),
-            ),
-          ]),
+              const Spacer(),
+              _FloatingPill(
+                onTap: () => app.go(Screen.language),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.translate, size: 18, color: kGreen, semanticLabel: S.changeLanguage),
+                    const SizedBox(width: 6),
+                    Text(S.otherLanguageName,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kInk)),
+                  ]),
+                ),
+              ),
+            ],
+          ),
         ),
-        Expanded(
-          child: Transform.translate(
-            offset: const Offset(0, -16),
-            child: Container(
+
+        // নিচ থেকে টেনে তোলা যায় এমন প্যানেল
+        DraggableScrollableSheet(
+          initialChildSize: 0.56,
+          minChildSize: 0.56,
+          maxChildSize: 0.92,
+          snap: true,
+          builder: (context, scroll) {
+            return Container(
               decoration: const BoxDecoration(
-                color: kGround,
+                color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, -4))],
               ),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
                 children: [
+                  // টেনে তোলার হাতল
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 5,
+                      decoration: BoxDecoration(color: kLine, borderRadius: BorderRadius.circular(3)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   Text(S.greeting, style: _muted),
                   Text(S.whereTo, style: _title),
                   const SizedBox(height: 14),
+
+                  // গন্তব্য খোঁজা
                   Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
+                    color: kGround,
+                    borderRadius: BorderRadius.circular(16),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       onTap: () => app.go(Screen.fare),
                       child: SizedBox(
-                        height: 52,
+                        height: 56,
                         child: Row(
                           children: [
                             const SizedBox(width: 16),
-                            const Icon(Icons.search, color: kGreen),
+                            const Icon(Icons.search_rounded, color: kInk, size: 26),
                             const SizedBox(width: 12),
-                            Text(S.enterDestination, style: const TextStyle(fontSize: 16, color: kMuted)),
+                            Expanded(
+                              child: Text(S.enterDestination,
+                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: kMuted)),
+                            ),
+                            const Icon(Icons.arrow_forward_rounded, color: kGreen),
+                            const SizedBox(width: 16),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    const Icon(Icons.two_wheeler, size: 18, color: kGreen),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(S.bikeNearby, style: const TextStyle(fontSize: 13, color: kGreen))),
+                  ]),
+                  const SizedBox(height: 20),
+
+                  // সেবাসমূহ
+                  Text(S.services, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk)),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
-                      _Service(S.vehicleName('bike'), Icons.two_wheeler, true,
+                      _Service(S.vehicleName('bike'), Icons.two_wheeler, const Color(0xFFDDF1E8), true,
                           () => app.chooseVehicle('bike', openFare: true)),
-                      _Service(S.vehicleName('auto'), Icons.electric_rickshaw, false,
+                      _Service(S.vehicleName('auto'), Icons.electric_rickshaw, const Color(0xFFFFF1D6), false,
                           () => app.chooseVehicle('auto', openFare: true)),
-                      _Service(S.vehicleName('car'), Icons.directions_car, false,
+                      _Service(S.vehicleName('car'), Icons.directions_car_rounded, const Color(0xFFE3ECFA), false,
                           () => app.chooseVehicle('car', openFare: true)),
-                      _Service(S.food, Icons.restaurant, false, () => app.go(Screen.food)),
-                      _Service(S.parcel, Icons.inventory_2_outlined, false, () => app.go(Screen.parcel)),
+                      _Service(S.food, Icons.restaurant_rounded, const Color(0xFFFDE5E1), false,
+                          () => app.go(Screen.food)),
+                      _Service(S.parcel, Icons.inventory_2_rounded, const Color(0xFFEDE6F8), false,
+                          () => app.go(Screen.parcel)),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  CardBox(
-                    color: const Color(0xFFFDEBC8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 20),
+
+                  // প্রোমো
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: const LinearGradient(colors: [kGreen, Color(0xFF12A07B)]),
+                    ),
+                    child: Row(
                       children: [
-                        Text(S.promoTitle,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF6B4205))),
-                        Text(S.promoCode, style: const TextStyle(fontSize: 13, color: Color(0xFF6B4205))),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(S.promoTitle,
+                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+                              const SizedBox(height: 2),
+                              Text(S.promoCode, style: const TextStyle(fontSize: 13, color: Color(0xFFD5F0E6))),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.local_offer_rounded, color: Colors.white, size: 26),
+                        ),
                       ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
+            );
+          },
         ),
       ],
     );
   }
 }
 
+/// ম্যাপের ওপর ভাসমান সাদা বোতাম/চিপ
+class _FloatingPill extends StatelessWidget {
+  const _FloatingPill({required this.child, this.onTap});
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      shadowColor: const Color(0x40000000),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: SizedBox(height: 46, child: Center(widthFactor: 1, child: child)),
+      ),
+    );
+  }
+}
+
 class _Service extends StatelessWidget {
-  const _Service(this.label, this.icon, this.main, this.onTap);
+  const _Service(this.label, this.icon, this.tint, this.main, this.onTap);
   final String label;
   final IconData icon;
+  final Color tint;
   final bool main;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: Material(
-          color: main ? kGreen : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: SizedBox(
-              height: 72,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, color: main ? Colors.white : kGreen, size: 26),
-                  const SizedBox(height: 4),
-                  Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600, color: main ? Colors.white : kInk)),
-                ],
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: BorderRadius.circular(16),
+                  border: main ? Border.all(color: kGreen, width: 2) : null,
+                ),
+                child: Icon(icon, color: kInk, size: 30),
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: main ? FontWeight.w700 : FontWeight.w600, color: kInk)),
+            ],
           ),
         ),
       ),

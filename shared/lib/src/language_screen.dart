@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'logo.dart';
 import 'ui.dart';
 
 /// ভাষা বাছাই: প্রথমবার অ্যাপ খুললে, আর ভাষা বাটন চাপলে আসে।
@@ -26,6 +27,8 @@ class LanguageScreen extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Center(child: JatriqoMark(size: 96)),
+          const SizedBox(height: 16),
           Text(appName,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 38, fontWeight: FontWeight.w700, color: dark ? const Color(0xFF7FD3B5) : kGreen)),

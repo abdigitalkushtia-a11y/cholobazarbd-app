@@ -63,7 +63,21 @@ class S {
 
   // ---------- হোম ----------
   static String get myLocation => _t('আপনার অবস্থান: ', 'Your location: ') + myArea;
-  static String get greeting => _t('শুভ সন্ধ্যা', 'Good evening');
+  /// দিনের সময় দেখে শুভেচ্ছা
+  static String get greeting {
+    final h = DateTime.now().hour;
+    if (h >= 5 && h < 12) return _t('শুভ সকাল', 'Good morning');
+    if (h >= 12 && h < 17) return _t('শুভ দুপুর', 'Good afternoon');
+    if (h >= 17 && h < 20) return _t('শুভ সন্ধ্যা', 'Good evening');
+    return _t('শুভ রাত্রি', 'Good night');
+  }
+
+  static String get services => _t('সেবাসমূহ', 'Services');
+  static String get bikeNearby => _t('কাছেই বাইক আছে · ৩ মিনিটে আসবে', 'Bikes nearby · 3 min away');
+  static String get mapRiver => _t('গড়াই নদী', 'Gorai River');
+  static String get mapArea1 => _t('মজমপুর', 'Majampur');
+  static String get mapArea2 => _t('থানাপাড়া', 'Thanapara');
+  static String get mapArea3 => _t('কোর্টপাড়া', 'Courtpara');
   static String get whereTo => _t('কোথায় যাবেন আজ?', 'Where to today?');
   static String get enterDestination => _t('গন্তব্য লিখুন', 'Enter destination');
   static String get promoTitle => _t('প্রথম রাইডে ৫০% ছাড়', '50% off your first ride');

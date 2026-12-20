@@ -3,5 +3,6 @@
 library;
 
 export 'src/language_screen.dart';
+export 'src/logo.dart';
 export 'src/strings.dart';
 export 'src/ui.dart';

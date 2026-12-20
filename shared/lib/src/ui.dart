@@ -120,17 +120,25 @@ class BackCircle extends StatelessWidget {
 
 /// আঁকা ম্যাপ। ডেমোতে আসল ম্যাপের বদলে এটা দেখানো হয়।
 class DemoMap extends StatelessWidget {
-  const DemoMap({super.key, this.showRoute = false, this.bike, this.label, this.dark = false});
+  const DemoMap(
+      {super.key, this.showRoute = false, this.bike, this.label, this.dark = false, this.nearbyBikes = false});
   final bool showRoute;
   final Offset? bike; // 0–1 অনুপাতে বাইকের অবস্থান
   final String? label;
   final bool dark;
 
+  /// হোমে আশেপাশের কয়েকটা বাইক দেখানো
+  final bool nearbyBikes;
+
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned.fill(child: CustomPaint(painter: _MapPainter(showRoute, bike, dark))),
+        Positioned.fill(
+          child: CustomPaint(
+            painter: _MapPainter(showRoute, bike, dark, nearbyBikes, [S.mapRiver, S.mapArea1, S.mapArea2, S.mapArea3]),
+          ),
+        ),
         if (label != null)
           Positioned(
             left: 12,
@@ -147,38 +155,120 @@ class DemoMap extends StatelessWidget {
 }
 
 class _MapPainter extends CustomPainter {
-  _MapPainter(this.showRoute, this.bike, this.dark);
+  _MapPainter(this.showRoute, this.bike, this.dark, this.nearbyBikes, this.labels);
   final bool showRoute;
   final Offset? bike;
   final bool dark;
+  final bool nearbyBikes;
+  final List<String> labels; // নদী, তারপর তিনটা এলাকার নাম
+
+  void _label(Canvas canvas, String text, Offset at, {Color? color, double size = 11, bool italic = false}) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: kFont,
+          fontSize: size,
+          fontWeight: FontWeight.w600,
+          fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+          color: color ?? (dark ? const Color(0xFF6F8F85) : const Color(0xFF8A9A93)),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, at - Offset(tp.width / 2, tp.height / 2));
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    canvas.drawRect(Offset.zero & size, Paint()..color = dark ? const Color(0xFF17302A) : const Color(0xFFE3EBE5));
+    canvas.drawRect(Offset.zero & size, Paint()..color = dark ? const Color(0xFF17302A) : const Color(0xFFEEF1EC));
+
+    // ছোট গলি
+    final lane = Paint()
+      ..color = dark ? const Color(0xFF1F3B33) : const Color(0xFFFAFBF9)
+      ..strokeWidth = 4;
+    for (var i = 1; i < 9; i++) {
+      canvas.drawLine(Offset(w * i / 9, -10), Offset(w * i / 9 + w * 0.06, h * 0.7), lane);
+    }
+    for (var i = 1; i < 7; i++) {
+      canvas.drawLine(Offset(-10, h * i / 9), Offset(w + 10, h * i / 9 + h * 0.03), lane);
+    }
+
+    // পার্ক ও মাঠ (গলির ওপরে, যাতে দাগ না দেখা যায়)
+    final park = Paint()..color = dark ? const Color(0xFF1B3A31) : const Color(0xFFD8EBDD);
+    canvas.drawRRect(RRect.fromLTRBR(w * 0.30, h * 0.08, w * 0.55, h * 0.25, const Radius.circular(10)), park);
+    canvas.drawRRect(RRect.fromLTRBR(w * 0.76, h * 0.47, w * 0.97, h * 0.60, const Radius.circular(10)), park);
 
     // নদী (গড়াই)
     final river = Path()
-      ..moveTo(-10, h * 0.78)
-      ..cubicTo(w * 0.25, h * 0.68, w * 0.4, h * 0.9, w * 0.65, h * 0.75)
-      ..cubicTo(w * 0.8, h * 0.66, w * 0.95, h * 0.7, w + 10, h * 0.67);
+      ..moveTo(-10, h * 0.80)
+      ..cubicTo(w * 0.25, h * 0.70, w * 0.4, h * 0.92, w * 0.65, h * 0.77)
+      ..cubicTo(w * 0.8, h * 0.68, w * 0.95, h * 0.72, w + 10, h * 0.69);
     canvas.drawPath(
       river,
       Paint()
-        ..color = dark ? const Color(0xFF1F4A55) : const Color(0xFFB9D7E8)
+        ..color = dark ? const Color(0xFF1F4A55) : const Color(0xFFB7D9EA)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 22,
+        ..strokeWidth = 30,
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(-10, h * 0.86, w + 10, h + 10),
+      Paint()..color = dark ? const Color(0xFF17302A) : const Color(0xFFEEF1EC),
     );
 
-    // রাস্তা
-    final road = Paint()
-      ..color = dark ? const Color(0xFF24433A) : Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.13, -10), Offset(w * 0.26, h + 10), road..strokeWidth = 12);
-    canvas.drawLine(Offset(-10, h * 0.34), Offset(w + 10, h * 0.43), road..strokeWidth = 14);
-    canvas.drawLine(Offset(w * 0.62, -10), Offset(w * 0.72, h + 10), road..strokeWidth = 9);
-    canvas.drawLine(Offset(-10, h * 0.58), Offset(w + 10, h * 0.54), road..strokeWidth = 7);
+    // বড় রাস্তা: আগে হালকা কিনারা, তারপর সাদা রাস্তা
+    void mainRoad(Offset a, Offset b, double width, {Color? fill}) {
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = dark ? const Color(0xFF12261F) : const Color(0xFFDCE3DD)
+          ..strokeWidth = width + 3
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = fill ?? (dark ? const Color(0xFF24433A) : Colors.white)
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    mainRoad(Offset(w * 0.13, -10), Offset(w * 0.26, h + 10), 11);
+    mainRoad(Offset(w * 0.62, -10), Offset(w * 0.72, h + 10), 9);
+    mainRoad(Offset(-10, h * 0.58), Offset(w + 10, h * 0.54), 7);
+    // প্রধান সড়ক, হালকা হলুদ
+    mainRoad(Offset(-10, h * 0.34), Offset(w + 10, h * 0.43), 14,
+        fill: dark ? const Color(0xFF2E4A3E) : const Color(0xFFFBE8B0));
+
+    // জায়গার নাম
+    if (labels.length >= 4) {
+      _label(canvas, labels[0], Offset(w * 0.80, h * 0.635),
+          color: dark ? const Color(0xFF4F8296) : const Color(0xFF5E93AD), italic: true);
+      _label(canvas, labels[1], Offset(w * 0.43, h * 0.18));
+      _label(canvas, labels[2], Offset(w * 0.86, h * 0.23));
+      _label(canvas, labels[3], Offset(w * 0.45, h * 0.50));
+    }
+
+    // আশেপাশের বাইক
+    if (nearbyBikes) {
+      for (final b in const [Offset(0.40, 0.385), Offset(0.66, 0.28), Offset(0.19, 0.20), Offset(0.70, 0.55)]) {
+        final c = Offset(w * b.dx, h * b.dy);
+        canvas.drawCircle(c + const Offset(0, 2), 15, Paint()..color = const Color(0x22000000));
+        canvas.drawCircle(c, 15, Paint()..color = Colors.white);
+        final icon = TextPainter(
+          text: TextSpan(
+            text: String.fromCharCode(Icons.two_wheeler.codePoint),
+            style: TextStyle(fontFamily: Icons.two_wheeler.fontFamily, fontSize: 18, color: kGreen),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        icon.paint(canvas, c - Offset(icon.width / 2, icon.height / 2));
+      }
+    }
 
     final start = Offset(w * 0.23, h * 0.62);
     final end = Offset(w * 0.67, h * 0.22);
@@ -210,7 +300,8 @@ class _MapPainter extends CustomPainter {
     }
 
     // আমার অবস্থান
-    final me = dark ? Offset(w * 0.5, h * 0.4) : start;
+    // হোমে নিচের প্যানেল ম্যাপের অর্ধেক ঢাকে, তাই নিজের অবস্থান একটু ওপরে
+    final me = dark ? Offset(w * 0.5, h * 0.4) : (nearbyBikes ? Offset(w * 0.45, h * 0.30) : start);
     final meColor = dark ? const Color(0xFF7FD3B5) : kGreen;
     canvas.drawCircle(me, 26, Paint()..color = meColor.withValues(alpha: 0.18));
     canvas.drawCircle(me, 9, Paint()..color = meColor);
@@ -241,5 +332,9 @@ class _MapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MapPainter old) =>
-      old.showRoute != showRoute || old.bike != bike || old.dark != dark;
+      old.showRoute != showRoute ||
+      old.bike != bike ||
+      old.dark != dark ||
+      old.nearbyBikes != nearbyBikes ||
+      old.labels.join() != labels.join();
 }
