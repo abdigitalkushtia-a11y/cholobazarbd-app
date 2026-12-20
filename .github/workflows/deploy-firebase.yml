@@ -1,0 +1,83 @@
+# অ্যাডমিন প্যানেল আর নিরাপত্তার নিয়ম Firebase-এ তোলে:
+#   অ্যাডমিন প্যানেল (admin/)          → https://<প্রজেক্ট-ID>.web.app
+#   firestore.rules, database.rules.json → ডাটাবেসের কড়া নিয়ম
+# main ব্রাঞ্চে এগুলোর কোনোটা বদলালে নিজে থেকে চলে। Actions ট্যাব থেকে "Run workflow" চেপেও চালানো যায়।
+#
+# দরকারি GitHub Secrets (Settings → Secrets and variables → Actions):
+#   FIREBASE_WEB_CONFIG      → Firebase-এর ওয়েব অ্যাপের firebaseConfig লেখাটা
+#   FIREBASE_SERVICE_ACCOUNT → Google Cloud-এর service account-এর JSON key
+#
+# Cloud Functions আর Storage-এর নিয়ম এখানে নেই: ওগুলোর জন্য Blaze প্ল্যান লাগবে, ধাপ ২-এ যোগ হবে।
+name: Deploy Firebase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'admin/**'
+      - 'firestore.rules'
+      - 'firestore.indexes.json'
+      - 'database.rules.json'
+      - 'firebase.json'
+      - '.github/workflows/deploy-firebase.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      # Secret থেকে অ্যাডমিন প্যানেলের সেটিং আর deploy-এর চাবি তৈরি
+      - name: Prepare Firebase settings
+        env:
+          FIREBASE_WEB_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_WEB_CONFIG" ] || [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::FIREBASE_WEB_CONFIG বা FIREBASE_SERVICE_ACCOUNT Secret পাওয়া যায়নি। Settings → Secrets and variables → Actions-এ যোগ করুন।"
+            exit 1
+          fi
+          # Firebase console যে firebaseConfig লেখা দেয় (const firebaseConfig = {...};), সেটা থেকে
+          # শুধু { } অংশটা নিয়ে JSON ফাইল বানানো
+          node -e '
+            const raw = process.env.FIREBASE_WEB_CONFIG;
+            // পুরো লেখা পেস্ট করলেও চলবে: firebaseConfig-এর পরের { থেকে তার মিলানো } পর্যন্ত নেওয়া
+            const start = raw.indexOf("{", Math.max(0, raw.indexOf("firebaseConfig")));
+            let depth = 0, end = start;
+            for (; end < raw.length; end++) {
+              if (raw[end] === "{") depth++;
+              if (raw[end] === "}" && --depth === 0) break;
+            }
+            const body = raw.slice(start, end + 1);
+            const cfg = Function("return (" + body + ")")();
+            if (!cfg.apiKey || !cfg.projectId) { console.error("firebaseConfig-এ apiKey/projectId নেই"); process.exit(1); }
+            require("fs").writeFileSync(process.env.RUNNER_TEMP + "/web-config.json", JSON.stringify(cfg));
+            require("fs").appendFileSync(process.env.GITHUB_ENV, "FIREBASE_PROJECT=" + cfg.projectId + "\n");
+            console.log("প্রজেক্ট: " + cfg.projectId);
+          '
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/service-account.json" >> "$GITHUB_ENV"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build admin panel
+        working-directory: admin
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define-from-file="$RUNNER_TEMP/web-config.json"
+
+      - name: Deploy to Firebase
+        run: npx --yes firebase-tools@latest deploy --only hosting,firestore,database --project "$FIREBASE_PROJECT" --non-interactive
+
+      # চাবির ফাইল মুছে ফেলা
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/service-account.json" "$RUNNER_TEMP/web-config.json"
