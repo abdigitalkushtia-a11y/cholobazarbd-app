@@ -1,5 +1,5 @@
-name: jatriqo_driver
-description: "Jatriqo Driver: চালকের অ্যাপ (কুষ্টিয়া)"
+name: cholobazarbd_driver
+description: "Cholo Bazar BD Driver: চালকের অ্যাপ (কুষ্টিয়া)"
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -12,7 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   shared_preferences: ^2.5.6
-  jatriqo_shared:
+  cholobazarbd_shared:
     path: ../shared
 
 dev_dependencies:

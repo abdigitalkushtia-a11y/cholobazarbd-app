@@ -1,3 +1,3 @@
-# Jatriqo Driver
+# Cholo Bazar BD Driver
 
-Jatriqo-র চালকের অ্যাপ (Flutter, Android)। যাত্রীর অ্যাপের সাথে একই Firebase আর একই shared অংশ ব্যবহার করে।
+Cholo Bazar BD-র চালকের অ্যাপ (Flutter, Android)। যাত্রীর অ্যাপের সাথে একই Firebase আর একই shared অংশ ব্যবহার করে।

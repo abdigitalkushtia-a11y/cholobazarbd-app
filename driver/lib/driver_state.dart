@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// চালকের অ্যাপের স্ক্রিন

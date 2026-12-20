@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'driver_screens.dart';

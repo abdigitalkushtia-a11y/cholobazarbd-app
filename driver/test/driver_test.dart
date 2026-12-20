@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jatriqo_shared/jatriqo_shared.dart';
+import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:jatriqo_driver/driver_state.dart';
-import 'package:jatriqo_driver/main.dart';
+import 'package:cholobazarbd_driver/driver_state.dart';
+import 'package:cholobazarbd_driver/main.dart';
 
 Future<DriverState> _start(WidgetTester tester, Map<String, Object> saved) async {
   SharedPreferences.setMockInitialValues(saved);
@@ -17,7 +17,7 @@ Future<DriverState> _start(WidgetTester tester, Map<String, Object> saved) async
 void main() {
   testWidgets('প্রথমবার খুললে ভাষা বাছাইয়ের স্ক্রিন আসে', (tester) async {
     await _start(tester, {});
-    expect(find.text('Jatriqo Driver'), findsOneWidget);
+    expect(find.text('Cholo Bazar BD Driver'), findsOneWidget);
     expect(find.text('বাংলা'), findsOneWidget);
   });
 

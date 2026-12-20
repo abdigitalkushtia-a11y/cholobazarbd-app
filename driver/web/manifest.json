@@ -1,11 +1,11 @@
 {
-    "name": "Jatriqo Driver",
-    "short_name": "Jatriqo Driver",
+    "name": "Cholo Bazar BD Driver",
+    "short_name": "Cholo Bazar BD Driver",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Jatriqo চালকের অ্যাপ",
+    "description": "Cholo Bazar BD চালকের অ্যাপ",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
