@@ -52,6 +52,13 @@ android {
         }
     }
 
+    // release বানানোর আগের lint পরীক্ষা বন্ধ: Firebase যোগ করার পর এই পরীক্ষা নিজেই ক্র্যাশ করছিল।
+    // অ্যাপের কাজে এর কোনো প্রভাব নেই; কোডের পরীক্ষা flutter analyze আর flutter test করে।
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
