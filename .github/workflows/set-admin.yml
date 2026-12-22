@@ -1,0 +1,61 @@
+# কোনো ইমেইলকে অ্যাডমিন প্যানেলে ঢোকার অনুমতি দেয়।
+# শুধু হাতে চালানো যায়: Actions → Set admin → Run workflow → ইমেইল লিখে চালান।
+#
+# আগে Firebase Console → Authentication → Users → Add user দিয়ে সেই ইমেইল আর পাসওয়ার্ডের অ্যাকাউন্ট খুলতে হবে।
+# দরকারি Secret: FIREBASE_SERVICE_ACCOUNT (Deploy Firebase-এর জন্য আগেই যোগ করা)
+# ফ্রি: এটা GitHub-এর কম্পিউটারে চলে, Firebase-এর Cloud Function লাগে না।
+name: Set admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: 'যে ইমেইলকে অ্যাডমিন বানাবেন (Firebase-এ আগে Add user করা)'
+        required: true
+        type: string
+
+jobs:
+  set-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Give admin permission
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ADMIN_EMAIL: ${{ inputs.email }}
+        run: |
+          # ইমেইলটা লগে দেখাবে না (*** দেখাবে)
+          echo "::add-mask::$ADMIN_EMAIL"
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT Secret পাওয়া যায়নি।"
+            exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          npm init -y > /dev/null
+          npm install firebase-admin@13 --silent --no-audit --no-fund
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > sa.json
+          node -e '
+            const admin = require("firebase-admin");
+            admin.initializeApp({ credential: admin.credential.cert(require("./sa.json")) });
+            (async () => {
+              const email = process.env.ADMIN_EMAIL.trim().toLowerCase();
+              if (email.endsWith("@phone.cholobazarbd.app")) {
+                throw new Error("যাত্রী/চালকের ফোন-অ্যাকাউন্ট অ্যাডমিন বানানো যাবে না");
+              }
+              const user = await admin.auth().getUserByEmail(email);
+              await admin.auth().setCustomUserClaims(user.uid, { ...(user.customClaims || {}), admin: true });
+              console.log("✓ অ্যাডমিনের অনুমতি দেওয়া হলো। প্যানেলে \"আবার দেখুন\" চাপুন বা আবার লগইন করুন।");
+            })().catch((e) => {
+              console.error("::error::" + (e.code === "auth/user-not-found"
+                ? "এই ইমেইলের কোনো অ্যাকাউন্ট নেই। আগে Firebase Console → Authentication → Add user করুন।"
+                : e.message));
+              process.exit(1);
+            });
+          '
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
