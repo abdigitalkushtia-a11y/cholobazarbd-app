@@ -1,11 +1,43 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_maplibre/flutter_map_maplibre.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:maplibre/maplibre.dart' show MapStyle;
 
 import 'geo.dart';
 import 'ui.dart';
 
-/// আসল ম্যাপ (OpenStreetMap)
+/// Barikoi ম্যাপের নকশা। অ্যাপ খোলার পর একবারই নামায়, যাতে ফ্রি সীমা কম খরচ হয়।
+/// key না থাকলে বা না পেলে null, তখন OpenStreetMap দেখায়।
+Future<String?> _barikoiStyle() => _style ??= _loadStyle();
+Future<String?>? _style;
+
+Future<String?> _loadStyle() async {
+  const key = String.fromEnvironment('BARIKOI_API_KEY');
+  if (key.isEmpty) return null;
+  try {
+    final r = await http
+        .get(Uri.https('map.barikoi.com', '/styles/barikoi-light/style.json', {'key': key}))
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode == 200) return lightStyle(utf8.decode(r.bodyBytes));
+  } catch (_) {
+    // সংযোগ নেই
+  }
+  _style = null; // পরের বার আবার চেষ্টা
+  return null;
+}
+
+/// কম দামি ফোনে মসৃণ চলার জন্য ত্রিমাত্রিক দালান বাদ
+String lightStyle(String json) {
+  final s = jsonDecode(json) as Map<String, dynamic>;
+  (s['layers'] as List).removeWhere((l) => l['type'] == 'fill-extrusion');
+  return jsonEncode(s);
+}
+
+/// আসল ম্যাপ (Barikoi, না পেলে OpenStreetMap)
 class LiveMap extends StatefulWidget {
   const LiveMap({
     super.key,
@@ -42,6 +74,22 @@ class LiveMap extends StatefulWidget {
 class _LiveMapState extends State<LiveMap> {
   final _map = MapController();
   bool _ready = false;
+  String? _barikoi;
+  bool _styleKnown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.tiles) return;
+    _barikoiStyle().then((s) {
+      if (mounted) {
+        setState(() {
+          _barikoi = s;
+          _styleKnown = true;
+        });
+      }
+    });
+  }
 
   CameraFit? get _fit {
     if (widget.route.length < 2) return null;
@@ -101,7 +149,9 @@ class _LiveMapState extends State<LiveMap> {
         onPositionChanged: (camera, _) => widget.onMoved?.call(camera.center),
       ),
       children: [
-        if (widget.tiles)
+        if (_barikoi != null)
+          MapLibreLayer(style: MapStyle.json(_barikoi!))
+        else if (_styleKnown)
           TileLayer(
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             // OpenStreetMap-এর নিয়ম: কোন অ্যাপ ম্যাপ নিচ্ছে তা জানাতে হয়
@@ -138,16 +188,19 @@ class _LiveMapState extends State<LiveMap> {
               ),
           ],
         ),
-        // OpenStreetMap-এর শর্ত: ম্যাপে তাদের নাম দেখাতে হয়
-        const Align(
+        // শর্ত: ম্যাপে তাদের নাম দেখাতে হয় (Barikoi-র ম্যাপেও OpenStreetMap-এর তথ্য আছে)
+        Align(
           alignment: Alignment.bottomLeft,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(6, 0, 0, 38),
+            padding: const EdgeInsets.fromLTRB(6, 0, 0, 38),
             child: ColoredBox(
-              color: Color(0xB3FFFFFF),
+              color: const Color(0xB3FFFFFF),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4),
-                child: Text('© OpenStreetMap', style: TextStyle(fontSize: 11, color: kInk)),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  _barikoi != null ? '© Barikoi © OpenStreetMap' : '© OpenStreetMap',
+                  style: const TextStyle(fontSize: 11, color: kInk),
+                ),
               ),
             ),
           ),

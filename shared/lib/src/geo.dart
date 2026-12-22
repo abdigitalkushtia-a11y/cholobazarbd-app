@@ -11,8 +11,8 @@ import 'strings.dart';
 
 // ম্যাপের কাজ (ধাপ ৩): নিজের লোকেশন, ঠিকানা খোঁজা, রুট।
 //
-// ঠিকানা খোঁজা: Barikoi (key থাকলে)। key না থাকলে, সীমা শেষ হলে বা কিছু না পেলে OpenStreetMap (Photon)।
-// রুট: OpenStreetMap (OSRM)-এর ফ্রি সার্ভার। এগুলো শুধু টেস্টের জন্য, সবার জন্য খোলার আগে পেইড সার্ভিস লাগবে।
+// ঠিকানা খোঁজা, জায়গার নাম, রুট আর ম্যাপ: Barikoi। key না থাকলে, সীমা শেষ হলে বা উত্তর না এলে
+// OpenStreetMap-এর ফ্রি সার্ভার (Photon, OSRM)। ফ্রি সার্ভারগুলো শুধু টেস্টের জন্য।
 // পরে Google Maps-এ গেলে শুধু এই ফাইল আর map_view.dart বদলাতে হবে।
 
 /// কুষ্টিয়া শহরের মাঝখান: লোকেশন না পেলে ম্যাপ এখানে খোলে
@@ -130,6 +130,15 @@ class LiveGeoService implements GeoService {
     return _cache[key] = found;
   }
 
+  /// Barikoi-র ঠিকানা: প্রথম অংশ নাম, বাকিটা এলাকা
+  Place? _address(dynamic p, LatLng at) {
+    if (p is! Map) return null;
+    final bn = '${p['address_bn'] ?? ''}', en = '${p['address'] ?? ''}';
+    final address = S.bangla && bn.isNotEmpty ? bn : (en.isNotEmpty ? en : bn);
+    final parts = <String>{for (final s in address.split(',')) if (s.trim().isNotEmpty) s.trim()}.toList();
+    return parts.isEmpty ? null : Place(at, parts.first, parts.skip(1).join(', '));
+  }
+
   Future<List<Place>> _barikoi(String q, LatLng near) async {
     final data = await _get(Uri.https('barikoi.xyz', '/v2/api/search/autocomplete/place', {
       'api_key': _barikoiKey,
@@ -140,13 +149,13 @@ class LiveGeoService implements GeoService {
     for (final p in (data['places'] as List? ?? const [])) {
       final lat = double.tryParse('${p['latitude']}'), lon = double.tryParse('${p['longitude']}');
       if (lat == null || lon == null) continue;
-      final bn = '${p['address_bn'] ?? ''}', en = '${p['address'] ?? ''}';
-      final address = S.bangla && bn.isNotEmpty ? bn : (en.isNotEmpty ? en : bn);
-      final parts = address.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-      if (parts.isEmpty) continue;
-      out.add(Place(LatLng(lat, lon), parts.first, parts.skip(1).join(', ')));
+      final place = _address(p, LatLng(lat, lon));
+      if (place != null) out.add(place);
     }
-    return _nearFirst(out, near);
+    // নামের ভেতরেই সব শব্দ মিললে সেটা আগে (কলেজ খুঁজলে পাশের বাড়ির আগে কলেজটাই আসে)
+    final words = q.toLowerCase().split(RegExp(r'\s+'));
+    bool named(Place p) => words.every(p.title.toLowerCase().contains);
+    return _nearFirst([...out.where(named), ...out.where((p) => !named(p))], near);
   }
 
   /// Barikoi সারা দেশের ঠিকানা দেয়, তাই ৪০ কিমির ভেতরেরগুলো আগে
@@ -188,6 +197,20 @@ class LiveGeoService implements GeoService {
 
   @override
   Future<Place> placeAt(LatLng p) async {
+    if (_barikoiKey.isNotEmpty) {
+      try {
+        final data = await _get(Uri.https('barikoi.xyz', '/v2/api/search/reverse/geocode', {
+          'api_key': _barikoiKey,
+          'longitude': '${p.longitude}',
+          'latitude': '${p.latitude}',
+          'bangla': 'true',
+        }));
+        final near = _address(data['place'], p);
+        if (near != null) return Place(p, S.nearPlace(near.title), near.subtitle);
+      } catch (_) {
+        // সীমা শেষ বা সংযোগ নেই: নিচে OpenStreetMap দিয়ে চেষ্টা
+      }
+    }
     try {
       final data = await _get(
         Uri.https('photon.komoot.io', '/reverse', {'lat': '${p.latitude}', 'lon': '${p.longitude}'}),
@@ -203,11 +226,26 @@ class LiveGeoService implements GeoService {
 
   @override
   Future<RouteInfo> route(LatLng from, LatLng to) async {
-    final data = await _get(Uri.https(
-      'router.project-osrm.org',
-      '/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}',
-      {'overview': 'full', 'geometries': 'geojson'},
-    ));
+    final ends = '${from.longitude},${from.latitude};${to.longitude},${to.latitude}';
+    if (_barikoiKey.isNotEmpty) {
+      try {
+        return _routeFrom(
+          await _get(Uri.https('barikoi.xyz', '/v2/api/route/$ends', {'api_key': _barikoiKey, 'geometries': 'geojson'})),
+          from,
+          to,
+        );
+      } catch (_) {
+        // সীমা শেষ বা সংযোগ নেই: নিচে OSRM দিয়ে চেষ্টা
+      }
+    }
+    return _routeFrom(
+      await _get(Uri.https('router.project-osrm.org', '/route/v1/driving/$ends', {'overview': 'full', 'geometries': 'geojson'})),
+      from,
+      to,
+    );
+  }
+
+  RouteInfo _routeFrom(dynamic data, LatLng from, LatLng to) {
     final routes = data['routes'] as List? ?? const [];
     if (data['code'] != 'Ok' || routes.isEmpty) throw const GeoError(GeoProblem.failed);
     final r = routes.first;

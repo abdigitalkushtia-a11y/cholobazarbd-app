@@ -274,4 +274,41 @@ void main() {
     final list = await geo.search('কলেজ', kushtiaCenter);
     expect(list.map((p) => p.subtitle), ['কুষ্টিয়া', 'ঢাকা']);
   });
+
+  test('Barikoi দিয়ে জায়গার নাম আর রুট, নামে মেলা জায়গা আগে', () async {
+    S.bangla = true;
+    final hosts = <String>{};
+    final geo = LiveGeoService(
+      barikoiKey: 'k',
+      client: MockClient((r) async {
+        hosts.add(r.url.host);
+        final body = r.url.path.contains('/route/')
+            ? '{"code":"Ok","routes":[{"distance":3809.5,"duration":686.1,"geometry":{"coordinates":[[89.1205,23.9013],[89.137,23.91]]}}]}'
+            : r.url.path.contains('/reverse/')
+            ? '{"place":{"address":"Sonali Bank, Kushtia","address_bn":"সোনালী ব্যাংক, কুষ্টিয়া, কুষ্টিয়া"},"status":200}'
+            : '{"places":[{"latitude":"23.9","longitude":"89.12","address":"x","address_bn":"আমাদের বাড়ি, সরকারি কলেজ রোড"},'
+                  '{"latitude":"23.9","longitude":"89.12","address":"y","address_bn":"কুষ্টিয়া সরকারি কলেজ, কুষ্টিয়া"}]}';
+        return http.Response.bytes(utf8.encode(body), 200);
+      }),
+    );
+    const to = LatLng(23.91, 89.137);
+    final r = await geo.route(kushtiaCenter, to);
+    expect((r.km, r.minutes, r.points.length), (3.8, 12, 2));
+    final p = await geo.placeAt(kushtiaCenter);
+    expect((p.title, p.subtitle), (S.nearPlace('সোনালী ব্যাংক'), 'কুষ্টিয়া'));
+    expect((await geo.search('সরকারি কলেজ', kushtiaCenter)).first.title, 'কুষ্টিয়া সরকারি কলেজ');
+    expect(hosts, {'barikoi.xyz'});
+  });
+
+  test('Barikoi-র রুট আটকালে ফ্রি সার্ভার দিয়ে চলে', () async {
+    final geo = LiveGeoService(
+      barikoiKey: 'k',
+      client: MockClient(
+        (r) async => r.url.host == 'barikoi.xyz'
+            ? http.Response('{}', 402)
+            : http.Response('{"code":"Ok","routes":[{"distance":3200,"duration":600,"geometry":{"coordinates":[[89.1205,23.9013],[89.137,23.91]]}}]}', 200),
+      ),
+    );
+    expect((await geo.route(kushtiaCenter, const LatLng(23.91, 89.137))).km, 3.2);
+  });
 }
