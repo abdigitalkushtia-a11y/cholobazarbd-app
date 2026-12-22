@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cholobazarbd/app_state.dart';
@@ -46,6 +50,8 @@ void main() {
     S.bangla = false;
     expect(taka(95), '৳95');
     expect(toAsciiDigits('৪৮২৭'), '4827');
+    expect(S.tripLine(2.0, 8), '2 km · 8 min');
+    expect(S.kmFare(3.2, 12.5), '3.2 km × ৳12.5');
   });
 
   testWidgets('কার্টে খাবার বাড়ানো-কমানো যায়, অর্ডারে মোট ঠিক থাকে', (tester) async {
@@ -152,5 +158,120 @@ void main() {
     expect(normalizePhone('1712345678'), '01712345678');
     expect(normalizePhone('01212345678'), isNull);
     expect(normalizeCode('১২৩৪৫৬'), '123456');
+  });
+
+  Future<AppState> startWith(WidgetTester tester, {GeoService? geo, RideStore? rides}) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'language': 'bn'});
+    final app = AppState(
+      await SharedPreferences.getInstance(),
+      auth: DemoAuthService(signedInAs: AppState.demoProfile),
+      profile: AppState.demoProfile,
+      geo: geo,
+      rides: rides,
+    );
+    await tester.pumpWidget(CholoBazarBDApp(app));
+    await tester.pumpAndSettle();
+    return app;
+  }
+
+  testWidgets('গন্তব্য খুঁজে বাছলে রুট-ভাড়া আসে, বুক হয়, বাতিলও হয়', (tester) async {
+    final rides = DemoRideStore(live: true);
+    final app = await startWith(tester, rides: rides);
+    expect(app.pickup, isNotNull);
+    await tester.tap(find.text(S.enterDestination));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('placeField')), 'রেলস্টেশন');
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.dropPlace));
+    await tester.pumpAndSettle();
+    // ২২ + ৩.২×১০ + ১১×১
+    expect(app.screen, Screen.fare);
+    expect(app.quote!.total, 65);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text(S.bookButton(S.vehicleName('bike'), 65)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(seconds: 4));
+    expect(app.screen, Screen.search); // আসল বুকিংয়ে ডেমো চালক আসে না
+    expect(rides.current!.fare, 65);
+    app.back();
+    expect(app.screen, Screen.search);
+    await tester.tap(find.text(S.cancel));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.home);
+    expect(rides.current, isNull);
+  });
+
+  testWidgets('আগের বুকিং চললে অ্যাপ খুললে সেটাই দেখায়', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'bn'});
+    const a = Place(kushtiaCenter, 'ক'), b = Place(LatLng(23.91, 89.137), 'খ');
+    final app = AppState(
+      await SharedPreferences.getInstance(),
+      profile: AppState.demoProfile,
+      rides: DemoRideStore(
+        live: true,
+        current: const BookedRide(id: '1', pickup: a, drop: b, km: 3.2, minutes: 11, fare: 65),
+      ),
+    );
+    await tester.pumpWidget(CholoBazarBDApp(app));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(app.screen, Screen.search);
+    expect(app.shownFare, 65);
+  });
+
+  testWidgets('লোকেশন না পেলে ম্যাপে দেখিয়ে ওঠার জায়গা বাছা যায়', (tester) async {
+    final app = await startWith(tester, geo: DemoGeoService(problem: GeoProblem.denied));
+    expect(find.text(S.locationDenied), findsOneWidget);
+    await tester.tap(find.text(S.enterDestination));
+    await tester.pumpAndSettle();
+    expect(app.choosingPickup, isTrue);
+    await tester.tap(find.text(S.pickOnMap));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.confirmPlace));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.destination);
+    expect(app.pickup, isNotNull);
+    expect(app.choosingPickup, isFalse);
+  });
+
+  test('Barikoi আটকালে OpenStreetMap দিয়ে খোঁজে', () async {
+    final asked = <String>[];
+    final geo = LiveGeoService(
+      barikoiKey: 'k',
+      client: MockClient((r) async {
+        asked.add(r.url.host);
+        if (r.url.host == 'barikoi.xyz') return http.Response('{}', 429);
+        return http.Response(
+          '{"features":[{"properties":{"name":"College","city":"Kushtia","countrycode":"BD"},'
+          '"geometry":{"coordinates":[89.13,23.9]}}]}',
+          200,
+        );
+      }),
+    );
+    final list = await geo.search('college', kushtiaCenter);
+    expect(asked, ['barikoi.xyz', 'photon.komoot.io']);
+    expect(list.single.title, 'College');
+  });
+
+  test('Barikoi-র উত্তর: কুষ্টিয়ার জায়গা আগে, বাংলা ঠিকানা', () async {
+    S.bangla = true;
+    final geo = LiveGeoService(
+      barikoiKey: 'k',
+      client: MockClient(
+        (r) async => http.Response.bytes(
+          utf8.encode(
+            '{"places":[{"latitude":"23.7","longitude":"90.4","address":"College, Dhaka","address_bn":"কলেজ, ঢাকা"},'
+            '{"latitude":23.9,"longitude":89.13,"address":"College, Kushtia","address_bn":"কলেজ, কুষ্টিয়া"}]}',
+          ),
+          200,
+        ),
+      ),
+    );
+    final list = await geo.search('কলেজ', kushtiaCenter);
+    expect(list.map((p) => p.subtitle), ['কুষ্টিয়া', 'ঢাকা']);
   });
 }

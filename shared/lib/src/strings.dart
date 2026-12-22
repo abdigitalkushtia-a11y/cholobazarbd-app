@@ -14,6 +14,9 @@ String toAsciiDigits(String s) {
   return s.replaceAllMapped(RegExp('[০-৯]'), (m) => bnDigits.indexOf(m[0]!).toString());
 }
 
+/// 2.0 → 2, 3.2 → 3.2 (ফোনে পূর্ণ সংখ্যার শেষে ".0" যেন না আসে)
+String plain(num n) => n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+
 String taka(int n) => '৳${digits(n)}';
 
 class S {
@@ -126,6 +129,45 @@ class S {
   static String get enterDestination => _t('গন্তব্য লিখুন', 'Enter destination');
   static String get promoTitle => _t('প্রথম রাইডে ৫০% ছাড়', '50% off your first ride');
   static String get promoCode => _t('প্রোমো কোড: [আপনার কোড]', 'Promo code: [your code]');
+
+  // ---------- ম্যাপ, গন্তব্য ও ভাড়া (ধাপ ৩) ----------
+  static String nearPlace(String name) => _t('$name-এর কাছে', 'Near $name');
+  static String get pointOnMap => _t('ম্যাপে দেখানো জায়গা', 'Point on the map');
+  static String get yourPlace => _t('আপনার জায়গা: ', 'Your location: ');
+  static String get myCurrentPlace => _t('আমার বর্তমান জায়গা', 'My current location');
+  static String get locating => _t('আপনার লোকেশন খোঁজা হচ্ছে…', 'Finding your location…');
+  static String get locationOff => _t('ফোনের লোকেশন বন্ধ। চালু করতে চাপুন', 'Location is off. Tap to turn it on');
+  static String get locationDenied => _t('লোকেশনের অনুমতি দিতে চাপুন', 'Tap to allow location');
+  static String get locationFailed => _t('লোকেশন পাওয়া যায়নি। আবার চাপুন', 'Location not found. Tap to retry');
+  static String get whereFrom => _t('কোথা থেকে উঠবেন?', 'Pickup from where?');
+  static String get pickOnMap => _t('ম্যাপে দেখিয়ে দিন', 'Choose on the map');
+  static String get confirmPlace => _t('এই জায়গাটা ঠিক আছে', 'Confirm this place');
+  static String get moveMapHint => _t('ম্যাপ সরিয়ে পিনটা ঠিক জায়গায় আনুন', 'Move the map to place the pin');
+  static String get noPlaceFound => _t(
+    'এই নামে কিছু পাওয়া যায়নি। অন্যভাবে লিখুন, বা ম্যাপে দেখিয়ে দিন।',
+    'Nothing found. Try another spelling or choose on the map.',
+  );
+  static String get searchFailed => _t('খোঁজা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Search failed. Check your internet.');
+  static String get findingRoute => _t('রাস্তা আর ভাড়া বের করা হচ্ছে…', 'Finding route and fare…');
+  static String get routeFailed => _t('রাস্তা বা ভাড়া পাওয়া যায়নি।', 'Could not get the route or fare.');
+  static String get tooFar => _t('জায়গাটা অনেক দূরে। ৫০ কিমির ভেতরে গন্তব্য দিন।', 'Too far. Choose a place within 50 km.');
+  static String get tooNear => _t('ওঠার জায়গা আর গন্তব্য প্রায় একই।', 'Pickup and destination are almost the same.');
+  static String get tryAgain => _t('আবার চেষ্টা করুন', 'Try again');
+  static String tripLine(num km, int min) =>
+      _t('${digits(plain(km))} কিমি · ${digits(min)} মিনিট', '${plain(km)} km · $min min');
+  static String get baseFare => _t('বেস ভাড়া', 'Base fare');
+  static String kmFare(num km, num rate) => _t('${digits(plain(km))} কিমি × ৳${digits(plain(rate))}', '${plain(km)} km × ৳${plain(rate)}');
+  static String minFare(int min, num rate) => _t('${digits(min)} মিনিট × ৳${digits(plain(rate))}', '$min min × ৳${plain(rate)}');
+  static String get cashOnly => _t('নগদ পেমেন্ট', 'Cash payment');
+  static String get bikeOnlyNow => _t('এখন শুধু বাইক চালু। অটো আর কার পরে আসবে।', 'Only bikes for now. Auto and car come later.');
+  static String get bookFailed => _t('বুক করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Booking failed. Check your internet and try again.');
+  static String get fareChanged => _t('ভাড়া নতুন করে হিসাব হয়েছে। দেখে আবার বুক করুন।', 'The fare was recalculated. Check it and book again.');
+  static String get cancelFailed => _t('বাতিল করা যায়নি। আবার চেষ্টা করুন।', 'Could not cancel. Try again.');
+  static String get rideSaved => _t('আপনার বুকিং জমা হয়েছে', 'Your booking is saved');
+  static String get rideSavedHint => _t(
+    'টেস্ট মোড: চালকের কাছে রিকোয়েস্ট পাঠানো ধাপ ৫-এ চালু হবে।',
+    'Test mode: sending requests to drivers starts in step 5.',
+  );
 
   // ---------- ভাড়া ----------
   static String bookButton(String vehicle, int fare) =>

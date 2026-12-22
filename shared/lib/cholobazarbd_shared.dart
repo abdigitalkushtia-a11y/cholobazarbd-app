@@ -2,9 +2,14 @@
 /// এখানে কিছু বদলালে দুই অ্যাপেই বদলাবে।
 library;
 
+export 'package:latlong2/latlong.dart' show LatLng;
+
 export 'src/auth.dart';
+export 'src/geo.dart';
 export 'src/language_screen.dart';
 export 'src/login_screens.dart';
 export 'src/logo.dart';
+export 'src/map_view.dart';
+export 'src/rides.dart';
 export 'src/strings.dart';
 export 'src/ui.dart';

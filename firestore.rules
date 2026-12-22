@@ -2,7 +2,7 @@ rules_version = '2';
 
 // কড়া নিয়ম: যা স্পষ্টভাবে অনুমতি দেওয়া নেই, তা সব বন্ধ।
 // অ্যাডমিন চেনা হয় লগইন টোকেনের "admin" দাবি (custom claim) দিয়ে, যা শুধু সার্ভার (GitHub-এর Set admin workflow) বসাতে পারে।
-// টাকা, ভাড়া, রাইডের অবস্থা, চালকের অনুমোদন: এগুলো শুধু Cloud Function বদলায়, অ্যাপ নিজে না।
+// টাকা, ভাড়ার রেট, চালকের অনুমোদন: এগুলো অ্যাপ নিজে বদলাতে পারে না।
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -58,12 +58,53 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে। তৈরি ও বদল শুধু Cloud Function দিয়ে।
+    // বাইকের ভাড়া ঠিক হিসাব করা কি না। রেট অ্যাডমিনের settings/fare থেকে, না থাকলে শুরুর রেট (২২, ১০, ১)।
+    // অংশগুলো আলাদা করে পূর্ণ টাকা করা হয়, তাই ২ টাকা পর্যন্ত কম-বেশি মানা হয়।
+    function fareMatches(r, base, perKm, perMin) {
+      return r.fare >= base + perKm * r.km + perMin * r.minutes - 2
+        && r.fare <= base + perKm * r.km + perMin * r.minutes + 2;
+    }
+    function savedRates() { return /databases/$(database)/documents/settings/fare; }
+    function fareOk(r) {
+      return (!exists(savedRates()) && fareMatches(r, 22, 10, 1))
+        || (exists(savedRates()) && fareMatches(r, get(savedRates()).data.bikeBase,
+              get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin));
+    }
+
+    // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে।
+    // যাত্রী শুধু নিজের নামে নতুন রিকোয়েস্ট জমা দিতে আর চালক পাওয়ার আগে বাতিল করতে পারবে।
+    // চালক বসানো, রাইড শুরু-শেষ: ধাপ ৫-এ।
     match /rides/{rideId} {
-      allow read: if isAdmin()
-        || (signedIn() && (resource.data.riderId == request.auth.uid
-                           || resource.data.driverId == request.auth.uid));
-      allow write: if false;
+      allow read: if signedIn() && (resource.data.riderId == request.auth.uid
+                                    || isAdmin()
+                                    || resource.data.driverId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['riderId', 'riderName', 'riderPhone', 'vehicle', 'pay', 'status',
+             'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt'])
+        && request.resource.data.riderId == request.auth.uid
+        && validName(request.resource.data.riderName)
+        && isMyPhone(request.resource.data.riderPhone)
+        && request.resource.data.vehicle == 'bike'
+        && request.resource.data.pay == 'cash'
+        && request.resource.data.status == 'searching'
+        && request.resource.data.pickup is latlng
+        && request.resource.data.drop is latlng
+        && request.resource.data.pickupName is string && request.resource.data.pickupName.size() <= 120
+        && request.resource.data.dropName is string && request.resource.data.dropName.size() <= 120
+        && request.resource.data.km is number && request.resource.data.km <= 150
+        // দূরত্ব সোজা পথের চেয়ে কম দেখিয়ে ভাড়া কমানো যাবে না
+        && request.resource.data.km * 1000 + 200 >= request.resource.data.pickup.distance(request.resource.data.drop)
+        && request.resource.data.minutes is int && request.resource.data.minutes >= 1
+        && request.resource.data.fare is int
+        && request.resource.data.createdAt == request.time
+        && fareOk(request.resource.data);
+      allow update: if signedIn()
+        && resource.data.riderId == request.auth.uid
+        && resource.data.status == 'searching'
+        && onlyChanges(['status', 'cancelledAt'])
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.cancelledAt == request.time;
+      allow delete: if false;
     }
 
     // ভাড়ার রেট ও অন্যান্য সেটিং: লগইন করা সবাই পড়বে, বদলাবে শুধু অ্যাডমিন

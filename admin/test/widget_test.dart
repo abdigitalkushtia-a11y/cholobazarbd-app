@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cholobazarbd_admin/admin_rides.dart';
 import 'package:cholobazarbd_admin/firebase_setup.dart';
 import 'package:cholobazarbd_admin/main.dart';
 
@@ -24,5 +25,12 @@ void main() {
 
   test('সেটিং ছাড়া বানালে সংযোগের চেষ্টা করে না', () async {
     expect(await connectFirebase(), FirebaseStatus.notConfigured);
+  });
+
+  test('ভাড়ার উদাহরণ আর রেট যাচাই', () {
+    expect(sampleFare(22, 10, 1, 3.2, 11), 65);
+    expect(parseRate('1.5'), 1.5);
+    expect(parseRate('-1'), isNull);
+    expect(parseRate('abc'), isNull);
   });
 }

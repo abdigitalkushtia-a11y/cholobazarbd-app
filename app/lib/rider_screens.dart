@@ -2,21 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
+import 'booking_screens.dart';
 
 const _title = TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
 const _muted = TextStyle(fontSize: 14, color: kMuted);
 
 /// ১. হোম স্ক্রিন
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen(this.app, {super.key});
   final AppState app;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  AppState get app => widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    // প্রথম ছবি আঁকার পর: লোকেশন আর আগের বুকিং দেখা
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) app.enterHome();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // পুরো পর্দা জুড়ে ম্যাপ
-        const Positioned.fill(child: DemoMap(nearbyBikes: true)),
+        // নিচের প্যানেলের ওপরের অংশে আসল ম্যাপ
+        Positioned.fill(
+          child: FractionallySizedBox(
+            alignment: Alignment.topCenter,
+            heightFactor: 0.48,
+            child: LiveMap(tiles: app.geo.live, center: app.me, me: app.me),
+          ),
+        ),
 
         // ওপরে লোগো আর ভাষা বাটন
         Positioned(
@@ -102,7 +125,7 @@ class HomeScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      onTap: () => app.go(Screen.fare),
+                      onTap: app.openDestination,
                       child: SizedBox(
                         height: 56,
                         child: Row(
@@ -124,14 +147,26 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      const Icon(Icons.two_wheeler, size: 18, color: kGreen),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(S.bikeNearby, style: const TextStyle(fontSize: 13, color: kGreen)),
+                  // নিজের জায়গা। সমস্যা থাকলে চাপলে ঠিক করার চেষ্টা
+                  InkWell(
+                    onTap: app.geoProblem != null ? app.fixLocation : () => app.openDestination(forPickup: true),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(
+                        children: [
+                          Icon(Icons.my_location, size: 18, color: app.geoProblem == null ? kGreen : kRed),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              locationText(app),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 14, color: app.geoProblem == null ? kGreen : kRed),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 20),
 
@@ -148,21 +183,21 @@ class HomeScreen extends StatelessWidget {
                         Icons.two_wheeler,
                         const Color(0xFFDDF1E8),
                         true,
-                        () => app.chooseVehicle('bike', openFare: true),
+                        app.openDestination,
                       ),
                       _Service(
                         S.vehicleName('auto'),
                         Icons.electric_rickshaw,
                         const Color(0xFFFFF1D6),
                         false,
-                        () => app.chooseVehicle('auto', openFare: true),
+                        () => showDemoNote(context, S.bikeOnlyNow),
                       ),
                       _Service(
                         S.vehicleName('car'),
                         Icons.directions_car_rounded,
                         const Color(0xFFE3ECFA),
                         false,
-                        () => app.chooseVehicle('car', openFare: true),
+                        () => showDemoNote(context, S.bikeOnlyNow),
                       ),
                       _Service(
                         S.food,
@@ -292,241 +327,6 @@ class _Service extends StatelessWidget {
   }
 }
 
-/// ২. ভাড়া দেখা ও বুকিং
-class FareScreen extends StatelessWidget {
-  const FareScreen(this.app, {super.key});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = app.vehicle;
-    // ম্যাপের নিচের অংশের রং, যাতে শিটের গোল কোনার পেছনে ফাঁক না দেখা যায়
-    return LayoutBuilder(
-      builder: (context, box) => ColoredBox(
-        color: const Color(0xFFEEF1EC),
-        child: Column(
-          children: [
-            // ওপরে রাস্তাসহ ম্যাপ
-            Expanded(
-              child: Stack(
-                children: [
-                  const Positioned.fill(child: DemoMap(showRoute: true)),
-                  Positioned(top: 12, left: 12, child: BackCircle(onTap: () => app.go(Screen.home))),
-                ],
-              ),
-            ),
-
-            // নিচের শিট। ছোট পর্দায় পর্দার ৭৮%-এর বেশি নেবে না, ভেতরটা স্ক্রল হবে
-            Container(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.78),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                boxShadow: [BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, -4))],
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 5,
-                      decoration: BoxDecoration(color: kLine, borderRadius: BorderRadius.circular(3)),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _RouteSummary(),
-                          const SizedBox(height: 16),
-                          Text(
-                            S.chooseRide,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
-                          ),
-                          const SizedBox(height: 10),
-                          for (final item in vehicles) ...[
-                            _VehicleTile(item, item.id == app.vehicleId, () => app.chooseVehicle(item.id)),
-                            const SizedBox(height: 8),
-                          ],
-                          const SizedBox(height: 6),
-                          Text(
-                            S.paymentTitle,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kMuted),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              for (final id in payMethodIds)
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    child: PayChip(id, app.pay == id, () => app.choosePay(id)),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  PrimaryButton(S.bookButton(v.name, v.fare), onTap: app.findDriver),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// কোথা থেকে কোথায়: সবুজ বিন্দু → কালো বর্গ, মাঝে দাগ
-class _RouteSummary extends StatelessWidget {
-  const _RouteSummary();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(color: kGround, borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        children: [
-          // বাঁ পাশের চিহ্ন আর সংযোগের দাগ
-          Column(
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: kGreen,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: kGreenLight, width: 2),
-                ),
-              ),
-              Container(width: 2, height: 22, color: kLine),
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(color: kInk, borderRadius: BorderRadius.circular(2)),
-              ),
-            ],
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  S.pickupPlace,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, color: kMuted),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  S.dropPlace,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-            child: Text(
-              S.tripInfo,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kInk),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VehicleTile extends StatelessWidget {
-  const _VehicleTile(this.v, this.selected, this.onTap);
-  final Vehicle v;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = {
-      'bike': Icons.two_wheeler,
-      'auto': Icons.electric_rickshaw,
-      'car': Icons.directions_car_rounded,
-    }[v.id]!;
-    final tint = {
-      'bike': const Color(0xFFDDF1E8),
-      'auto': const Color(0xFFFFF1D6),
-      'car': const Color(0xFFE3ECFA),
-    }[v.id]!;
-    return Material(
-      color: selected ? kGreenLight : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: selected ? kGreen : kLine, width: selected ? 2 : 1),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(14)),
-                child: Icon(icon, color: kInk, size: 30),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      v.name,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
-                    ),
-                    Text(
-                      v.eta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, color: kMuted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    taka(v.fare),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
-                  ),
-                  if (selected) const Icon(Icons.check_circle_rounded, color: kGreen, size: 20),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// পেমেন্টের ছোট বোতাম: নগদ / bKash / Nagad
 class PayChip extends StatelessWidget {
   const PayChip(this.id, this.selected, this.onTap, {super.key});
@@ -585,8 +385,26 @@ class SearchScreen extends StatelessWidget {
     return Stack(
       children: [
         // ম্যাপ আর আপনার অবস্থান ঘিরে ঢেউ
-        const Positioned.fill(child: DemoMap(nearbyBikes: true)),
-        const Positioned.fill(child: _SearchPulse()),
+        Positioned.fill(
+          child: FractionallySizedBox(
+            alignment: Alignment.topCenter,
+            heightFactor: 0.6,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: LiveMap(
+                      tiles: app.geo.live,
+                      center: app.ride?.pickup.point,
+                      pickup: app.ride?.pickup.point ?? kushtiaCenter,
+                    ),
+                  ),
+                ),
+                const Positioned.fill(child: _SearchPulse()),
+              ],
+            ),
+          ),
+        ),
 
         // নিচের শিট
         Align(
@@ -603,18 +421,18 @@ class SearchScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  S.searchingDriver,
+                  app.waitingLive ? S.rideSaved : S.searchingDriver,
                   style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk, height: 1.3),
                 ),
                 const SizedBox(height: 2),
-                Text(S.searchingHint, style: _muted),
+                Text(app.waitingLive ? S.rideSavedHint : S.searchingHint, style: _muted),
                 const SizedBox(height: 14),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: const LinearProgressIndicator(minHeight: 5, color: kGreen, backgroundColor: kGreenLight),
                 ),
                 const SizedBox(height: 18),
-                const _RouteSummary(),
+                _routeSummary(app),
                 const SizedBox(height: 12),
 
                 // কোন গাড়ি, ভাড়া আর পেমেন্ট
@@ -643,7 +461,7 @@ class SearchScreen extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      taka(v.fare),
+                      taka(app.shownFare),
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
                     ),
                   ],
@@ -659,7 +477,10 @@ class SearchScreen extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       textStyle: const TextStyle(fontFamily: kFont, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
-                    onPressed: () => app.go(Screen.home),
+                    onPressed: () async {
+                      final problem = await app.cancelRide();
+                      if (problem != null && context.mounted) showDemoNote(context, problem);
+                    },
                     child: Text(S.cancel),
                   ),
                 ),
@@ -703,8 +524,8 @@ class _PulsePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // DemoMap(nearbyBikes: true)-তে আপনার অবস্থান এখানেই আঁকা হয়
-    final center = Offset(size.width * 0.45, size.height * 0.30);
+    // ওঠার জায়গা ম্যাপের ঠিক মাঝখানে
+    final center = size.center(Offset.zero);
     // তিনটা ঢেউ, একটার পর একটা
     for (var i = 0; i < 3; i++) {
       final t = (anim.value + i / 3) % 1.0;
@@ -1115,7 +936,7 @@ class RideScreen extends StatelessWidget {
               child: Text('${app.vehicle.name} · ${app.payName}', style: const TextStyle(fontSize: 15, color: kInk)),
             ),
             Text(
-              taka(app.vehicle.fare),
+              taka(app.shownFare),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
             ),
           ],
@@ -1156,7 +977,7 @@ class DoneScreen extends StatelessWidget {
                   children: [
                     Text(S.totalFareWith(app.payName), style: _muted),
                     Text(
-                      taka(app.vehicle.fare),
+                      taka(app.shownFare),
                       style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
                     ),
                   ],
@@ -1165,7 +986,7 @@ class DoneScreen extends StatelessWidget {
               const SizedBox(height: 12),
 
               // কোথা থেকে কোথায়
-              const _RouteSummary(),
+              _routeSummary(app),
               const SizedBox(height: 12),
 
               // চালক আর রেটিং
@@ -1370,4 +1191,11 @@ class ParcelScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// এখনকার রাইডের কোথা থেকে কোথায় (পার্সেলের ডেমোতে নমুনা জায়গা)
+Widget _routeSummary(AppState app) {
+  final r = app.ride;
+  if (r == null) return RouteSummary(from: S.pickupPlace, to: S.dropPlace, info: S.tripInfo);
+  return RouteSummary(from: r.pickup.title, to: r.drop.title, info: S.tripLine(r.km, r.minutes));
 }

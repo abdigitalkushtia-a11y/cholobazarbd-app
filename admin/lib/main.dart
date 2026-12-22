@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin_auth.dart';
 import 'admin_data.dart';
+import 'admin_rides.dart';
 import 'colors.dart';
 import 'firebase_setup.dart';
 
@@ -135,6 +136,8 @@ class _AdminHomeState extends State<AdminHome> {
       2 => const [DriverList(pendingOnly: true)],
       3 => const [DriverList()],
       4 => const [RiderList()],
+      5 => const [RideList()],
+      6 => const [FareRateCard()],
       _ => const [later],
     };
   }

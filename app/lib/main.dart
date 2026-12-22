@@ -5,6 +5,7 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_state.dart';
+import 'booking_screens.dart';
 import 'food_screens.dart';
 import 'rider_screens.dart';
 
@@ -21,7 +22,7 @@ Future<void> main() async {
   // আগে লগইন করা থাকলে সোজা হোমে, না থাকলে লগইনের পাতায়
   final auth = AuthService.auto();
   final profile = await auth.restore();
-  runApp(CholoBazarBDApp(AppState(prefs, auth: auth, profile: profile)));
+  runApp(CholoBazarBDApp(AppState(prefs, auth: auth, profile: profile, geo: LiveGeoService(), rides: RideStore.auto())));
 }
 
 class CholoBazarBDApp extends StatefulWidget {
@@ -49,6 +50,10 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
         return LoginFlow(auth: app.auth, onDone: app.onLogin);
       case Screen.home:
         return HomeScreen(app);
+      case Screen.destination:
+        return DestinationScreen(app);
+      case Screen.pickOnMap:
+        return PickOnMapScreen(app);
       case Screen.fare:
         return FareScreen(app);
       case Screen.search:
@@ -87,7 +92,7 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
             // ফোনের ব্যাক বাটন চাপলে হোমে ফিরবে
             canPop: app.screen == Screen.home || app.screen == Screen.language || app.screen == Screen.login,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) app.go(Screen.home);
+              if (!didPop) app.back();
             },
             child: Scaffold(
               backgroundColor: kGround,

@@ -26,6 +26,8 @@
 ## Firebase (ধাপ ১)
 গোপন ফাইলগুলো রিপোজিটরিতে থাকে না, GitHub Secrets-এ থাকে:
 - `GOOGLE_SERVICES_JSON` — Firebase থেকে নামানো google-services.json-এর পুরো লেখা (দুই অ্যাপের জন্য একটাই)। না থাকলে APK তবুও বানানো হয়, শুধু Firebase যুক্ত থাকে না।
+- `LOGIN_PEPPER` : login secret (test login). Never change it.
+- `BARIKOI_API_KEY` : Barikoi address search key (optional; OpenStreetMap search is used without it).
 - `FIREBASE_WEB_CONFIG` — Firebase-এর ওয়েব অ্যাপের firebaseConfig লেখা (অ্যাডমিন প্যানেলের জন্য)।
 - `FIREBASE_SERVICE_ACCOUNT` — Google Cloud service account-এর JSON key (Firebase-এ তোলার অনুমতি)।
 
