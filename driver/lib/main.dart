@@ -18,7 +18,10 @@ Future<void> main() async {
   }
   // আগে বেছে নেওয়া ভাষা মনে রাখার জন্য
   final prefs = await SharedPreferences.getInstance();
-  runApp(DriverApp(DriverState(prefs)));
+  // আগে লগইন করা থাকলে সোজা ঢুকবে, না থাকলে লগইনের পাতায়
+  final auth = AuthService.auto();
+  final profile = await auth.restore();
+  runApp(DriverApp(DriverState(prefs, auth: auth, profile: profile)));
 }
 
 class DriverApp extends StatefulWidget {
@@ -42,6 +45,14 @@ class _DriverAppState extends State<DriverApp> {
     switch (d.screen) {
       case DriverScreenId.language:
         return LanguageScreen(appName: S.driverAppName, dark: true, onChoose: d.setLanguage);
+      case DriverScreenId.login:
+        return LoginFlow(auth: d.auth, dark: true, onDone: d.onLogin);
+      case DriverScreenId.waiting:
+        // অবস্থা জানার আগে শুধু ঘোরা চাকা, তারপর অপেক্ষার পাতা
+        if (d.status == DriverStatus.loading) {
+          return const Center(child: CircularProgressIndicator(color: kGreen));
+        }
+        return WaitingApprovalScreen(profile: d.profile, onLogout: d.logout);
       case DriverScreenId.home:
         return DriverHomeScreen(d);
       case DriverScreenId.trip:
@@ -76,7 +87,10 @@ class _DriverAppState extends State<DriverApp> {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: PopScope(
             // ফোনের ব্যাক বাটন চাপলে হোমে ফিরবে। রাইড চলার সময় ব্যাক কাজ করবে না।
-            canPop: d.screen == DriverScreenId.home || d.screen == DriverScreenId.language,
+            canPop: d.screen == DriverScreenId.home ||
+                d.screen == DriverScreenId.language ||
+                d.screen == DriverScreenId.login ||
+                d.screen == DriverScreenId.waiting,
             onPopInvokedWithResult: (didPop, _) {
               final inRide = d.screen == DriverScreenId.trip || d.screen == DriverScreenId.rate;
               if (!didPop && !inRide) d.go(DriverScreenId.home);

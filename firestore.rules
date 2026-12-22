@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // কড়া নিয়ম: যা স্পষ্টভাবে অনুমতি দেওয়া নেই, তা সব বন্ধ।
-// অ্যাডমিন চেনা হয় লগইন টোকেনের "admin" দাবি (custom claim) দিয়ে, যা শুধু Cloud Function বসাতে পারে।
+// অ্যাডমিন চেনা হয় লগইন টোকেনের "admin" দাবি (custom claim) দিয়ে, যা শুধু সার্ভার (GitHub-এর Set admin workflow) বসাতে পারে।
 // টাকা, ভাড়া, রাইডের অবস্থা, চালকের অনুমোদন: এগুলো শুধু Cloud Function বদলায়, অ্যাপ নিজে না।
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -14,25 +14,48 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
-    // যাত্রী/ব্যবহারকারীর প্রোফাইল: নিজেরটা নিজে দেখবে, শুধু নাম আর ছবি বদলাতে পারবে
+    // লগইনের ফোন নম্বর (টেস্ট মোড): লুকানো অ্যাকাউন্টের ইমেইল হয় "01XXXXXXXXX@phone.cholobazarbd.app"
+    function isMyPhone(p) {
+      return signedIn() && p is string && p.matches('01[3-9][0-9]{8}')
+        && request.auth.token.email == p + '@phone.cholobazarbd.app';
+    }
+    function validName(n) { return n is string && n.size() >= 2 && n.size() <= 40; }
+
+    // টেস্ট লগইন কোড: যে কোড চালু, শুধু সেই নামের ডকুমেন্ট থাকে।
+    // কোড জানলে "আছে কি না" দেখা যায়, কিন্তু তালিকা (কোন কোড চালু) শুধু অ্যাডমিন দেখে।
+    match /loginCodes/{code} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+    }
+
+    // যাত্রী/ব্যবহারকারীর প্রোফাইল: নিজেরটা নিজে দেখবে, শুধু নাম আর ছবি বদলাতে পারবে।
+    // ফোন নম্বর লগইনের নম্বরের সাথে মিলতেই হবে, অন্যের নম্বর বসানো যাবে না।
     match /users/{uid} {
       allow read: if isMe(uid) || isAdmin();
       allow create: if isMe(uid)
-        && request.resource.data.keys().hasOnly(['name', 'photoUrl', 'createdAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 60;
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'photoUrl', 'createdAt'])
+        && validName(request.resource.data.name)
+        && isMyPhone(request.resource.data.phone)
+        && request.resource.data.createdAt == request.time;
       allow update: if isMe(uid)
         && onlyChanges(['name', 'photoUrl'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 60;
+        && validName(request.resource.data.name);
       allow delete: if false;
     }
 
     // চালকের তথ্য: চালক নিজে আর অ্যাডমিন দেখবে।
-    // অনুমোদন (status), পাওনা (due), আটকানো (blocked) শুধু সার্ভার বদলাবে।
+    // চালক শুধু নিজের আবেদন জমা দিতে পারে, তাও "অপেক্ষায়" (pending) অবস্থায়।
+    // অনুমোদন (status), পাওনা (due), আটকানো (blocked) শুধু অ্যাডমিন বা সার্ভার বদলাবে।
     match /drivers/{uid} {
       allow read: if isMe(uid) || isAdmin();
-      allow write: if false;
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'status', 'createdAt'])
+        && validName(request.resource.data.name)
+        && isMyPhone(request.resource.data.phone)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin();
+      allow delete: if false;
     }
 
     // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে। তৈরি ও বদল শুধু Cloud Function দিয়ে।

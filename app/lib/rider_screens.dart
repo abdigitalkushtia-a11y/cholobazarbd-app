@@ -36,6 +36,15 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
+              // আমার অ্যাকাউন্ট: নাম, নম্বর আর লগআউট
+              _FloatingPill(
+                onTap: () => showAccountSheet(context, profile: app.profile, onLogout: app.logout),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Icon(Icons.person_rounded, size: 22, color: kGreen, semanticLabel: S.account),
+                ),
+              ),
+              const SizedBox(width: 8),
               _FloatingPill(
                 onTap: () => app.go(Screen.language),
                 child: Padding(

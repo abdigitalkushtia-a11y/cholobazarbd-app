@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 /// অ্যাপের সব স্ক্রিন
-enum Screen { language, home, fare, search, track, ride, done, parcel, food, cart, ordered }
+enum Screen { language, login, home, fare, search, track, ride, done, parcel, food, cart, ordered }
 
 class Vehicle {
   const Vehicle(this.id, this.fare, this.etaMinutes, this.seats);
@@ -48,15 +48,27 @@ const demoPin = '4827';
 
 /// যাত্রীর অ্যাপের অবস্থা। আসল অ্যাপে তথ্যগুলো সার্ভার থেকে আসবে।
 class AppState extends ChangeNotifier {
-  AppState(this._prefs) {
+  /// [auth] না দিলে (পরীক্ষায়) ডেমো লগইন, আগে থেকেই লগইন করা অবস্থায়।
+  AppState(this._prefs, {AuthService? auth, Profile? profile})
+      : auth = auth ?? DemoAuthService(signedInAs: demoProfile),
+        profile = auth == null ? demoProfile : profile {
     final saved = _prefs.getString(_langKey);
     if (saved == null) {
       // প্রথমবার: ভাষা বাছাইয়ের স্ক্রিন দেখাও
       screen = Screen.language;
     } else {
       S.bangla = saved == 'bn';
+      screen = this.profile == null ? Screen.login : Screen.home;
     }
   }
+
+  static const demoProfile = Profile(uid: 'demo', name: '[যাত্রী]', phone: '01700000000');
+
+  /// লগইনের কাজ (Firebase বা ডেমো)
+  final AuthService auth;
+
+  /// লগইন করা যাত্রী। null = লগইন হয়নি।
+  Profile? profile;
 
   static const _langKey = 'language';
   final SharedPreferences _prefs;
@@ -88,7 +100,20 @@ class AppState extends ChangeNotifier {
   void setLanguage(bool bangla) {
     S.bangla = bangla;
     _prefs.setString(_langKey, bangla ? 'bn' : 'en');
+    go(profile == null ? Screen.login : Screen.home);
+  }
+
+  /// লগইন শেষ (পুরোনো নম্বর বা নতুন নাম দেওয়া)
+  void onLogin(Profile p) {
+    profile = p;
     go(Screen.home);
+  }
+
+  Future<void> logout() async {
+    await auth.signOut();
+    profile = null;
+    cart.clear();
+    go(Screen.login);
   }
 
   void go(Screen s) {

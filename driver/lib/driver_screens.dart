@@ -138,7 +138,7 @@ class DriverHomeScreen extends StatelessWidget {
                 children: [
                   Text(S.driverAppName, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
                   Text(
-                    S.driverName,
+                    d.displayName,
                     style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                 ],

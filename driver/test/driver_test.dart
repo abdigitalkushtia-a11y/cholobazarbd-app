@@ -105,4 +105,36 @@ void main() {
       expect(find.byTooltip(S.back), findsWidgets);
     }
   });
+
+  testWidgets('নতুন চালক লগইনের পর অপেক্ষায় থাকে, অনুমোদন পেলে হোমে যায়', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'language': 'bn'});
+    final auth = DemoAuthService(driverApproved: false);
+    final d = DriverState(await SharedPreferences.getInstance(), auth: auth);
+    await tester.pumpWidget(DriverApp(d));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(d.screen, DriverScreenId.login);
+
+    await tester.enterText(find.byKey(const Key('phoneField')), '01812345678');
+    await tester.tap(find.text(S.next));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const Key('codeField')), DemoAuthService.demoCode);
+    await tester.tap(find.text(S.verify));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const Key('nameField')), 'করিম');
+    await tester.tap(find.text(S.startUsing));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(d.screen, DriverScreenId.waiting);
+    expect(find.text(S.waitingTitle), findsOneWidget);
+
+    // অ্যাডমিন অনুমোদন দিলেন: অ্যাপ নিজে থেকেই হোমে
+    auth.approveDriver();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(d.screen, DriverScreenId.home);
+    expect(find.text('করিম'), findsOneWidget);
+  });
 }

@@ -245,10 +245,10 @@ class ProfilePage extends StatelessWidget {
         padding: 18,
         child: Column(
           children: [
-            Initial(S.driverInitial, radius: 36),
+            Initial(d.displayName.characters.first, radius: 36),
             const SizedBox(height: 8),
             Text(
-              S.driverName,
+              d.displayName,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
             ),
             const SizedBox(height: 6),
@@ -334,6 +334,20 @@ class ProfilePage extends StatelessWidget {
           onPressed: () => d.go(DriverScreenId.language),
           icon: const Icon(Icons.translate),
           label: Text(S.changeLanguage, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        ),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 48,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFFF8A80),
+            side: const BorderSide(color: kDarkLine, width: 1.5),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onPressed: d.logout,
+          icon: const Icon(Icons.logout),
+          label: Text(S.logout, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         ),
       ),
     ]);

@@ -30,6 +30,45 @@ class S {
   static String get done => _t('শেষ করুন', 'Done');
   static String get goHome => _t('হোমে ফিরুন', 'Back to home');
 
+  // ---------- লগইন (টেস্ট মোড) ----------
+  static String get phoneTitle => _t('আপনার ফোন নম্বর দিন', 'Enter your phone number');
+  static String get phoneSub => _t(
+    'নতুন হলে অ্যাকাউন্ট খুলবে, আগে খোলা থাকলে সোজা ঢুকবেন',
+    'New number opens an account; an existing one signs you in',
+  );
+  static String get phoneLabel => _t('ফোন নম্বর', 'Phone number');
+  static String get phoneInvalid => _t('১১ অঙ্কের সঠিক নম্বর দিন, যেমন ০১৭১২৩৪৫৬৭৮', 'Enter a valid 11-digit number, e.g. 01712345678');
+  static String get next => _t('এগিয়ে যান', 'Continue');
+  static String get codeTitle => _t('টেস্ট কোড দিন', 'Enter the test code');
+  static String codeSub(String phone) => _t(
+    '$phone নম্বরের জন্য। এখন SMS যাবে না, অ্যাডমিনের দেওয়া ৬ অঙ্কের কোড দিন।',
+    'For $phone. No SMS for now: enter the 6-digit code from the admin.',
+  );
+  static String get codeLabel => _t('৬ অঙ্কের কোড', '6-digit code');
+  static String get codeInvalid => _t('৬ অঙ্কের কোড দিন', 'Enter the 6-digit code');
+  static String get verify => _t('যাচাই করুন', 'Verify');
+  static String get changeNumber => _t('নম্বর বদলান', 'Change number');
+  static String get testModeNote => _t('টেস্ট মোড · শুধু পরীক্ষার জন্য', 'Test mode · for testing only');
+  static String get nameTitle => _t('আপনার নাম কী?', 'What is your name?');
+  static String get nameSub => _t('চালক আর যাত্রী এই নাম দেখবেন', 'Drivers and riders will see this name');
+  static String get nameLabel => _t('পুরো নাম', 'Full name');
+  static String get nameInvalid => _t('২ থেকে ৪০ অক্ষরের নাম দিন', 'Enter a name of 2 to 40 letters');
+  static String get startUsing => _t('শুরু করুন', 'Get started');
+  static String get loginBadCode => _t('কোডটা মেলেনি। অ্যাডমিনের কাছ থেকে সঠিক কোড নিন।', 'Wrong code. Get the right code from the admin.');
+  static String get loginNoNetwork => _t('ইন্টারনেট সংযোগ নেই। আবার চেষ্টা করুন।', 'No internet connection. Try again.');
+  static String get loginNotEnabled => _t(
+    'লগইন এখনো চালু হয়নি (Firebase-এ Email/Password চালু করুন)',
+    'Login is not enabled yet (turn on Email/Password in Firebase)',
+  );
+  static String get loginFailed => _t('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Something went wrong. Try again.');
+  static String get account => _t('আমার অ্যাকাউন্ট', 'My account');
+  static String get logout => _t('লগআউট', 'Log out');
+  static String get waitingTitle => _t('অ্যাডমিনের অনুমোদনের অপেক্ষায়', 'Waiting for admin approval');
+  static String get waitingBody => _t(
+    'আপনার আবেদন জমা হয়েছে। অ্যাডমিন অনুমোদন দিলেই এই পাতা নিজে থেকে বদলে যাবে, অ্যাপ বন্ধ করার দরকার নেই।',
+    'Your application is in. This page changes by itself once the admin approves; no need to close the app.',
+  );
+
   // ---------- ভাষা ----------
   // ভাষা বাছাইয়ের স্ক্রিনের লেখা language_screen.dart-এ, দুই ভাষায় একসাথে
   static String get changeLanguage => _t('ভাষা বদলান', 'Change language');

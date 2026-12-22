@@ -18,7 +18,10 @@ Future<void> main() async {
   }
   // আগে বেছে নেওয়া ভাষা মনে রাখার জন্য
   final prefs = await SharedPreferences.getInstance();
-  runApp(CholoBazarBDApp(AppState(prefs)));
+  // আগে লগইন করা থাকলে সোজা হোমে, না থাকলে লগইনের পাতায়
+  final auth = AuthService.auto();
+  final profile = await auth.restore();
+  runApp(CholoBazarBDApp(AppState(prefs, auth: auth, profile: profile)));
 }
 
 class CholoBazarBDApp extends StatefulWidget {
@@ -42,6 +45,8 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
     switch (app.screen) {
       case Screen.language:
         return LanguageScreen(appName: S.appName, onChoose: app.setLanguage);
+      case Screen.login:
+        return LoginFlow(auth: app.auth, onDone: app.onLogin);
       case Screen.home:
         return HomeScreen(app);
       case Screen.fare:
@@ -80,7 +85,7 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: PopScope(
             // ফোনের ব্যাক বাটন চাপলে হোমে ফিরবে
-            canPop: app.screen == Screen.home || app.screen == Screen.language,
+            canPop: app.screen == Screen.home || app.screen == Screen.language || app.screen == Screen.login,
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) app.go(Screen.home);
             },

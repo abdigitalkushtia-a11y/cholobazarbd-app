@@ -1,14 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'admin_auth.dart';
+import 'admin_data.dart';
+import 'colors.dart';
 import 'firebase_setup.dart';
 
-// অ্যাডমিন প্যানেলের কাঠামো (ধাপ ১)। আসল কাজ ধাপ ৬-এ যোগ হবে।
-
-const kGreen = Color(0xFF0B7A5E);
-const kGreenLight = Color(0xFFE6F3EE);
-const kInk = Color(0xFF1D2B26);
-const kMuted = Color(0xFF5B6B65);
-const kGround = Color(0xFFF4F6F3);
+// অ্যাডমিন প্যানেল। ধাপ ২: লগইন, টেস্ট কোড, যাত্রী-চালকের তালিকা আর চালক অনুমোদন।
+// বাকি অংশ ধাপ ৬-এ যোগ হবে।
 
 /// অ্যাডমিন প্যানেলের অংশগুলো (CLAUDE.md অনুযায়ী)
 const sections = <(String, IconData)>[
@@ -44,14 +42,35 @@ class AdminApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: kGreen, primary: kGreen, surface: kGround),
         scaffoldBackgroundColor: kGround,
       ),
-      home: AdminHome(firebase: firebase),
+      home: firebase == null
+          ? const AdminHome()
+          : FutureBuilder<FirebaseStatus>(
+              future: firebase,
+              builder: (context, snap) {
+                final status = snap.data;
+                if (status == null) {
+                  return const Scaffold(body: Center(child: CircularProgressIndicator(color: kGreen)));
+                }
+                // Firebase চালু থাকলে আগে লগইন, তারপর প্যানেল
+                if (status == FirebaseStatus.connected) {
+                  return AdminGate(
+                    panel: (logout) => AdminHome(firebase: firebase, live: true, onLogout: logout),
+                  );
+                }
+                return AdminHome(firebase: firebase);
+              },
+            ),
     );
   }
 }
 
 class AdminHome extends StatefulWidget {
-  const AdminHome({super.key, this.firebase});
+  const AdminHome({super.key, this.firebase, this.live = false, this.onLogout});
   final Future<FirebaseStatus>? firebase;
+
+  /// true = Firebase-এর আসল তথ্য দেখাবে (লগইন করা অ্যাডমিন)
+  final bool live;
+  final VoidCallback? onLogout;
 
   @override
   State<AdminHome> createState() => _AdminHomeState();
@@ -86,35 +105,52 @@ class _AdminHomeState extends State<AdminHome> {
               },
             ),
           ),
+        if (widget.onLogout != null) ...[
+          const Divider(height: 24),
+          ListTile(
+            minTileHeight: 48,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            leading: const Icon(Icons.logout, color: kRed),
+            title: const Text('লগআউট', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed)),
+            onTap: widget.onLogout,
+          ),
+        ],
       ],
     );
+  }
+
+  /// বেছে নেওয়া অংশের ভেতরের তথ্য
+  List<Widget> _content() {
+    const later = Panel(
+      child: Text('এই অংশটা ধাপ ৬-এ বানানো হবে।', style: TextStyle(fontSize: 16, color: kMuted)),
+    );
+    if (!widget.live) {
+      return [
+        if (selected == 0) ...[FirebaseBadge(widget.firebase), const SizedBox(height: 12)],
+        later,
+      ];
+    }
+    return switch (selected) {
+      0 => [FirebaseBadge(widget.firebase), const SizedBox(height: 12), const TestCodeCard()],
+      2 => const [DriverList(pendingOnly: true)],
+      3 => const [DriverList()],
+      4 => const [RiderList()],
+      _ => const [later],
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     // চওড়া পর্দায় পাশে মেনু, মোবাইলে ড্রয়ার মেনু
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final body = Padding(
+    final body = ListView(
       padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(sections[selected].$1,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk)),
-          const SizedBox(height: 16),
-          if (selected == 0) ...[
-            FirebaseBadge(widget.firebase),
-            const SizedBox(height: 12),
-          ],
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-            child: const Text('এই অংশটা ধাপ ৬-এ বানানো হবে। এখন শুধু প্যানেলের কাঠামো তৈরি।',
-                style: TextStyle(fontSize: 16, color: kMuted)),
-          ),
-        ],
-      ),
+      children: [
+        Text(sections[selected].$1,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk)),
+        const SizedBox(height: 16),
+        ..._content(),
+      ],
     );
 
     if (wide) {

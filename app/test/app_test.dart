@@ -96,4 +96,61 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(S.chargeCash), findsOneWidget);
   });
+
+  testWidgets('লগইন: নতুন নম্বরে নাম চায়, পুরোনো নম্বরে সোজা ঢোকে', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'language': 'bn'});
+    final auth = DemoAuthService();
+    final app = AppState(await SharedPreferences.getInstance(), auth: auth);
+    await tester.pumpWidget(CholoBazarBDApp(app));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.login);
+
+    // ভুল নম্বর
+    await tester.enterText(find.byKey(const Key('phoneField')), '12345');
+    await tester.tap(find.text(S.next));
+    await tester.pump();
+    expect(find.text(S.phoneInvalid), findsOneWidget);
+
+    // সঠিক নম্বর (বাংলা সংখ্যায়), ভুল কোড
+    await tester.enterText(find.byKey(const Key('phoneField')), '০১৭১২৩৪৫৬৭৮');
+    await tester.tap(find.text(S.next));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('codeField')), '111111');
+    await tester.tap(find.text(S.verify));
+    await tester.pumpAndSettle();
+    expect(find.text(S.loginBadCode), findsOneWidget);
+
+    // সঠিক কোড: নতুন নম্বর, তাই নাম চায় (Sign up)
+    await tester.enterText(find.byKey(const Key('codeField')), DemoAuthService.demoCode);
+    await tester.tap(find.text(S.verify));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), 'রহিম');
+    await tester.tap(find.text(S.startUsing));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.home);
+    expect(app.profile!.phone, '01712345678');
+
+    // লগআউট, তারপর একই নম্বরে আবার: নাম না চেয়ে সোজা হোমে (Sign in)
+    await app.logout();
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.login);
+    await tester.enterText(find.byKey(const Key('phoneField')), '01712345678');
+    await tester.tap(find.text(S.next));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('codeField')), DemoAuthService.demoCode);
+    await tester.tap(find.text(S.verify));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.home);
+    expect(app.profile!.name, 'রহিম');
+  });
+
+  test('ফোন নম্বর ঠিক করে নেয়', () {
+    expect(normalizePhone('+880 1712-345678'), '01712345678');
+    expect(normalizePhone('1712345678'), '01712345678');
+    expect(normalizePhone('01212345678'), isNull);
+    expect(normalizeCode('১২৩৪৫৬'), '123456');
+  });
 }
