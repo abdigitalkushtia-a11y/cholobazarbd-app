@@ -72,6 +72,43 @@ class S {
     'Your application is in. This page changes by itself once the admin approves; no need to close the app.',
   );
 
+  // ---------- চালকের আবেদন ও অনলাইন (ধাপ ৪) ----------
+  static String get applyTitle => _t('চালক হিসেবে আবেদন', 'Apply as a driver');
+  static String get applyStep1 => _t('ধাপ ১/২ · আপনার তথ্য', 'Step 1/2 · Your details');
+  static String get applyStep2 => _t('ধাপ ২/২ · কাগজের ছবি', 'Step 2/2 · Document photos');
+  static String get phoneFromLogin => _t('ফোন নম্বর (লগইন থেকে)', 'Phone number (from login)');
+  static String get nameWord => _t('নাম', 'Name');
+  static String get plateLabel => _t('বাইকের নম্বর', 'Bike number');
+  static String get plateHint => _t('যেমন: কুষ্টিয়া-হ ১২-৩৪৫৬', 'Example: Kushtia-Ha 12-3456');
+  static String get modelLabel => _t('বাইকের মডেল ও রং', 'Bike model and colour');
+  static String get plateMissing => _t('বাইকের নম্বরটা পুরো লিখুন', 'Enter the full bike number');
+  static String get modelMissing => _t('বাইকের মডেল ও রং লিখুন', 'Enter the bike model and colour');
+  static String get nextStep => _t('পরের ধাপ', 'Next step');
+  static String get docNidFront => _t('NID সামনের পাশ', 'NID front side');
+  static String get docNidBack => _t('NID পেছনের পাশ', 'NID back side');
+  static String get docGiven => _t('দেওয়া হয়েছে', 'Added');
+  static String get docTake => _t('ছবি তুলুন', 'Take photo');
+  static String get fromCamera => _t('ক্যামেরায় তুলুন', 'Use the camera');
+  static String get fromGallery => _t('গ্যালারি থেকে নিন', 'Choose from gallery');
+  static String get photoFailed => _t('ছবি নেওয়া যায়নি। ক্যামেরার অনুমতি দেখে আবার চেষ্টা করুন।', "Couldn't get the photo. Check the camera permission and try again.");
+  static String get photoTooBig => _t('ছবিটা অনেক বড়। ক্যামেরায় নতুন করে তুলুন।', 'The photo is too large. Take a new one with the camera.');
+  static String get docsMissing => _t('চারটা ছবিই দিতে হবে', 'All four photos are needed');
+  static String get submitApplication => _t('আবেদন জমা দিন', 'Submit application');
+  static String sendingDocs(int n, int all) => _t('ছবি পাঠানো হচ্ছে… ${digits(n)}/${digits(all)}', 'Sending photos… $n/$all');
+  static String get submitFailed => _t('জমা হয়নি। ইন্টারনেট দেখে আবার চাপুন, যেগুলো গেছে সেগুলো আবার পাঠাতে হবে না।', 'Not submitted. Check the internet and try again; photos already sent are kept.');
+  static String get returnedTitle => _t('আবেদন ফেরত এসেছে', 'Application returned');
+  static String get returnedHint => _t('ঠিক করে আবার জমা দিন', 'Fix it and submit again');
+  static String get liveOnlineHint => _t('আপনার লোকেশন পাঠানো হচ্ছে', 'Your location is being shared');
+  static String get liveOfflineHint => _t('অনলাইন হতে চাপুন', 'Tap to go online');
+  static String get goingOnline => _t('অনলাইন হচ্ছে…', 'Going online…');
+  static String get onlineNoNetwork => _t('ইন্টারনেট সংযোগ নেই, তাই অনলাইন হওয়া যায়নি', "No internet connection, so you couldn't go online");
+  static String get onlineNotAllowed => _t('অ্যাডমিনের অনুমোদন মেলেনি। অ্যাডমিনকে আবার অনুমোদন দিতে বলুন।', 'Approval not found. Ask the admin to approve you again.');
+  static String get wentOffline => _t('লোকেশন পাওয়া যাচ্ছে না, তাই অফলাইন করা হয়েছে। আবার অনলাইন হন।', 'Location stopped, so you were set offline. Go online again.');
+  static String get onlineNoticeTitle => _t('আপনি অনলাইনে আছেন', 'You are online');
+  static String get onlineNoticeText => _t('Cholo Bazar BD Driver আপনার লোকেশন পাঠাচ্ছে', 'Cholo Bazar BD Driver is sharing your location');
+  static String get noRidesYet => _t('এখনো কোনো রাইড নেই। রাইড চালু হলে এখানে হিসাব দেখাবে।', 'No rides yet. Your records will show here once rides start.');
+  static String get noNoticesYet => _t('এখনো কোনো ঘোষণা নেই', 'No notices yet');
+
   // ---------- ভাষা ----------
   // ভাষা বাছাইয়ের স্ক্রিনের লেখা language_screen.dart-এ, দুই ভাষায় একসাথে
   static String get changeLanguage => _t('ভাষা বদলান', 'Change language');

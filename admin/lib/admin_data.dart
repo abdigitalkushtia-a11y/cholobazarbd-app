@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
 
-// অ্যাডমিন প্যানেলের আসল তথ্যের অংশ (ধাপ ২): টেস্ট কোড, যাত্রী আর চালকের তালিকা, চালক অনুমোদন।
+// অ্যাডমিন প্যানেলের আসল তথ্যের অংশ (ধাপ ২): টেস্ট কোড, যাত্রীর তালিকা, আর তালিকার সাধারণ অংশ।
 // Firestore-এর কড়া নিয়মে এগুলো শুধু "admin" চিহ্নওয়ালা অ্যাকাউন্ট পড়তে-লিখতে পারে।
 
 final _db = FirebaseFirestore.instance;
@@ -25,12 +25,12 @@ class Panel extends StatelessWidget {
 }
 
 /// ১১ অঙ্কের নম্বর সুন্দর করে: 01712-345678
-String _phone(Object? p) {
+String phoneText(Object? p) {
   final s = '${p ?? ''}';
   return s.length == 11 ? '${s.substring(0, 5)}-${s.substring(5)}' : s;
 }
 
-String _date(Object? t) {
+String dateText(Object? t) {
   if (t is! Timestamp) return '';
   final d = t.toDate();
   return '${d.day}/${d.month}/${d.year}';
@@ -163,8 +163,8 @@ class _TestCodeCardState extends State<TestCodeCard> {
 }
 
 /// একজনের সারি: নাম, নম্বর, তারিখ, ডানে ঐচ্ছিক বাটন
-class _PersonRow extends StatelessWidget {
-  const _PersonRow(this.data, {this.trailing});
+class PersonRow extends StatelessWidget {
+  const PersonRow(this.data, {super.key, this.trailing});
   final Map<String, dynamic> data;
   final Widget? trailing;
 
@@ -186,7 +186,7 @@ class _PersonRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
-                Text('${_phone(data['phone'])}   ${_date(data['createdAt'])}',
+                Text('${phoneText(data['phone'])}   ${dateText(data['createdAt'])}',
                     style: const TextStyle(fontSize: 14, color: kMuted)),
               ],
             ),
@@ -199,8 +199,8 @@ class _PersonRow extends StatelessWidget {
 }
 
 /// তালিকা দেখানোর সাধারণ অংশ
-class _LiveList extends StatelessWidget {
-  const _LiveList({required this.query, required this.empty, required this.row});
+class LiveList extends StatelessWidget {
+  const LiveList({super.key, required this.query, required this.empty, required this.row});
   final Query<Map<String, dynamic>> query;
   final String empty;
   final Widget Function(QueryDocumentSnapshot<Map<String, dynamic>>) row;
@@ -240,61 +240,9 @@ class RiderList extends StatelessWidget {
   const RiderList({super.key});
 
   @override
-  Widget build(BuildContext context) => _LiveList(
+  Widget build(BuildContext context) => LiveList(
     query: _db.collection('users').limit(500),
     empty: 'এখনো কেউ অ্যাকাউন্ট খোলেননি',
-    row: (d) => _PersonRow(d.data()),
+    row: (d) => PersonRow(d.data()),
   );
-}
-
-/// চালকের তালিকা। [pendingOnly] = শুধু অনুমোদনের অপেক্ষায় থাকা চালক (অনুমোদন বাটনসহ)
-class DriverList extends StatelessWidget {
-  const DriverList({super.key, this.pendingOnly = false});
-  final bool pendingOnly;
-
-  @override
-  Widget build(BuildContext context) {
-    final all = _db.collection('drivers');
-    return _LiveList(
-      query: pendingOnly ? all.where('status', isEqualTo: 'pending') : all.limit(500),
-      empty: pendingOnly ? 'অনুমোদনের অপেক্ষায় কেউ নেই' : 'এখনো কোনো চালক নেই',
-      row: (d) {
-        final approved = d.data()['status'] == 'approved';
-        return _PersonRow(
-          d.data(),
-          trailing: approved
-              ? const Chip(
-                  label: Text('অনুমোদিত', style: TextStyle(color: kGreen)),
-                  backgroundColor: kGreenLight,
-                  side: BorderSide.none,
-                )
-              : FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 44)),
-                  onPressed: () => _approve(context, d),
-                  child: const Text('অনুমোদন দিন', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-        );
-      },
-    );
-  }
-
-  Future<void> _approve(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> d) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('অনুমোদন দেবেন?'),
-        content: Text('${d.data()['name']} (${_phone(d.data()['phone'])}) চালক হিসেবে কাজ শুরু করতে পারবেন।'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kGreen),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('হ্যাঁ, অনুমোদন দিন'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await d.reference.update({'status': 'approved', 'approvedAt': FieldValue.serverTimestamp()});
-  }
 }

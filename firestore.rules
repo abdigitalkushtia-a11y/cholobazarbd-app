@@ -43,19 +43,52 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // চালকের তথ্য: চালক নিজে আর অ্যাডমিন দেখবে।
-    // চালক শুধু নিজের আবেদন জমা দিতে পারে, তাও "অপেক্ষায়" (pending) অবস্থায়।
+    // চালকের আবেদন (ধাপ ৪): চালক নিজে আর অ্যাডমিন দেখবে।
+    // চালক শুধু "অপেক্ষায়" (pending) অবস্থায় জমা দিতে পারে, তাও চারটা ছবি জমা থাকলে।
     // অনুমোদন (status), পাওনা (due), আটকানো (blocked) শুধু অ্যাডমিন বা সার্ভার বদলাবে।
+    function driverPath(uid) { return /databases/$(database)/documents/drivers/$(uid); }
+    function docThere(uid, kind) {
+      return exists(/databases/$(database)/documents/driverDocs/$(uid)/files/$(kind));
+    }
+    // জমা দেওয়া যায়: নতুন চালক, ফেরত আসা আবেদন, বা আগের যাদের বাইকের তথ্য নেই।
+    // যাচাই চলার সময় বা অনুমোদনের পর চালক তথ্য বা ছবি বদলে ফেলতে পারবে না।
+    function openRecord(d) { return d.status == 'returned' || !('bikePlate' in d); }
+    function validApplication(uid, d) {
+      return validName(d.name)
+        && d.status == 'pending'
+        && d.bikePlate is string && d.bikePlate.size() >= 5 && d.bikePlate.size() <= 40
+        && d.bikeModel is string && d.bikeModel.size() >= 2 && d.bikeModel.size() <= 40
+        && d.docs == ['photo', 'nidFront', 'nidBack', 'license']
+        && d.appliedAt == request.time
+        && docThere(uid, 'photo') && docThere(uid, 'nidFront')
+        && docThere(uid, 'nidBack') && docThere(uid, 'license');
+    }
     match /drivers/{uid} {
       allow read: if isMe(uid) || isAdmin();
       allow create: if isMe(uid)
-        && request.resource.data.keys().hasOnly(['name', 'phone', 'status', 'createdAt'])
-        && validName(request.resource.data.name)
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'status', 'createdAt',
+             'bikePlate', 'bikeModel', 'docs', 'appliedAt'])
         && isMyPhone(request.resource.data.phone)
-        && request.resource.data.status == 'pending'
-        && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin();
+        && request.resource.data.createdAt == request.time
+        && validApplication(uid, request.resource.data);
+      allow update: if isAdmin()
+        || (isMe(uid)
+            && openRecord(resource.data)
+            && onlyChanges(['name', 'status', 'bikePlate', 'bikeModel', 'docs', 'appliedAt'])
+            && validApplication(uid, request.resource.data));
       allow delete: if false;
+    }
+
+    // চালকের কাগজের ছবি (NID, লাইসেন্স): শুধু অ্যাডমিন দেখবে আর মুছবে। চালক শুধু জমা দিতে পারে।
+    match /driverDocs/{uid}/files/{kind} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isMe(uid)
+        && kind in ['photo', 'nidFront', 'nidBack', 'license']
+        && request.resource.data.keys().hasOnly(['data', 'at'])
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() <= 700000
+        && request.resource.data.at == request.time
+        && (!exists(driverPath(uid)) || openRecord(get(driverPath(uid)).data));
     }
 
     // বাইকের ভাড়া ঠিক হিসাব করা কি না। রেট অ্যাডমিনের settings/fare থেকে, না থাকলে শুরুর রেট (২২, ১০, ১)।

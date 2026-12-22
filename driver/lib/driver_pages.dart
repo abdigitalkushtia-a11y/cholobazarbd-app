@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'driver_screens.dart';
+import 'driver_service.dart';
 import 'driver_state.dart';
 
 /// সব পাতার একই কাঠামো: ওপরে শিরোনাম, নিচে স্ক্রল করা অংশ
@@ -23,6 +24,11 @@ class _Page extends StatelessWidget {
     );
   }
 }
+
+/// আসল অ্যাপে এখনো রাইড নেই, তাই নমুনা সংখ্যার বদলে সেটাই বলা
+Widget _empty(DriverState d, String title, String text) => _Page(d, title, [
+  DarkCard(padding: 20, child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: kSoftWhite))),
+]);
 
 const _label = TextStyle(fontSize: 13, color: kDarkMuted);
 const _section = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white);
@@ -49,6 +55,7 @@ class _EarningsPageState extends State<EarningsPage> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
+    if (d.live) return _empty(d, S.menuEarnings, S.noRidesYet);
     final week = [..._week, d.earnings];
     final fare = switch (period) {
       0 => d.earnings,
@@ -185,6 +192,7 @@ class HistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trips = S.demoTrips;
+    if (d.live) return _empty(d, S.historyTitle, S.noRidesYet);
     return _Page(d, S.historyTitle, [
       for (final (i, (time, from, to)) in trips.indexed) ...[
         DarkCard(
@@ -239,7 +247,9 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final docs = [S.docNid, S.docLicense, S.docBikePaper, S.docPhoto];
+    final docs = d.live
+        ? [for (final k in docKinds) if (d.record.docs.contains(k)) docName(k)]
+        : [S.docNid, S.docLicense, S.docBikePaper, S.docPhoto];
     return _Page(d, S.menuProfile, [
       DarkCard(
         padding: 18,
@@ -264,8 +274,8 @@ class ProfilePage extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            Row(
+            if (!d.live) const SizedBox(height: 14),
+            if (!d.live) Row(
               children: [
                 Expanded(child: _Fact(S.ratingWord, '★ ${S.driverRating}')),
                 Expanded(child: _Fact(S.totalRides, digits(204 + d.ridesToday))),
@@ -288,9 +298,9 @@ class ProfilePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.bikeWord, style: _label),
-                  Text(S.bikeModel, style: const TextStyle(fontSize: 15, color: Colors.white)),
+                  Text(d.live ? d.record.model : S.bikeModel, style: const TextStyle(fontSize: 15, color: Colors.white)),
                   Text(
-                    S.bikePlate,
+                    d.live ? d.record.plate : S.bikePlate,
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                 ],
@@ -423,9 +433,11 @@ class CommissionPage extends StatelessWidget {
       ),
       const SizedBox(height: 18),
 
-      Text(S.recentCommission, style: _section),
-      const SizedBox(height: 8),
-      for (final (i, (time, _, to)) in trips.indexed)
+      if (!d.live) ...[
+        Text(S.recentCommission, style: _section),
+        const SizedBox(height: 8),
+      ],
+      for (final (i, (time, _, to)) in (d.live ? const <(String, String, String)>[] : trips).indexed)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: DarkCard(
@@ -465,6 +477,7 @@ class NoticesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (d.live) return _empty(d, S.noticesTitle, S.noNoticesYet);
     return _Page(d, S.noticesTitle, [
       for (final (date, title, body) in S.demoNotices) ...[
         DarkCard(

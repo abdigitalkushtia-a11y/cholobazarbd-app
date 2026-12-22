@@ -2,11 +2,25 @@
   "rules": {
     ".read": false,
     ".write": false,
+    // কোন চালক অনুমোদিত: অ্যাডমিন প্যানেল অনুমোদনের সময় এখানে true লেখে
+    "approvedDrivers": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$uid": {
+        ".write": "auth != null && auth.token.admin === true",
+        ".validate": "newData.val() === true"
+      }
+    },
+    // অনলাইন চালকের লোকেশন: শুধু অনুমোদিত চালক নিজেরটা লিখবে, শুধু অ্যাডমিন দেখবে।
+    // মুছতে (অফলাইন হতে) অনুমোদন লাগে না।
     "driverLocations": {
       ".read": "auth != null && auth.token.admin === true",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && auth.token.driver === true",
-        ".validate": "newData.hasChildren(['lat', 'lng', 'at']) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('at').val() === now"
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('approvedDrivers').child($uid).val() === true)) || (auth.token.admin === true && !newData.exists()))",
+        ".validate": "newData.hasChildren(['lat', 'lng', 'at'])",
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
       }
     }
   }

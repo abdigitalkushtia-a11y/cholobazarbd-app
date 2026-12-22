@@ -29,9 +29,6 @@ class Profile {
   String get phoneShown => phone.length == 11 ? '+880 ${phone.substring(1, 5)}-${phone.substring(5)}' : phone;
 }
 
-/// চালকের অনুমোদনের অবস্থা
-enum DriverStatus { loading, none, pending, approved }
-
 /// লগইনের সময় কী সমস্যা হলো
 enum LoginProblem { badCode, network, notEnabled, failed }
 
@@ -83,12 +80,6 @@ abstract class AuthService {
 
   /// নতুন অ্যাকাউন্টের নাম জমা
   Future<Profile> createProfile(String name);
-
-  /// চালক হিসেবে আবেদন (অ্যাডমিনের অনুমোদনের অপেক্ষায় থাকবে)
-  Future<void> registerDriver(Profile p);
-
-  /// চালকের অনুমোদনের অবস্থা, বদলালে সাথে সাথে জানায়
-  Stream<DriverStatus> driverStatus();
 
   Future<void> signOut();
 }
@@ -193,50 +184,20 @@ class FirebaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> registerDriver(Profile p) async {
-    final id = uid;
-    if (id == null) return;
-    final ref = _db.doc('drivers/$id');
-    if ((await ref.get()).exists) return;
-    await ref.set({
-      'name': p.name,
-      'phone': p.phone,
-      'status': 'pending',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-  }
-
-  @override
-  Stream<DriverStatus> driverStatus() {
-    final id = uid;
-    if (id == null) return Stream.value(DriverStatus.none);
-    return _db.doc('drivers/$id').snapshots().map((s) {
-      final status = s.data()?['status'];
-      if (!s.exists) return DriverStatus.none;
-      return status == 'approved' ? DriverStatus.approved : DriverStatus.pending;
-    });
-  }
-
-  @override
   Future<void> signOut() => _auth.signOut();
 }
 
 /// Firebase ছাড়া ডেমো আর পরীক্ষার জন্য: সব তথ্য ফোনের মেমোরিতে। টেস্ট কোড 123456।
 class DemoAuthService implements AuthService {
-  DemoAuthService({Profile? signedInAs, this.driverApproved = true}) : _me = signedInAs {
+  DemoAuthService({Profile? signedInAs}) : _me = signedInAs {
     if (signedInAs != null) _profiles[signedInAs.phone] = signedInAs;
   }
 
   static const demoCode = '123456';
 
-  /// ডেমোতে চালক নিজে থেকেই অনুমোদিত কি না
-  bool driverApproved;
-
   final Map<String, Profile> _profiles = {};
-  final _status = StreamController<DriverStatus>.broadcast();
   Profile? _me;
   String? _pendingPhone;
-  bool _isDriver = false;
 
   @override
   String? get uid => _me?.uid ?? (_pendingPhone == null ? null : 'demo-$_pendingPhone');
@@ -261,30 +222,6 @@ class DemoAuthService implements AuthService {
     _profiles[p.phone] = p;
     _me = p;
     return p;
-  }
-
-  @override
-  Future<void> registerDriver(Profile p) async {
-    _isDriver = true;
-    _status.add(driverApproved ? DriverStatus.approved : DriverStatus.pending);
-  }
-
-  /// ডেমো/পরীক্ষায় অ্যাডমিনের অনুমোদন দেওয়ার মতো
-  void approveDriver() {
-    driverApproved = true;
-    _status.add(DriverStatus.approved);
-  }
-
-  @override
-  Stream<DriverStatus> driverStatus() async* {
-    if (_me == null) {
-      yield DriverStatus.none;
-      return;
-    }
-    yield driverApproved
-        ? DriverStatus.approved
-        : (_isDriver ? DriverStatus.pending : DriverStatus.none);
-    yield* _status.stream;
   }
 
   @override

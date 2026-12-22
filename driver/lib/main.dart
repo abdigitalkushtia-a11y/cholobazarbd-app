@@ -4,8 +4,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'apply_screen.dart';
 import 'driver_pages.dart';
 import 'driver_screens.dart';
+import 'driver_service.dart';
 import 'driver_state.dart';
 
 Future<void> main() async {
@@ -21,7 +23,13 @@ Future<void> main() async {
   // আগে লগইন করা থাকলে সোজা ঢুকবে, না থাকলে লগইনের পাতায়
   final auth = AuthService.auto();
   final profile = await auth.restore();
-  runApp(DriverApp(DriverState(prefs, auth: auth, profile: profile)));
+  runApp(DriverApp(DriverState(
+    prefs,
+    auth: auth,
+    profile: profile,
+    service: DriverService.auto(),
+    geo: LiveGeoService(),
+  )));
 }
 
 class DriverApp extends StatefulWidget {
@@ -47,6 +55,8 @@ class _DriverAppState extends State<DriverApp> {
         return LanguageScreen(appName: S.driverAppName, dark: true, onChoose: d.setLanguage);
       case DriverScreenId.login:
         return LoginFlow(auth: d.auth, dark: true, onDone: d.onLogin);
+      case DriverScreenId.apply:
+        return ApplyScreen(d);
       case DriverScreenId.waiting:
         // অবস্থা জানার আগে শুধু ঘোরা চাকা, তারপর অপেক্ষার পাতা
         if (d.status == DriverStatus.loading) {
@@ -90,6 +100,7 @@ class _DriverAppState extends State<DriverApp> {
             canPop: d.screen == DriverScreenId.home ||
                 d.screen == DriverScreenId.language ||
                 d.screen == DriverScreenId.login ||
+                d.screen == DriverScreenId.apply ||
                 d.screen == DriverScreenId.waiting,
             onPopInvokedWithResult: (didPop, _) {
               final inRide = d.screen == DriverScreenId.trip || d.screen == DriverScreenId.rate;

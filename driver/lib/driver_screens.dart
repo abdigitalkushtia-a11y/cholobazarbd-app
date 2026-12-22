@@ -164,11 +164,17 @@ class DriverHomeScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      d.online ? S.online : S.offline,
+                      d.goingOnline
+                          ? S.goingOnline
+                          : d.online
+                          ? S.online
+                          : S.offline,
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: d.online ? kMint : kSoftWhite),
                     ),
                     Text(
-                      d.online ? S.onlineHint : S.offlineHint,
+                      d.live
+                          ? (d.online ? S.liveOnlineHint : S.liveOfflineHint)
+                          : (d.online ? S.onlineHint : S.offlineHint),
                       style: const TextStyle(fontSize: 13, color: kDarkMuted),
                     ),
                   ],
@@ -184,6 +190,19 @@ class DriverHomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
+        if (d.onlineNote != null) ...[
+          DarkCard(
+            onTap: d.fixOnline,
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded, color: kSoftRed),
+                const SizedBox(width: 10),
+                Expanded(child: Text(d.onlineNote!, style: const TextStyle(fontSize: 15, color: kSoftRed))),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
 
         // আজকের আয় আর রাইড (চাপলে বিস্তারিত পাতা)
         Row(
@@ -213,9 +232,14 @@ class DriverHomeScreen extends StatelessWidget {
         if (showRequest)
           _RequestCard(d)
         else ...[
-          const SizedBox(
-            height: 170,
-            child: ClipRRect(borderRadius: BorderRadius.all(Radius.circular(16)), child: DemoMap(dark: true)),
+          SizedBox(
+            height: d.live ? 230 : 170,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
+              child: d.live
+                  ? LiveMap(tiles: d.geo.live, center: d.me, me: d.online ? d.me : null)
+                  : const DemoMap(dark: true),
+            ),
           ),
           const SizedBox(height: 12),
           DarkCard(
@@ -232,12 +256,14 @@ class DriverHomeScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 15, color: kSoftWhite),
                 ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: kDarkLine, minimumSize: const Size(0, 44)),
-                  onPressed: d.showNewRequest,
-                  child: Text(S.showRequestDemo),
-                ),
+                if (!d.live) ...[
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: kDarkLine, minimumSize: const Size(0, 44)),
+                    onPressed: d.showNewRequest,
+                    child: Text(S.showRequestDemo),
+                  ),
+                ],
               ],
             ),
           ),
