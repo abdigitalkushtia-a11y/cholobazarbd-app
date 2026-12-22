@@ -92,9 +92,18 @@ jobs:
         env:
           CHOLOBAZARBD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           LOGIN_PEPPER: ${{ secrets.LOGIN_PEPPER }}
+          BARIKOI_API_KEY: ${{ secrets.BARIKOI_API_KEY }}
         run: |
           DEFINES=""
           if [ -n "$LOGIN_PEPPER" ]; then DEFINES="--dart-define=LOGIN_PEPPER=$LOGIN_PEPPER"; fi
+          # ঠিকানা খোঁজার Barikoi key (শুধু যাত্রীর অ্যাপে)। না থাকলে OpenStreetMap দিয়ে খুঁজবে।
+          if [ "${{ matrix.folder }}" = "app" ]; then
+            if [ -n "$BARIKOI_API_KEY" ]; then
+              DEFINES="$DEFINES --dart-define=BARIKOI_API_KEY=$BARIKOI_API_KEY"
+            else
+              echo "::warning::BARIKOI_API_KEY Secret নেই, তাই ঠিকানা খোঁজা OpenStreetMap দিয়ে চলবে।"
+            fi
+          fi
           for i in 1 2 3; do
             if flutter build apk --release $DEFINES; then exit 0; fi
             echo "চেষ্টা $i ব্যর্থ হলো, ৬০ সেকেন্ড পর আবার চেষ্টা হবে"
