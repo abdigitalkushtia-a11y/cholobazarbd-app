@@ -78,13 +78,25 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cholobazarbd.jks"
           echo "CHOLOBAZARBD_KEYSTORE=$RUNNER_TEMP/cholobazarbd.jks" >> "$GITHUB_ENV"
 
+      # টেস্ট লগইনের লুকানো পাসওয়ার্ডের গোপন অংশ (LOGIN_PEPPER Secret)। কোডে বা রিপোজিটরিতে থাকে না।
+      - name: Check login secret
+        env:
+          LOGIN_PEPPER: ${{ secrets.LOGIN_PEPPER }}
+        run: |
+          if [ -z "$LOGIN_PEPPER" ]; then
+            echo "::warning::LOGIN_PEPPER Secret নেই। টেস্ট লগইন চলবে, কিন্তু কম নিরাপদ। Secret যোগ করে আবার বানান।"
+          fi
+
       # নেটওয়ার্কের সাময়িক সমস্যায় আটকালে ১ মিনিট অপেক্ষা করে আবার চেষ্টা (মোট ৩ বার)
       - name: Build APK (৩ বার পর্যন্ত চেষ্টা)
         env:
           CHOLOBAZARBD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          LOGIN_PEPPER: ${{ secrets.LOGIN_PEPPER }}
         run: |
+          DEFINES=""
+          if [ -n "$LOGIN_PEPPER" ]; then DEFINES="--dart-define=LOGIN_PEPPER=$LOGIN_PEPPER"; fi
           for i in 1 2 3; do
-            if flutter build apk --release; then exit 0; fi
+            if flutter build apk --release $DEFINES; then exit 0; fi
             echo "চেষ্টা $i ব্যর্থ হলো, ৬০ সেকেন্ড পর আবার চেষ্টা হবে"
             sleep 60
           done
