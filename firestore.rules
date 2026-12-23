@@ -110,13 +110,85 @@ service cloud.firestore {
               get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin));
     }
 
-    // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে।
-    // যাত্রী শুধু নিজের নামে নতুন রিকোয়েস্ট জমা দিতে আর চালক পাওয়ার আগে বাতিল করতে পারবে।
-    // চালক বসানো, রাইড শুরু-শেষ: ধাপ ৫-এ।
+    // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে। যে চালককে এখন জিজ্ঞেস করা হচ্ছে (offerTo), সেও দেখবে।
+    // ধাপ: searching → accepted → arrived → riding → done, অথবা cancelled।
     match /rides/{rideId} {
+      function was() { return resource.data; }
+      function now() { return request.resource.data; }
+      function moves(from, to) { return was().status in from && now().status == to; }
+      function isStars(n) { return n is int && n >= 1 && n <= 5; }
+
+      // যাত্রী: চালককে জিজ্ঞেস করা, রাইড শুরুর আগে বাতিল, শেষে চালককে একবার রেটিং
+      function riderMay() {
+        return was().riderId == request.auth.uid && (
+          (moves(['searching'], 'searching')
+            && onlyChanges(['offerTo', 'offerAt', 'tried'])
+            && now().offerTo is string && now().offerTo.size() <= 128
+            && now().offerTo != request.auth.uid
+            && now().offerAt == request.time
+            && now().tried is list && now().tried.size() <= 30)
+          || (moves(['searching', 'accepted', 'arrived'], 'cancelled')
+            && onlyChanges(['status', 'cancelledAt', 'cancelledBy'])
+            && now().cancelledAt == request.time
+            && now().get('cancelledBy', 'rider') == 'rider')
+          || (moves(['done'], 'done')
+            && onlyChanges(['driverStars'])
+            && !('driverStars' in was()) && isStars(now().driverStars)));
+      }
+
+      // যাকে জিজ্ঞেস করা হয়েছে শুধু সেই অনুমোদিত চালক, ১৫ সেকেন্ডের মধ্যে (নেটের দেরির জন্য ২৫ পর্যন্ত) নিতে পারে।
+      // নাম, ফোন আর বাইকের নম্বর অ্যাডমিনের অনুমোদন করা তথ্যের সাথে মিলতেই হবে।
+      function accepts(driver) {
+        return moves(['searching'], 'accepted')
+          && was().offerTo == request.auth.uid
+          && request.time < was().offerAt + duration.value(25, 's')
+          && onlyChanges(['status', 'driverId', 'driverName', 'driverPhone', 'driverPlate', 'acceptedAt'])
+          && now().driverId == request.auth.uid
+          && driver.status == 'approved'
+          && now().driverName == driver.name
+          && now().driverPhone == driver.phone
+          && now().driverPlate == driver.bikePlate
+          && now().acceptedAt == request.time;
+      }
+      function rejects() {
+        return moves(['searching'], 'searching')
+          && was().offerTo == request.auth.uid
+          && onlyChanges(['offerTo']) && now().offerTo == '';
+      }
+      function driverMay() {
+        return was().driverId == request.auth.uid && (
+          (moves(['accepted'], 'arrived')
+            && onlyChanges(['status', 'arrivedAt']) && now().arrivedAt == request.time)
+          // যাত্রীর পিন না মিললে রাইড শুরু হয় না। মেলানো হয় এখানে, চালকের অ্যাপ পিন জানে না।
+          || (moves(['arrived'], 'riding')
+            && onlyChanges(['status', 'startedAt', 'pinTry']) && now().startedAt == request.time
+            && now().pinTry == get(/databases/$(database)/documents/rides/$(rideId)/secret/pin).data.pin)
+          || (moves(['riding'], 'done')
+            && onlyChanges(['status', 'endedAt', 'endMonth']) && now().endedAt == request.time
+            && now().endMonth.matches('20[0-9]{2}-[01][0-9]'))
+          // যাত্রী আসেননি: পৌঁছানোর ৫ মিনিট পর
+          || (moves(['arrived'], 'cancelled')
+            && onlyChanges(['status', 'cancelledAt', 'cancelledBy'])
+            && now().cancelledBy == 'noShow' && now().cancelledAt == request.time
+            && request.time > was().arrivedAt + duration.value(5, 'm'))
+          || (moves(['done'], 'done')
+            && onlyChanges(['riderStars'])
+            && !('riderStars' in was()) && isStars(now().riderStars)));
+      }
+
+      // আটকে থাকা রাইড অ্যাডমিন বন্ধ করতে পারে
+      function adminCloses() {
+        return isAdmin()
+          && moves(['searching', 'accepted', 'arrived', 'riding'], 'cancelled')
+          && onlyChanges(['status', 'cancelledAt', 'cancelledBy'])
+          && now().cancelledBy == 'admin' && now().cancelledAt == request.time;
+      }
+
       allow read: if signedIn() && (resource.data.riderId == request.auth.uid
                                     || isAdmin()
-                                    || resource.data.driverId == request.auth.uid);
+                                    || resource.data.driverId == request.auth.uid
+                                    || (resource.data.offerTo == request.auth.uid
+                                        && resource.data.status == 'searching'));
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['riderId', 'riderName', 'riderPhone', 'vehicle', 'pay', 'status',
              'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt'])
@@ -138,11 +210,43 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && fareOk(request.resource.data);
       allow update: if signedIn()
-        && resource.data.riderId == request.auth.uid
-        && resource.data.status == 'searching'
-        && onlyChanges(['status', 'cancelledAt'])
-        && request.resource.data.status == 'cancelled'
-        && request.resource.data.cancelledAt == request.time;
+        && (riderMay() || rejects() || driverMay() || adminCloses()
+            || accepts(get(driverPath(request.auth.uid)).data));
+      allow delete: if false;
+
+      // রাইড শুরুর পিন: শুধু যাত্রী দেখে, চালক দেখতে পারে না
+      match /secret/pin {
+        function myRide() { return getAfter(/databases/$(database)/documents/rides/$(rideId)).data; }
+        allow read: if signedIn() && myRide().riderId == request.auth.uid;
+        allow create: if signedIn() && myRide().riderId == request.auth.uid
+          && myRide().status == 'searching'
+          && request.resource.data.keys().hasOnly(['pin'])
+          && request.resource.data.pin is string && request.resource.data.pin.matches('[0-9]{4}');
+        allow update, delete: if false;
+      }
+    }
+
+    // রেটিংয়ের যোগফল (চালক আর যাত্রী দুজনেরই)। কেউ নিজেরটা বাড়াতে পারে না:
+    // শেষ হওয়া রাইডের অন্যজন তারা দিলে, একই সাথে, ঠিক তত তারাই যোগ হয়।
+    match /ratings/{uid} {
+      function ridePath() { return /databases/$(database)/documents/rides/$(request.resource.data.rideId); }
+      function starsNow(uid) {
+        let old = get(ridePath()).data;
+        let next = getAfter(ridePath()).data;
+        return request.auth.uid == old.riderId && uid == old.driverId && !('driverStars' in old)
+          ? next.driverStars
+          : (request.auth.uid == old.driverId && uid == old.riderId && !('riderStars' in old)
+            ? next.riderStars : 0);
+      }
+      function shapeOk() { return request.resource.data.keys().hasOnly(['sum', 'count', 'rideId']); }
+      allow read: if signedIn();
+      allow create: if signedIn() && shapeOk()
+        && starsNow(uid) > 0
+        && request.resource.data.sum == starsNow(uid) && request.resource.data.count == 1;
+      allow update: if signedIn() && shapeOk()
+        && starsNow(uid) > 0
+        && request.resource.data.sum == resource.data.sum + starsNow(uid)
+        && request.resource.data.count == resource.data.count + 1;
       allow delete: if false;
     }
 

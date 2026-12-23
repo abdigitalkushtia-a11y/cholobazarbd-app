@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'auth.dart';
@@ -29,6 +31,11 @@ class FareQuote {
   int get total => base + kmPart + minPart;
 }
 
+/// রাইডের অবস্থা (firestore.rules-এও একই নাম)
+enum RideStatus { searching, accepted, arrived, riding, done, cancelled }
+
+const activeRideStatuses = ['searching', 'accepted', 'arrived', 'riding'];
+
 /// জমা দেওয়া একটা রাইড
 class BookedRide {
   const BookedRide({
@@ -38,6 +45,23 @@ class BookedRide {
     required this.km,
     required this.minutes,
     required this.fare,
+    this.status = RideStatus.searching,
+    this.riderId = '',
+    this.riderName = '',
+    this.riderPhone = '',
+    this.driverId = '',
+    this.driverName = '',
+    this.driverPhone = '',
+    this.driverPlate = '',
+    this.offerTo = '',
+    this.tried = const [],
+    this.cancelledBy = '',
+    this.createdAt,
+    this.offerAt,
+    this.arrivedAt,
+    this.endedAt,
+    this.driverStars,
+    this.riderStars,
   });
   final String id;
   final Place pickup;
@@ -45,7 +69,149 @@ class BookedRide {
   final num km;
   final int minutes;
   final int fare;
+  final RideStatus status;
+  final String riderId, riderName, riderPhone;
+  final String driverId, driverName, driverPhone, driverPlate;
+
+  /// এখন যে চালককে জিজ্ঞেস করা হচ্ছে। খালি = কেউ না, বা চালক বাদ দিয়েছেন
+  final String offerTo;
+
+  /// যাদের জিজ্ঞেস করা হয়েছে
+  final List<String> tried;
+
+  /// 'rider', 'noShow' (যাত্রী আসেননি) বা 'admin'
+  final String cancelledBy;
+  final DateTime? createdAt, offerAt, arrivedAt, endedAt;
+
+  /// চালক যে তারা পেয়েছেন, আর যাত্রী যে তারা পেয়েছেন
+  final int? driverStars, riderStars;
+
+  factory BookedRide.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data()!;
+    Place place(String k) {
+      final g = d[k] as GeoPoint;
+      return Place(LatLng(g.latitude, g.longitude), '${d['${k}Name']}');
+    }
+
+    String text(String k) => '${d[k] ?? ''}';
+    DateTime? time(String k) => (d[k] as Timestamp?)?.toDate();
+    return BookedRide(
+      id: doc.id,
+      pickup: place('pickup'),
+      drop: place('drop'),
+      km: d['km'] as num,
+      minutes: (d['minutes'] as num).toInt(),
+      fare: (d['fare'] as num).toInt(),
+      status: RideStatus.values.asNameMap()[d['status']] ?? RideStatus.cancelled,
+      riderId: text('riderId'),
+      riderName: text('riderName'),
+      riderPhone: text('riderPhone'),
+      driverId: text('driverId'),
+      driverName: text('driverName'),
+      driverPhone: text('driverPhone'),
+      driverPlate: text('driverPlate'),
+      offerTo: text('offerTo'),
+      tried: [for (final t in (d['tried'] as List? ?? const [])) '$t'],
+      cancelledBy: text('cancelledBy'),
+      createdAt: time('createdAt'),
+      offerAt: time('offerAt'),
+      arrivedAt: time('arrivedAt'),
+      endedAt: time('endedAt'),
+      driverStars: (d['driverStars'] as num?)?.toInt(),
+      riderStars: (d['riderStars'] as num?)?.toInt(),
+    );
+  }
+
+  /// পরীক্ষা আর ডেমোর জন্য
+  BookedRide copyWith({
+    RideStatus? status,
+    String? driverId,
+    String? driverName,
+    String? driverPhone,
+    String? driverPlate,
+    String? offerTo,
+    List<String>? tried,
+    String? cancelledBy,
+    DateTime? offerAt,
+    DateTime? arrivedAt,
+    DateTime? endedAt,
+  }) => BookedRide(
+    id: id,
+    pickup: pickup,
+    drop: drop,
+    km: km,
+    minutes: minutes,
+    fare: fare,
+    riderId: riderId,
+    riderName: riderName,
+    riderPhone: riderPhone,
+    createdAt: createdAt,
+    offerAt: offerAt ?? this.offerAt,
+    driverStars: driverStars,
+    riderStars: riderStars,
+    status: status ?? this.status,
+    driverId: driverId ?? this.driverId,
+    driverName: driverName ?? this.driverName,
+    driverPhone: driverPhone ?? this.driverPhone,
+    driverPlate: driverPlate ?? this.driverPlate,
+    offerTo: offerTo ?? this.offerTo,
+    tried: tried ?? this.tried,
+    cancelledBy: cancelledBy ?? this.cancelledBy,
+    arrivedAt: arrivedAt ?? this.arrivedAt,
+    endedAt: endedAt ?? this.endedAt,
+  );
 }
+
+/// চালক রিকোয়েস্ট গ্রহণের জন্য কত সেকেন্ড পাবেন
+const requestSeconds = 15;
+
+/// যাত্রীর অ্যাপ এর পর পরের চালকের কাছে যায় (নেটের দেরির জন্য ৩ সেকেন্ড বেশি)
+const offerWait = Duration(seconds: requestSeconds + 3);
+
+/// কত দূরের চালককে জিজ্ঞেস করা হবে (মিটার, সোজা পথে)
+const searchRadius = 5000.0;
+
+/// সোজা পথের মিটার থেকে আনুমানিক মিনিট: রাস্তা ১.৩ গুণ, শহরে ঘণ্টায় ২০ কিমি।
+/// প্রতিবার রুটের সার্ভারে না গিয়ে হিসাব, যাতে ফ্রি সীমা শেষ না হয়।
+int etaMinutes(double meters) => max(1, (meters * 1.3 / 333).ceil());
+double etaKm(double meters) => max(0.1, (meters * 1.3 / 100).round() / 10);
+
+/// রাইডের কতটা বাকি: ০ (পৌঁছে গেছে) থেকে ১ (শুরু)
+double partLeft(BookedRide r, LatLng? at) {
+  if (at == null) return 1;
+  final all = metersBetween(r.pickup.point, r.drop.point);
+  return all < 1 ? 0 : (metersBetween(at, r.drop.point) / all).clamp(0.0, 1.0);
+}
+
+/// তারার গড়, যেমন 4.8। এখনো কেউ রেটিং না দিলে null।
+double? ratingOf(Map<String, dynamic>? d) {
+  final n = (d?['count'] as num?) ?? 0;
+  return n == 0 ? null : ((d!['sum'] as num) / n * 10).round() / 10;
+}
+
+/// রেটিং জমা: রাইডে তারা আর মানুষটার যোগফল, দুটো একসাথে
+Future<void> saveStars(FirebaseFirestore db, String rideId, String field, String toUid, int stars) =>
+    db.runTransaction((tx) async {
+      final sum = db.doc('ratings/$toUid');
+      final old = (await tx.get(sum)).data();
+      tx.update(db.doc('rides/$rideId'), {field: stars});
+      tx.set(sum, {
+        'sum': ((old?['sum'] as num?) ?? 0) + stars,
+        'count': ((old?['count'] as num?) ?? 0) + 1,
+        'rideId': rideId,
+      });
+    }, timeout: const Duration(seconds: 15));
+
+/// লাইভ লোকেশনের ডাটাবেস
+FirebaseDatabase liveDatabase() => FirebaseDatabase.instanceFor(
+  app: Firebase.app(),
+  databaseURL: 'https://${Firebase.app().options.projectId}-default-rtdb.asia-southeast1.firebasedatabase.app',
+);
+
+LatLng? spotFrom(Object? v) =>
+    v is Map && v['lat'] is num && v['lng'] is num
+        ? LatLng((v['lat'] as num).toDouble(), (v['lng'] as num).toDouble())
+        : null;
 
 /// ভাড়ার রেট বদলে গেছে, তাই সার্ভার পুরোনো ভাড়া নেয়নি
 class FareChanged implements Exception {}
@@ -61,6 +227,24 @@ abstract class RideStore {
   Future<BookedRide?> active(Profile rider);
   Future<BookedRide> book(Profile rider, Place pickup, Place drop, RouteInfo route, FareQuote quote);
   Future<void> cancel(String id);
+
+  /// রাইডের অবস্থা বদলালেই জানায়
+  Stream<BookedRide> watch(String id);
+
+  /// রাইডের পিন (শুধু যাত্রী জানেন)
+  Future<String> pin(String id);
+
+  /// খালি অনলাইন চালক: uid আর মোটামুটি জায়গা
+  Future<Map<String, LatLng>> nearby();
+
+  /// একজন চালককে জিজ্ঞেস করা। [to] খালি = কাউকে না (নতুন করে খোঁজা শুরু)
+  Future<void> offer(String id, String to, List<String> tried);
+
+  /// রাইডের সময় চালকের জায়গা
+  Stream<LatLng> driverSpot(BookedRide r);
+
+  Future<double?> rating(String uid);
+  Future<void> rateDriver(BookedRide r, int stars);
 }
 
 class FirebaseRideStore implements RideStore {
@@ -84,26 +268,14 @@ class FirebaseRideStore implements RideStore {
     final q = await _db
         .collection('rides')
         .where('riderId', isEqualTo: rider.uid)
-        .where('status', isEqualTo: 'searching')
+        .where('status', whereIn: activeRideStatuses)
         .limit(1)
         .get(_server)
         .timeout(_wait);
-    if (q.docs.isEmpty) return null;
-    final doc = q.docs.first, d = doc.data();
-    Place place(String k) {
-      final g = d[k] as GeoPoint;
-      return Place(LatLng(g.latitude, g.longitude), '${d['${k}Name']}');
-    }
-
-    return BookedRide(
-      id: doc.id,
-      pickup: place('pickup'),
-      drop: place('drop'),
-      km: d['km'] as num,
-      minutes: (d['minutes'] as num).toInt(),
-      fare: (d['fare'] as num).toInt(),
-    );
+    return q.docs.isEmpty ? null : BookedRide.fromDoc(q.docs.first);
   }
+
+  static String _newPin() => Random.secure().nextInt(10000).toString().padLeft(4, '0');
 
   String _short(String s) => s.length <= 120 ? s : s.substring(0, 120);
 
@@ -129,6 +301,7 @@ class FirebaseRideStore implements RideStore {
           'fare': quote.total,
           'createdAt': FieldValue.serverTimestamp(),
         });
+        tx.set(_pinDoc(ref.id), {'pin': _newPin()});
       }, timeout: _wait);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') throw FareChanged();
@@ -141,13 +314,74 @@ class FirebaseRideStore implements RideStore {
       km: route.km,
       minutes: route.minutes,
       fare: quote.total,
+      riderId: rider.uid,
+      riderName: rider.name,
+      riderPhone: rider.phone,
     );
   }
 
   @override
   Future<void> cancel(String id) => _db.runTransaction((tx) async {
-    tx.update(_db.doc('rides/$id'), {'status': 'cancelled', 'cancelledAt': FieldValue.serverTimestamp()});
+    tx.update(_db.doc('rides/$id'), {
+      'status': 'cancelled',
+      'cancelledAt': FieldValue.serverTimestamp(),
+      'cancelledBy': 'rider',
+    });
   }, timeout: _wait);
+
+  DocumentReference<Map<String, dynamic>> _pinDoc(String id) => _db.doc('rides/$id/secret/pin');
+
+  @override
+  Stream<BookedRide> watch(String id) =>
+      _db.doc('rides/$id').snapshots().where((d) => d.exists).map(BookedRide.fromDoc);
+
+  @override
+  Future<String> pin(String id) async {
+    final saved = (await _pinDoc(id).get().timeout(_wait)).data();
+    if (saved != null) return '${saved['pin']}';
+    // আগের সংস্করণে করা বুকিংয়ে পিন নেই
+    final pin = _newPin();
+    await _pinDoc(id).set({'pin': pin}).timeout(_wait);
+    return pin;
+  }
+
+  late final _live = liveDatabase();
+
+  @override
+  Future<Map<String, LatLng>> nearby() async {
+    // ফোনের ঘড়ি ভুল থাকলেও যেন হিসাব ঠিক থাকে
+    final shift = await _live.ref('.info/serverTimeOffset').onValue.first.timeout(_wait);
+    final now = DateTime.now().millisecondsSinceEpoch + ((shift.snapshot.value as num?) ?? 0);
+    final all = (await _live.ref('nearDrivers').get().timeout(_wait)).value;
+    final found = <String, LatLng>{};
+    if (all is Map) {
+      all.forEach((uid, v) {
+        final at = spotFrom(v);
+        // ৩ মিনিট ধরে খবর নেই এমন চালক বাদ
+        if (at != null && now - (v['at'] as num) < 180000) found['$uid'] = at;
+      });
+    }
+    return found;
+  }
+
+  @override
+  Future<void> offer(String id, String to, List<String> tried) => _db.runTransaction((tx) async {
+    tx.update(_db.doc('rides/$id'), {'offerTo': to, 'offerAt': FieldValue.serverTimestamp(), 'tried': tried});
+  }, timeout: _wait);
+
+  @override
+  Stream<LatLng> driverSpot(BookedRide r) => _live
+      .ref('tripSpots/${r.driverId}/${r.riderId}')
+      .onValue
+      .map((e) => spotFrom(e.snapshot.value))
+      .where((p) => p != null)
+      .cast<LatLng>();
+
+  @override
+  Future<double?> rating(String uid) async => ratingOf((await _db.doc('ratings/$uid').get().timeout(_wait)).data());
+
+  @override
+  Future<void> rateDriver(BookedRide r, int stars) => saveStars(_db, r.id, 'driverStars', r.driverId, stars);
 }
 
 /// Firebase ছাড়া ডেমো আর পরীক্ষার জন্য
@@ -157,11 +391,22 @@ class DemoRideStore implements RideStore {
   final bool live;
   BookedRide? current;
 
+  /// পরীক্ষায় কোন চালক কোথায় আছেন
+  Map<String, LatLng> drivers = {};
+  final offers = <String>[];
+  int? stars;
+  final _changes = StreamController<BookedRide>.broadcast();
+  final spots = StreamController<LatLng>.broadcast();
+
+  /// সার্ভারে রাইড বদলানোর মতো
+  void change(BookedRide r) => _changes.add(current = r);
+
   @override
   Future<FareRates> rates() async => const FareRates();
 
   @override
-  Future<BookedRide?> active(Profile rider) async => current;
+  Future<BookedRide?> active(Profile rider) async =>
+      current != null && activeRideStatuses.contains(current!.status.name) ? current : null;
 
   @override
   Future<BookedRide> book(Profile rider, Place pickup, Place drop, RouteInfo route, FareQuote quote) async =>
@@ -172,8 +417,39 @@ class DemoRideStore implements RideStore {
         km: route.km,
         minutes: route.minutes,
         fare: quote.total,
+        riderId: rider.uid,
+        riderName: rider.name,
+        riderPhone: rider.phone,
       );
 
   @override
-  Future<void> cancel(String id) async => current = null;
+  Future<void> cancel(String id) async {
+    final r = current;
+    if (r != null && live) change(r.copyWith(status: RideStatus.cancelled, cancelledBy: 'rider'));
+    current = null;
+  }
+
+  @override
+  Stream<BookedRide> watch(String id) => _changes.stream;
+
+  @override
+  Future<String> pin(String id) async => '4827';
+
+  @override
+  Future<Map<String, LatLng>> nearby() async => drivers;
+
+  @override
+  Future<void> offer(String id, String to, List<String> tried) async {
+    offers.add(to);
+    change(current!.copyWith(offerTo: to, tried: tried));
+  }
+
+  @override
+  Stream<LatLng> driverSpot(BookedRide r) => spots.stream;
+
+  @override
+  Future<double?> rating(String uid) async => null;
+
+  @override
+  Future<void> rateDriver(BookedRide r, int stars) async => this.stars = stars;
 }

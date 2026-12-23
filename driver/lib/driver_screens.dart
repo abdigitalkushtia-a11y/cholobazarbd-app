@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -37,8 +38,11 @@ class DarkCard extends StatelessWidget {
 }
 
 /// Google Maps খুলে রাস্তা দেখায় (জায়গার নাম দিয়ে খোঁজে, কোনো খরচ নেই)
-Future<void> openMapsTo(BuildContext context, String place) async {
-  final url = Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '$place, Kushtia'});
+Future<void> openMapsTo(BuildContext context, String place, {LatLng? at}) async {
+  final url = Uri.https('www.google.com', '/maps/dir/', {
+    'api': '1',
+    'destination': at == null ? '$place, Kushtia' : '${at.latitude},${at.longitude}',
+  });
   var ok = false;
   try {
     ok = await launchUrl(url, mode: LaunchMode.externalApplication);
@@ -49,8 +53,11 @@ Future<void> openMapsTo(BuildContext context, String place) async {
 }
 
 class MapsButton extends StatelessWidget {
-  const MapsButton(this.place, {super.key});
+  const MapsButton(this.place, {super.key, this.at});
   final String place;
+
+  /// আসল রাইডে ঠিক জায়গাটা
+  final LatLng? at;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +70,7 @@ class MapsButton extends StatelessWidget {
           side: const BorderSide(color: kDarkLine, width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
-        onPressed: () => openMapsTo(context, place),
+        onPressed: () => openMapsTo(context, place, at: at),
         icon: const Icon(Icons.navigation_rounded, size: 20),
         label: Text(S.openMaps, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       ),
@@ -230,7 +237,8 @@ class DriverHomeScreen extends StatelessWidget {
         const SizedBox(height: 14),
 
         if (showRequest)
-          _RequestCard(d)
+          // নতুন রিকোয়েস্টে ঘড়ি আবার ১৫ থেকে শুরু
+          _RequestCard(d, key: ValueKey('${d.offer?.id} ${d.offer?.offerAt}'))
         else ...[
           SizedBox(
             height: d.live ? 230 : 170,
@@ -248,6 +256,8 @@ class DriverHomeScreen extends StatelessWidget {
                 Text(
                   !d.online
                       ? S.offlineNote
+                      : d.homeNote != null
+                      ? d.homeNote!
                       : d.lastRideCancelled
                       ? S.noShowDone
                       : d.requestMissed
@@ -373,7 +383,7 @@ class _MenuTile extends StatelessWidget {
 
 /// নতুন রিকোয়েস্ট: বড় গোল ঘড়িতে ১৫ সেকেন্ড উল্টো গোনা
 class _RequestCard extends StatefulWidget {
-  const _RequestCard(this.d);
+  const _RequestCard(this.d, {super.key});
   final DriverState d;
 
   @override
@@ -387,12 +397,14 @@ class _RequestCardState extends State<_RequestCard> {
   @override
   void initState() {
     super.initState();
+    HapticFeedback.vibrate();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (left <= 1) {
         timer?.cancel();
         widget.d.missRequest();
       } else {
         setState(() => left--);
+        if (left.isEven) HapticFeedback.vibrate();
       }
     });
   }
@@ -455,11 +467,14 @@ class _RequestCardState extends State<_RequestCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceLine(kMint, S.pickupPlace, round: true),
+                PlaceLine(kMint, d.pickupName, round: true),
                 const SizedBox(height: 6),
-                PlaceLine(Colors.white, S.dropPlace, round: false),
+                PlaceLine(Colors.white, d.dropName, round: false),
                 const SizedBox(height: 8),
-                Text(S.requestDistance, style: const TextStyle(fontSize: 12, color: kDarkMuted)),
+                Text(
+                  d.live ? S.requestInfo(etaKm(d.metersToGo), d.offer?.km ?? 0) : S.requestDistance,
+                  style: const TextStyle(fontSize: 12, color: kDarkMuted),
+                ),
               ],
             ),
           ),
@@ -470,7 +485,7 @@ class _RequestCardState extends State<_RequestCard> {
                 child: Text(S.fareCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
               ),
               Text(
-                taka(demoFare),
+                taka(d.fare),
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
               ),
             ],
@@ -573,15 +588,17 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     super.dispose();
   }
 
-  void _start() {
-    // যাত্রীর পিন না মিললে রাইড শুরু হবে না
-    if (toAsciiDigits(pin.text.trim()) != demoPin) {
-      showDemoNote(context, S.pinMismatch(demoPin));
-      return;
-    }
+  /// কাজটা না হলে কারণ দেখায়
+  Future<bool> _act(Future<String?> work) async {
+    final problem = await work;
+    if (problem != null && mounted) showDemoNote(context, problem);
+    return problem == null;
+  }
+
+  Future<void> _start() async {
+    if (!await _act(widget.d.startRide(toAsciiDigits(pin.text.trim()))) || !mounted) return;
     pin.clear();
     FocusScope.of(context).unfocus();
-    widget.d.startRide();
   }
 
   static String _clock(Duration t) {
@@ -616,7 +633,15 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   height: step == TripStep.waiting ? 120 : 170,
                   child: ClipRRect(
                     borderRadius: const BorderRadius.all(Radius.circular(16)),
-                    child: DemoMap(dark: true, showRoute: true, bike: riding ? const Offset(0.4, 0.4) : null),
+                    child: d.live
+                        ? LiveMap(
+                            tiles: d.geo.live,
+                            center: d.me ?? d.trip?.pickup.point,
+                            pickup: riding ? null : d.trip?.pickup.point,
+                            drop: riding ? d.trip?.drop.point : null,
+                            bike: d.me,
+                          )
+                        : DemoMap(dark: true, showRoute: true, bike: riding ? const Offset(0.4, 0.4) : null),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -638,16 +663,21 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (!riding) ...[
-                  _PassengerCard(onCall: () => showDemoNote(context, S.callPassengerNote)),
+                  _PassengerCard(
+                    d,
+                    onCall: () => d.live
+                        ? openPhone(context, d.trip?.riderPhone ?? '')
+                        : showDemoNote(context, S.callPassengerNote),
+                  ),
                   const SizedBox(height: 12),
                 ],
                 ..._stepBody(d, step),
                 const Spacer(),
                 const SizedBox(height: 16),
                 switch (step) {
-                  TripStep.toPickup => PrimaryButton(S.arrivedAtPickup, color: kGo, onTap: d.arriveAtPickup),
+                  TripStep.toPickup => PrimaryButton(S.arrivedAtPickup, color: kGo, onTap: () => _act(d.arriveAtPickup())),
                   TripStep.waiting => PrimaryButton(S.startWithPin, color: kGo, onTap: _start),
-                  TripStep.riding => PrimaryButton(S.endRide, color: kGo, onTap: d.endRide),
+                  TripStep.riding => PrimaryButton(S.endRide, color: kGo, onTap: () => _act(d.endRide())),
                 },
               ],
             ),
@@ -665,14 +695,14 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceLine(kMint, S.pickupPlace, round: true),
+                PlaceLine(kMint, d.pickupName, round: true),
                 const SizedBox(height: 4),
-                Text(S.pickupInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                Text(d.live ? S.awayInfo(S.minutes(etaMinutes(d.metersToGo)), etaKm(d.metersToGo)) : S.pickupInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
               ],
             ),
           ),
           const SizedBox(height: 12),
-          MapsButton(S.pickupPlace),
+          MapsButton(d.pickupName, at: d.trip?.pickup.point),
         ];
 
       case TripStep.waiting:
@@ -710,6 +740,8 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           const SizedBox(height: 6),
           TextField(
             controller: pin,
+            // ভুল পিনের বার্তা যেন নিচের বাটন ঢেকে না রাখে
+            onChanged: (_) => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
             keyboardType: TextInputType.number,
             maxLength: 4,
             textAlign: TextAlign.center,
@@ -739,14 +771,14 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   side: const BorderSide(color: Color(0xFF7A3A35), width: 1.5),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: d.cancelNoShow,
+                onPressed: () => _act(d.cancelNoShow()),
                 child: Text(
                   S.noShowCancel,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kSoftRed),
                 ),
               ),
             )
-          else
+          else if (!d.live)
             TextButton(
               onPressed: d.skipWaitDemo,
               child: Text(S.skipWaitDemo, style: const TextStyle(color: kDarkMuted)),
@@ -761,21 +793,26 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      S.minutesLeft,
+                    Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(
+                      d.live ? S.minutes(etaMinutes(d.metersToGo)) : S.minutesLeft,
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kMint),
-                    ),
-                    const Spacer(),
-                    Text(S.distanceLeft, style: const TextStyle(fontSize: 13, color: kSoftWhite)),
+                    ))),
+                    const SizedBox(width: 8),
+                    Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(d.live ? S.kmLeft(etaKm(d.metersToGo)) : S.distanceLeft, style: const TextStyle(fontSize: 13, color: kSoftWhite)))),
                   ],
                 ),
                 const SizedBox(height: 8),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: const LinearProgressIndicator(value: 0.4, minHeight: 7, color: kGo, backgroundColor: kDark),
+                  child: LinearProgressIndicator(
+                    value: d.live && d.trip != null ? 1 - partLeft(d.trip!, d.me) : 0.4,
+                    minHeight: 7,
+                    color: kGo,
+                    backgroundColor: kDark,
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Text(S.destinationInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                Text(d.live ? S.destinationIs(d.dropName) : S.destinationInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
               ],
             ),
           ),
@@ -787,14 +824,14 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   child: Text(S.collectCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
                 ),
                 Text(
-                  taka(demoFare),
+                  taka(d.fare),
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 12),
-          MapsButton(S.dropPlace),
+          MapsButton(d.dropName, at: d.trip?.drop.point),
         ];
     }
   }
@@ -802,7 +839,8 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
 
 /// যাত্রীর ছোট কার্ড: নাম, রেটিং, কল বাটন
 class _PassengerCard extends StatelessWidget {
-  const _PassengerCard({required this.onCall});
+  const _PassengerCard(this.d, {required this.onCall});
+  final DriverState d;
   final VoidCallback onCall;
 
   @override
@@ -811,21 +849,21 @@ class _PassengerCard extends StatelessWidget {
       padding: 12,
       child: Row(
         children: [
-          Initial(S.passengerInitial),
+          Initial((d.passengerName.isEmpty ? '?' : d.passengerName.characters.first)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  S.passengerName,
+                  d.passengerName,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
                 ),
                 Row(
                   children: [
                     const Icon(Icons.star_rounded, size: 14, color: kAmber),
                     const SizedBox(width: 3),
-                    Text(S.passengerRatingValue, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                    Text(d.passengerRating, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
                   ],
                 ),
               ],
@@ -859,17 +897,21 @@ class DriverRateScreen extends StatefulWidget {
 class _DriverRateScreenState extends State<DriverRateScreen> {
   int stars = 0;
 
-  void _submit() {
+  Future<void> _submit() async {
     if (stars == 0) {
       showDemoNote(context, S.pickStarsFirst);
       return;
     }
-    showDemoNote(context, S.commissionAdded(demoCommission));
-    widget.d.finishWithRating(stars);
+    // কমিশনের আসল হিসাব ধাপ ৭-এ
+    if (!widget.d.live) showDemoNote(context, S.commissionAdded(demoCommission));
+    final messenger = ScaffoldMessenger.of(context);
+    final problem = await widget.d.finishWithRating(stars);
+    if (problem != null) messenger.showSnackBar(SnackBar(content: Text(problem)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final d = widget.d;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -889,7 +931,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
               Text(S.takeCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
               const SizedBox(height: 4),
               Text(
-                taka(demoFare),
+                taka(d.fare),
                 style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: Colors.white),
               ),
             ],
@@ -900,10 +942,10 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
           padding: 18,
           child: Column(
             children: [
-              Initial(S.passengerInitial, radius: 26),
+              Initial((d.passengerName.isEmpty ? '?' : d.passengerName.characters.first), radius: 26),
               const SizedBox(height: 6),
               Text(
-                S.passengerName,
+                d.passengerName,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
               ),
               const SizedBox(height: 10),

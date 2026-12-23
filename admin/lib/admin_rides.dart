@@ -181,25 +181,67 @@ class RideList extends StatelessWidget {
           if (docs.isEmpty) {
             return const Text('এখনো কোনো রাইড বুক হয়নি', style: TextStyle(fontSize: 16, color: kMuted));
           }
-          return Column(children: [for (final d in docs) _RideRow(d.data(), _time(d.data()['createdAt']))]);
+          return Column(children: [for (final d in docs) _RideRow(d.reference, d.data(), _time(d.data()['createdAt']))]);
         },
       ),
     );
   }
 }
 
+/// রাইডের অবস্থা বাংলায়
+(String, Color) rideStatus(Map<String, dynamic> r) => switch (r['status']) {
+  'searching' => ('চালক খোঁজা হচ্ছে', kGreen),
+  'accepted' => ('চালক আসছেন', kGreen),
+  'arrived' => ('চালক পৌঁছেছেন', kGreen),
+  'riding' => ('রাইড চলছে', kGreen),
+  'done' => ('শেষ হয়েছে', kInk),
+  'cancelled' => (
+    switch (r['cancelledBy']) {
+      'noShow' => 'বাতিল: যাত্রী আসেননি',
+      'admin' => 'অ্যাডমিন বন্ধ করেছেন',
+      _ => 'যাত্রী বাতিল করেছেন',
+    },
+    kRed,
+  ),
+  final other => ('$other', kMuted),
+};
+
 class _RideRow extends StatelessWidget {
-  const _RideRow(this.r, this.time);
+  const _RideRow(this.ref, this.r, this.time);
+  final DocumentReference<Map<String, dynamic>> ref;
   final Map<String, dynamic> r;
   final String time;
 
+  /// ফোন হারানো বা নষ্ট হওয়ায় আটকে থাকা রাইড: বন্ধ না করলে যাত্রী নতুন বুকিং করতে পারেন না
+  Future<void> _close(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('রাইডটা বন্ধ করবেন?'),
+        content: Text('${r['riderName']}-এর রাইড বাতিল হয়ে যাবে। চলতে থাকা রাইড হলে আগে ফোনে কথা বলে নিন।'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('হ্যাঁ, বন্ধ করুন'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await ref.update({'status': 'cancelled', 'cancelledBy': 'admin', 'cancelledAt': FieldValue.serverTimestamp()});
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('বন্ধ করা যায়নি, আবার চেষ্টা করুন')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final (status, color) = switch (r['status']) {
-      'searching' => ('চালক খোঁজা হচ্ছে', kGreen),
-      'cancelled' => ('বাতিল', kRed),
-      final other => ('$other', kMuted),
-    };
+    final (status, color) = rideStatus(r);
+    final open = const ['searching', 'accepted', 'arrived', 'riding'].contains(r['status']);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -212,6 +254,9 @@ class _RideRow extends StatelessWidget {
                 Text('${r['pickupName']} → ${r['dropName']}',
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
                 Text('${r['riderName']} · ${r['riderPhone']}', style: const TextStyle(fontSize: 14, color: kMuted)),
+                if (r['driverName'] != null)
+                  Text('চালক: ${r['driverName']} · ${r['driverPhone']} · ${r['driverPlate']}',
+                      style: const TextStyle(fontSize: 14, color: kMuted)),
                 Text('${r['km']} কিমি · ${r['minutes']} মিনিট · $time',
                     style: const TextStyle(fontSize: 14, color: kMuted)),
               ],
@@ -223,6 +268,15 @@ class _RideRow extends StatelessWidget {
             children: [
               Text('৳${r['fare']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               Text(status, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+              if (r['driverStars'] != null)
+                Text('চালক পেয়েছেন ★ ${r['driverStars']}', style: const TextStyle(fontSize: 13, color: kMuted)),
+              if (r['riderStars'] != null)
+                Text('যাত্রী পেয়েছেন ★ ${r['riderStars']}', style: const TextStyle(fontSize: 13, color: kMuted)),
+              if (open)
+                TextButton(
+                  onPressed: () => _close(context),
+                  child: const Text('আটকে গেলে বন্ধ করুন', style: TextStyle(color: kRed)),
+                ),
             ],
           ),
         ],

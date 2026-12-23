@@ -24,7 +24,10 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // প্রথম ছবি আঁকার পর: লোকেশন আর আগের বুকিং দেখা
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) app.enterHome();
+      if (!mounted) return;
+      app.enterHome();
+      final note = app.takeHomeNote();
+      if (note != null) showDemoNote(context, note);
     });
   }
 
@@ -400,7 +403,7 @@ class SearchScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Positioned.fill(child: _SearchPulse()),
+                if (!app.noDriver) const Positioned.fill(child: _SearchPulse()),
               ],
             ),
           ),
@@ -421,17 +424,30 @@ class SearchScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  app.waitingLive ? S.rideSaved : S.searchingDriver,
+                  app.noDriver ? S.noDriverTitle : S.searchLive,
                   style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk, height: 1.3),
                 ),
                 const SizedBox(height: 2),
-                Text(app.waitingLive ? S.rideSavedHint : S.searchingHint, style: _muted),
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: const LinearProgressIndicator(minHeight: 5, color: kGreen, backgroundColor: kGreenLight),
+                Text(
+                  !app.waitingLive
+                      ? S.searchingHint
+                      : app.noDriver
+                      ? S.noDriverHint
+                      : app.searchTrouble
+                      ? S.searchTrouble
+                      : app.asked > 0
+                      ? S.askingDriver(app.asked)
+                      : S.searchLiveHint,
+                  style: _muted,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                if (!app.noDriver) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: const LinearProgressIndicator(minHeight: 5, color: kGreen, backgroundColor: kGreenLight),
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 _routeSummary(app),
                 const SizedBox(height: 12),
 
@@ -467,6 +483,16 @@ class SearchScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
+                if (app.noDriver) ...[
+                  PrimaryButton(
+                    S.searchAgain,
+                    onTap: () async {
+                      final problem = await app.searchAgain();
+                      if (problem != null && context.mounted) showDemoNote(context, problem);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -547,6 +573,23 @@ class _PulsePainter extends CustomPainter {
   bool shouldRepaint(covariant _PulsePainter old) => false;
 }
 
+/// রাইডের আসল ম্যাপ: চালকের বাইক, ওঠার জায়গা আর গন্তব্য
+Widget _tripMap(AppState app) {
+  final r = app.ride!;
+  final riding = r.status == RideStatus.riding;
+  return LiveMap(
+    tiles: app.geo.live,
+    center: app.driverAt ?? r.pickup.point,
+    pickup: riding ? null : r.pickup.point,
+    drop: riding ? r.drop.point : null,
+    bike: app.driverAt,
+  );
+}
+
+void _callDriver(BuildContext context, AppState app, {bool sms = false}) => app.waitingLive
+    ? openPhone(context, app.ride!.driverPhone, sms: sms)
+    : showDemoNote(context, sms ? S.messageNote : S.callNote);
+
 /// ৪. চালক আসছেন
 class TrackScreen extends StatelessWidget {
   const TrackScreen(this.app, {super.key});
@@ -554,16 +597,25 @@ class TrackScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pin = digits(demoPin).split('');
+    final pin = digits(app.pin).split('');
+    final live = app.waitingLive;
+    final here = app.ride?.status == RideStatus.arrived;
+    final away = app.metersToGo;
     return _SheetOverMap(
-      map: const DemoMap(showRoute: true, bike: Offset(0.6, 0.41)),
+      map: live ? _tripMap(app) : const DemoMap(showRoute: true, bike: Offset(0.6, 0.41)),
       content: [
         // কত মিনিটে আসছেন
         Row(
           children: [
             Expanded(
               child: Text(
-                S.driverComing,
+                !live
+                    ? S.driverComing
+                    : here
+                    ? S.driverHere
+                    : away == null
+                    ? S.driverOnWay
+                    : S.driverInMinutes(etaMinutes(away)),
                 style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk, height: 1.3),
               ),
             ),
@@ -589,7 +641,7 @@ class TrackScreen extends StatelessWidget {
                       radius: 28,
                       backgroundColor: const Color(0xFFD2E2D6),
                       child: Text(
-                        S.driverInitial,
+                        app.driverName.characters.first,
                         style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen),
                       ),
                     ),
@@ -608,7 +660,7 @@ class TrackScreen extends StatelessWidget {
                             const Icon(Icons.star_rounded, size: 14, color: Color(0xFFE0A100)),
                             const SizedBox(width: 2),
                             Text(
-                              S.driverRating,
+                              app.driverRating,
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
                             ),
                           ],
@@ -624,7 +676,7 @@ class TrackScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      S.driverName,
+                      app.driverName,
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                     ),
                     const SizedBox(height: 4),
@@ -637,7 +689,7 @@ class TrackScreen extends StatelessWidget {
                         border: Border.all(color: kInk, width: 1.2),
                       ),
                       child: Text(
-                        S.bikePlate,
+                        app.driverPlate,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kInk),
@@ -692,19 +744,22 @@ class TrackScreen extends StatelessWidget {
         // কল আর মেসেজ
         Row(
           children: [
-            Expanded(child: _SoftButton(Icons.call_rounded, S.call, () => showDemoNote(context, S.callNote))),
+            Expanded(child: _SoftButton(Icons.call_rounded, S.call, () => _callDriver(context, app))),
             const SizedBox(width: 10),
             Expanded(
-              child: _SoftButton(Icons.chat_bubble_rounded, S.message, () => showDemoNote(context, S.messageNote)),
+              child: _SoftButton(Icons.chat_bubble_rounded, S.message, () => _callDriver(context, app, sms: true)),
             ),
           ],
         ),
       ],
       footer: [
-        PrimaryButton(S.driverArrived, onTap: () => app.go(Screen.ride)),
+        if (!live) PrimaryButton(S.driverArrived, onTap: () => app.go(Screen.ride)),
         Center(
           child: TextButton(
-            onPressed: () => app.go(Screen.home),
+            onPressed: () async {
+              final problem = await app.cancelRide();
+              if (problem != null && context.mounted) showDemoNote(context, problem);
+            },
             child: Text(
               S.cancelRide,
               style: const TextStyle(fontSize: 15, color: kRed, fontWeight: FontWeight.w600),
@@ -792,8 +847,13 @@ class RideScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final live = app.waitingLive;
+    final r = app.ride;
+    // চালকের লোকেশন আসার আগে পুরো পথের হিসাব
+    final left = app.metersToGo;
+    final min = left == null ? r?.minutes ?? 0 : etaMinutes(left);
     return _SheetOverMap(
-      map: DemoMap(showRoute: true, bike: const Offset(0.4, 0.4), label: S.onTheWay),
+      map: live ? _tripMap(app) : DemoMap(showRoute: true, bike: const Offset(0.4, 0.4), label: S.onTheWay),
       content: [
         // শিরোনাম আর "লাইভ" চিহ্ন
         Row(
@@ -829,24 +889,24 @@ class RideScreen extends StatelessWidget {
                 children: [
                   const Icon(Icons.access_time_rounded, color: kGreen, size: 22),
                   const SizedBox(width: 8),
-                  Text(
-                    S.minutesLeft,
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(
+                    live ? S.minutes(min) : S.minutesLeft,
                     style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen, height: 1.1),
-                  ),
-                  const Spacer(),
-                  Text(
-                    S.distanceLeft,
+                  ))),
+                  const SizedBox(width: 8),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(
+                    live ? S.kmLeft(left == null ? r!.km : etaKm(left)) : S.distanceLeft,
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kInk),
-                  ),
+                  ))),
                 ],
               ),
               const SizedBox(height: 4),
-              Text(S.rideEta, style: const TextStyle(fontSize: 13, color: kMuted)),
+              Text(live ? S.etaTo(r!.drop.title, min) : S.rideEta, style: const TextStyle(fontSize: 13, color: kMuted)),
               const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: const LinearProgressIndicator(
-                  value: 0.4,
+                child: LinearProgressIndicator(
+                  value: live ? 1 - partLeft(r!, app.driverAt) : 0.4,
                   minHeight: 8,
                   color: kGreen,
                   backgroundColor: Colors.white,
@@ -857,7 +917,7 @@ class RideScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      S.pickupPlace,
+                      live ? r!.pickup.title : S.pickupPlace,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, color: kMuted),
@@ -866,7 +926,7 @@ class RideScreen extends StatelessWidget {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      S.dropPlace,
+                      live ? r!.drop.title : S.dropPlace,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -890,7 +950,7 @@ class RideScreen extends StatelessWidget {
                 radius: 22,
                 backgroundColor: const Color(0xFFD2E2D6),
                 child: Text(
-                  S.driverInitial,
+                  app.driverName.characters.first,
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kGreen),
                 ),
               ),
@@ -900,11 +960,11 @@ class RideScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      S.driverName,
+                      app.driverName,
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                     ),
                     Text(
-                      S.bikePlate,
+                      app.driverPlate,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13, color: kMuted),
@@ -919,7 +979,7 @@ class RideScreen extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                 ),
                 tooltip: S.call,
-                onPressed: () => showDemoNote(context, S.callNote),
+                onPressed: () => _callDriver(context, app),
                 icon: const Icon(Icons.call_rounded),
               ),
             ],
@@ -942,7 +1002,7 @@ class RideScreen extends StatelessWidget {
           ],
         ),
       ],
-      footer: [PrimaryButton(S.arrived, onTap: () => app.go(Screen.done))],
+      footer: [if (!live) PrimaryButton(S.arrived, onTap: () => app.go(Screen.done))],
     );
   }
 }
@@ -997,16 +1057,16 @@ class DoneScreen extends StatelessWidget {
                       radius: 26,
                       backgroundColor: const Color(0xFFD2E2D6),
                       child: Text(
-                        S.driverInitial,
+                        app.driverName.characters.first,
                         style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kGreen),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      S.driverName,
+                      app.driverName,
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                     ),
-                    Text(S.bikePlate, style: _muted),
+                    Text(app.driverPlate, style: _muted),
                     const SizedBox(height: 10),
                     Text(
                       S.rateDriver,
@@ -1043,7 +1103,13 @@ class DoneScreen extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: PrimaryButton(S.done, onTap: () => app.go(Screen.home)),
+          child: PrimaryButton(
+            S.done,
+            onTap: () async {
+              final note = await app.finishRide();
+              if (note != null && context.mounted) showDemoNote(context, note);
+            },
+          ),
         ),
       ],
     );

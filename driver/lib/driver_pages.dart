@@ -55,21 +55,37 @@ class _EarningsPageState extends State<EarningsPage> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
-    if (d.live) return _empty(d, S.menuEarnings, S.noRidesYet);
-    final week = [..._week, d.earnings];
-    final fare = switch (period) {
+    if (d.live && d.trips.isEmpty) return _empty(d, S.menuEarnings, S.noRidesYet);
+    // আসল অ্যাপে শেষ হওয়া রাইড থেকে হিসাব। সপ্তাহ শুরু শনিবার।
+    final now = DateTime.now(), today = DateTime(now.year, now.month, now.day);
+    List<BookedRide> since(DateTime from, [DateTime? to]) => [
+      for (final r in d.trips)
+        if (!(r.endedAt ?? now).isBefore(from) && (to == null || (r.endedAt ?? now).isBefore(to))) r,
+    ];
+    DateTime day(int back) => DateTime(today.year, today.month, today.day - back);
+    int sum(List<BookedRide> l) => l.fold(0, (a, r) => a + r.fare);
+    final mine = switch (period) {
+      0 => since(today),
+      1 => since(day((today.weekday + 1) % 7)),
+      _ => since(DateTime(now.year, now.month)),
+    };
+    final week = d.live
+        ? [for (var i = 6; i >= 0; i--) sum(since(day(i), day(i - 1)))]
+        : [..._week, d.earnings];
+    final fare = d.live ? sum(mine) : switch (period) {
       0 => d.earnings,
       1 => week.reduce((a, b) => a + b),
       _ => 15420 + d.earnings,
     };
-    final rides = switch (period) {
+    final rides = d.live ? mine.length : switch (period) {
       0 => d.ridesToday,
       1 => 52 + d.ridesToday,
       _ => 196 + d.ridesToday,
     };
     // নমুনা হিসাব: ভাড়ার ১৫% কমিশন। আসল রেট আসবে অ্যাডমিন প্যানেল থেকে।
-    final commission = (fare * 0.15).round();
-    final top = week.reduce((a, b) => a > b ? a : b);
+    // আসল অ্যাপে কমিশন চালু হবে ধাপ ৭-এ।
+    final commission = d.live ? 0 : (fare * 0.15).round();
+    final top = [1, ...week].reduce((a, b) => a > b ? a : b);
 
     return _Page(d, S.menuEarnings, [
       // সময় বাছাই
@@ -111,7 +127,7 @@ class _EarningsPageState extends State<EarningsPage> {
             ),
             const SizedBox(height: 12),
             _Row(S.totalFare, taka(fare)),
-            _Row(S.commissionWord, '− ${taka(commission)}'),
+            if (!d.live) _Row(S.commissionWord, '− ${taka(commission)}'),
             _Row(S.ridesWord, digits(rides)),
           ],
         ),
@@ -146,7 +162,7 @@ class _EarningsPageState extends State<EarningsPage> {
                             ),
                           ),
                           const SizedBox(height: 5),
-                          Text(S.weekDays[i], style: const TextStyle(fontSize: 11, color: kDarkMuted)),
+                          Text(S.weekDays[d.live ? (day(6 - i).weekday + 1) % 7 : i], style: const TextStyle(fontSize: 11, color: kDarkMuted)),
                         ],
                       ),
                     ),
@@ -192,9 +208,15 @@ class HistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trips = S.demoTrips;
-    if (d.live) return _empty(d, S.historyTitle, S.noRidesYet);
+    if (d.live && d.trips.isEmpty) return _empty(d, S.historyTitle, S.noRidesYet);
+    final rows = d.live
+        ? [
+            for (final r in d.trips)
+              (S.dayTime(r.endedAt ?? DateTime.now()), r.pickup.title, r.drop.title, r.fare, r.driverStars ?? 0),
+          ]
+        : [for (final (i, (time, from, to)) in trips.indexed) (time, from, to, _tripFares[i], _tripStars[i])];
     return _Page(d, S.historyTitle, [
-      for (final (i, (time, from, to)) in trips.indexed) ...[
+      for (final (time, from, to, fare, stars) in rows) ...[
         DarkCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +225,7 @@ class HistoryPage extends StatelessWidget {
                 children: [
                   Expanded(child: Text(time, style: _label)),
                   Text(
-                    taka(_tripFares[i]),
+                    taka(fare),
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                 ],
@@ -225,9 +247,9 @@ class HistoryPage extends StatelessWidget {
                   ),
                   for (var s = 1; s <= 5; s++)
                     Icon(
-                      s <= _tripStars[i] ? Icons.star_rounded : Icons.star_outline_rounded,
+                      s <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
                       size: 16,
-                      color: s <= _tripStars[i] ? kAmber : kDarkMuted,
+                      color: s <= stars ? kAmber : kDarkMuted,
                     ),
                 ],
               ),

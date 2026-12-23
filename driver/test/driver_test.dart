@@ -90,7 +90,7 @@ void main() {
     final due = d.commissionDue;
     d.acceptRequest();
     d.arriveAtPickup();
-    d.startRide();
+    d.startRide('4827');
     d.endRide();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text(S.submit));
@@ -237,6 +237,133 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect((d.online, service.spots.length, d.screen), (false, 0, DriverScreenId.apply));
     expect(tester.takeException(), isNull);
+  });
+
+  const booked = BookedRide(
+    id: 'r1',
+    pickup: Place(LatLng(23.905, 89.125), 'মজমপুর গেট'),
+    drop: Place(LatLng(23.93, 89.15), 'রেলস্টেশন'),
+    km: 4.2,
+    minutes: 14,
+    fare: 78,
+    riderId: 'rider',
+    riderName: 'সালমা',
+    riderPhone: '01712345678',
+    offerTo: 'demo-01812345678',
+  );
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  for (final bangla in [true, false]) {
+    testWidgets('আসল রাইড: রিকোয়েস্ট থেকে রেটিং (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final (d, service) = await live(tester);
+      S.bangla = bangla;
+      addTearDown(() => S.bangla = true);
+      await d.toggleOnline();
+      await settle(tester);
+      expect(service.free, isNotNull);
+      service.offerStream.add(booked);
+      await settle(tester);
+      expect(find.text('মজমপুর গেট'), findsOneWidget);
+      expect(find.text(taka(78)), findsOneWidget);
+      await tester.ensureVisible(find.text(S.accept));
+      await tester.pump();
+      await tester.tap(find.text(S.accept));
+      await settle(tester);
+      expect((d.screen, d.tripStep), (DriverScreenId.trip, TripStep.toPickup));
+      expect(service.free, isNull); // অন্য যাত্রী আর এই চালককে পাবেন না
+      expect(service.tripSpot, isNotNull);
+      expect(find.text('সালমা'), findsOneWidget);
+      await tester.ensureVisible(find.text(S.arrivedAtPickup));
+      await tester.tap(find.text(S.arrivedAtPickup));
+      await settle(tester);
+      expect(d.tripStep, TripStep.waiting);
+      expect(find.text(S.skipWaitDemo), findsNothing);
+      await tester.enterText(find.byType(TextField), '1111');
+      await tester.ensureVisible(find.text(S.startWithPin));
+      await tester.tap(find.text(S.startWithPin));
+      await settle(tester);
+      expect(d.tripStep, TripStep.waiting);
+      expect(find.text(S.pinWrong), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(TextField))).clearSnackBars();
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '৪৭২৯');
+      await tester.tap(find.text(S.startWithPin));
+      await settle(tester);
+      expect(d.tripStep, TripStep.riding);
+      expect(tester.takeException(), isNull);
+      // নেট না থাকলে রাইড শেষ হয় না, কারণ দেখায়
+      service.failRide = true;
+      await tester.tap(find.text(S.endRide));
+      await settle(tester);
+      expect(find.text(S.actionFailed), findsOneWidget);
+      service.failRide = false;
+      expect(await d.endRide(), isNull);
+      await settle(tester);
+      expect(d.screen, DriverScreenId.rate);
+      expect(service.tripSpot, isNull);
+      expect(find.text(taka(78)), findsOneWidget);
+      expect(await d.finishWithRating(4), isNull);
+      await settle(tester);
+      expect((d.screen, service.stars, d.earnings, d.ridesToday), (DriverScreenId.home, 4, 78, 1));
+      expect(service.free, isNotNull);
+      for (final p in [DriverScreenId.earnings, DriverScreenId.history]) {
+        d.go(p);
+        await settle(tester);
+        expect(find.text(taka(78)), findsWidgets);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('রিকোয়েস্ট: ১৫ সেকেন্ড, বাদ, দেরি, যাত্রীর বাতিল', (tester) async {
+    final (d, service) = await live(tester);
+    await d.toggleOnline();
+    service.offerStream.add(booked);
+    await settle(tester);
+    expect(d.hasRequest, isTrue);
+    await tester.pump(const Duration(seconds: requestSeconds));
+    expect((d.hasRequest, d.requestMissed), (false, true));
+    service.offerStream.add(booked); // একই রিকোয়েস্ট আবার দেখায় না
+    await settle(tester);
+    expect(d.hasRequest, isFalse);
+    service.offerStream.add(null);
+    await settle(tester);
+    // আবার জিজ্ঞেস করলে দেখায়; এবার গ্রহণের আগেই অন্য কারো হয়ে গেছে
+    service.offerStream.add(booked);
+    await settle(tester);
+    expect(d.hasRequest, isTrue);
+    service.denyRide = true;
+    await d.acceptRequest();
+    await settle(tester);
+    expect((d.trip, d.screen), (null, DriverScreenId.home));
+    expect(find.text(S.requestGone), findsOneWidget);
+    service.denyRide = false;
+    service.offerStream.add(null);
+    await settle(tester);
+    service.offerStream.add(booked);
+    await settle(tester);
+    await d.acceptRequest();
+    await settle(tester);
+    expect(d.screen, DriverScreenId.trip);
+    service.change(service.ride!.copyWith(status: RideStatus.cancelled, cancelledBy: 'rider'));
+    await settle(tester);
+    expect((d.screen, d.trip), (DriverScreenId.home, null));
+    expect(find.text(S.riderCancelled), findsOneWidget);
+    expect(service.free, isNotNull);
+  });
+
+  testWidgets('রাইডের মাঝে অ্যাপ খুললে সেই রাইডেই ফেরে', (tester) async {
+    final (d, service) = await live(tester, approved: false);
+    service.ride = booked.copyWith(status: RideStatus.riding);
+    service.setRecord(const DriverRecord(status: DriverStatus.approved, plate: 'ক', model: 'খ'));
+    await settle(tester);
+    expect((d.screen, d.tripStep, d.online), (DriverScreenId.trip, TripStep.riding, true));
+    expect(service.free, isNull);
   });
 
   testWidgets('লোকেশন বা অনুমোদন না থাকলে অনলাইন হয় না, কারণ দেখায়', (tester) async {

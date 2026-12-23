@@ -210,11 +210,42 @@ class S {
   static String get bookFailed => _t('বুক করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Booking failed. Check your internet and try again.');
   static String get fareChanged => _t('ভাড়া নতুন করে হিসাব হয়েছে। দেখে আবার বুক করুন।', 'The fare was recalculated. Check it and book again.');
   static String get cancelFailed => _t('বাতিল করা যায়নি। আবার চেষ্টা করুন।', 'Could not cancel. Try again.');
-  static String get rideSaved => _t('আপনার বুকিং জমা হয়েছে', 'Your booking is saved');
-  static String get rideSavedHint => _t(
-    'টেস্ট মোড: চালকের কাছে রিকোয়েস্ট পাঠানো ধাপ ৫-এ চালু হবে।',
-    'Test mode: sending requests to drivers starts in step 5.',
-  );
+
+  // ---------- আসল রাইড (ধাপ ৫) ----------
+  static String get searchLive => _t('কাছের চালক খোঁজা হচ্ছে…', 'Finding a driver nearby…');
+  static String get searchLiveHint => _t('চালক রাজি না হওয়া পর্যন্ত অ্যাপটা খোলা রাখুন', 'Keep the app open until a driver accepts');
+  static String askingDriver(int n) =>
+      _t('${digits(n)} নম্বর চালককে জিজ্ঞেস করা হচ্ছে। অ্যাপটা খোলা রাখুন।', 'Asking driver ${digits(n)}. Keep the app open.');
+  static String get searchTrouble => _t('ইন্টারনেট সমস্যা, আবার চেষ্টা চলছে…', 'Internet problem, trying again…');
+  static String get noDriverTitle => _t('এখন কাছে কোনো চালক নেই', 'No driver nearby right now');
+  static String get noDriverHint => _t('একটু পরে আবার খুঁজুন। আপনার বুকিং আর ভাড়া রাখা আছে।', 'Try again in a little while. Your booking and fare are kept.');
+  static String get searchAgain => _t('আবার খুঁজুন', 'Search again');
+  static String get driverOnWay => _t('চালক আসছেন', 'Your driver is coming');
+  static String driverInMinutes(int n) => _t('চালক ${digits(n)} মিনিটে আসছেন', 'Driver arriving in ${digits(n)} min');
+  static String get driverHere => _t('চালক এসে গেছেন', 'Your driver is here');
+  static String minutes(int n) => _t('${digits(n)} মিনিট', '${digits(n)} min');
+  static String kmLeft(num km) => _t('বাকি ${digits(plain(km))} কিমি', '${plain(km)} km left');
+  static String etaTo(String place, int n) => _t('$place পৌঁছাতে প্রায় ${digits(n)} মিনিট', 'About ${digits(n)} min to $place');
+  static String get newPerson => _t('নতুন', 'New');
+  static String get callFailed => _t('ফোনের কল বা মেসেজ খোলা যায়নি', "Couldn't open calls or messages");
+  static String get noShowForRider => _t('চালক ৫ মিনিট অপেক্ষা করে রাইড বাতিল করেছেন', 'The driver waited 5 minutes and cancelled the ride');
+  static String get closedByAdmin => _t('অ্যাডমিন রাইডটা বন্ধ করেছেন', 'The admin closed this ride');
+  static String get ratingNotSaved => _t('রেটিং জমা হয়নি, তবে রাইড ঠিকমতো শেষ হয়েছে', "Your rating wasn't saved, but the ride is complete");
+  static String get actionFailed => _t('হয়নি। ইন্টারনেট দেখে আবার চাপুন।', "That didn't work. Check the internet and try again.");
+  static String get requestGone => _t('রিকোয়েস্টটা আর নেই', 'That request is no longer available');
+  static String get riderCancelled => _t('যাত্রী রাইড বাতিল করেছেন', 'The passenger cancelled the ride');
+  static String get pinWrong => _t('পিন মেলেনি। যাত্রীর কাছ থেকে ৪ অঙ্কের পিনটা আবার শুনে নিন।', "PIN doesn't match. Ask the passenger for the 4-digit PIN again.");
+  static String get tooEarlyNoShow => _t('এখনো ৫ মিনিট হয়নি, একটু পরে আবার চাপুন', "It hasn't been 5 minutes yet. Try again shortly.");
+  static String requestInfo(num away, num km) =>
+      _t('আপনার থেকে ${digits(plain(away))} কিমি দূরে · রাইড ${digits(plain(km))} কিমি', '${plain(away)} km from you · Ride ${plain(km)} km');
+  static String awayInfo(String place, num away) => _t('$place · ${digits(plain(away))} কিমি', '$place · ${plain(away)} km');
+  static String destinationIs(String place) => _t('গন্তব্য: $place', 'Destination: $place');
+  static String dayTime(DateTime d) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12, m = d.minute.toString().padLeft(2, '0');
+    final day = _t('${digits(d.day)}/${digits(d.month)}/${digits(d.year)}', '${d.day}/${d.month}/${d.year}');
+    final part = switch (d.hour) { < 4 => 'রাত', < 12 => 'সকাল', < 16 => 'দুপুর', < 18 => 'বিকেল', < 20 => 'সন্ধ্যা', _ => 'রাত' };
+    return _t('$day, $part ${digits(h)}:${digits(m)}', '$day, $h:$m ${d.hour < 12 ? 'am' : 'pm'}');
+  }
 
   // ---------- ভাড়া ----------
   static String bookButton(String vehicle, int fare) =>

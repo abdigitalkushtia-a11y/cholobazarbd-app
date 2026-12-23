@@ -22,6 +22,33 @@
         "at": { ".validate": "newData.val() === now" },
         "$other": { ".validate": false }
       }
+    },
+    // খালি (রাইডে নেই এমন) অনলাইন চালকের মোটামুটি জায়গা, ১০০ মিটারের মতো ঘোলা করা, নাম বা ফোন ছাড়া।
+    // যাত্রীর অ্যাপ এখান থেকে কাছের চালক খোঁজে।
+    "nearDrivers": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('approvedDrivers').child($uid).val() === true)) || (auth.token.admin === true && !newData.exists()))",
+        ".validate": "newData.hasChildren(['lat', 'lng', 'at'])",
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    // রাইড চলার সময় চালকের সঠিক জায়গা: শুধু সেই রাইডের যাত্রী দেখে
+    "tripSpots": {
+      "$driver": {
+        "$rider": {
+          ".read": "auth != null && (auth.uid === $rider || auth.uid === $driver)",
+          ".write": "auth != null && auth.uid === $driver && (!newData.exists() || root.child('approvedDrivers').child($driver).val() === true)",
+          ".validate": "newData.hasChildren(['lat', 'lng', 'at'])",
+          "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+          "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
     }
   }
 }

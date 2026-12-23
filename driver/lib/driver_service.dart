@@ -13,7 +13,9 @@ import 'package:permission_handler/permission_handler.dart';
 //
 // আবেদন:   Firestore  drivers/{uid}
 // কাগজ:    Firestore  driverDocs/{uid}/files/{ধরন}  (শুধু অ্যাডমিন দেখতে পারে, চালক নিজেও না)
-// লোকেশন:  Realtime Database  driverLocations/{uid}  (শুধু অনুমোদিত চালক লিখতে পারে)
+// লোকেশন:  Realtime Database  driverLocations/{uid}  (শুধু অনুমোদিত চালক লিখতে পারে, শুধু অ্যাডমিন দেখে)
+// খালি চালক: Realtime Database  nearDrivers/{uid}      (মোটামুটি জায়গা, যাত্রীর অ্যাপ কাছের চালক খোঁজে)
+// রাইডে:    Realtime Database  tripSpots/{uid}/{যাত্রী} (শুধু সেই রাইডের যাত্রী দেখে)
 
 /// অনুমোদনের অবস্থা। none = এখনো আবেদন করেননি, returned = অ্যাডমিন কারণ লিখে ফেরত দিয়েছেন
 enum DriverStatus { loading, none, pending, returned, approved }
@@ -77,18 +79,52 @@ abstract class DriverService {
   Future<void> sendLocation(LatLng at);
 
   Future<void> goOffline();
+
+  // ---------- রাইড (ধাপ ৫) ----------
+  /// এখন আমাকে জিজ্ঞেস করা হচ্ছে এমন রাইড, না থাকলে null
+  Stream<BookedRide?> offers();
+
+  /// চলতে থাকা রাইড (অ্যাপ বন্ধ করে খুললে ফিরিয়ে আনতে)
+  Future<BookedRide?> activeTrip();
+  Stream<BookedRide> watchRide(String id);
+
+  /// না পারলে [RideDenied]: সময় শেষ বা রিকোয়েস্ট আর নেই
+  Future<BookedRide> accept(BookedRide r);
+  Future<void> reject(String id);
+  Future<void> arrive(String id);
+
+  /// পিন না মিললে [RideDenied]। মেলানো হয় সার্ভারে, এই অ্যাপ পিন জানে না।
+  Future<void> start(String id, String pin);
+  Future<void> end(String id);
+
+  /// ৫ মিনিট না হলে [RideDenied]
+  Future<void> noShow(String id);
+  Future<void> ratePassenger(BookedRide r, int stars);
+  Future<double?> rating(String uid);
+
+  /// এই মাস আর গত মাসের শেষ হওয়া রাইড, নতুনগুলো আগে
+  Future<List<BookedRide>> finishedRides();
+
+  /// খালি আছি জানানো। null = রাইডে আছি বা অফলাইন।
+  Future<void> setFree(LatLng? at);
+
+  /// রাইডের যাত্রীকে নিজের জায়গা দেখানো। null = আর দেখাবে না।
+  Future<void> sendTripSpot(BookedRide r, LatLng? at);
 }
+
+/// সার্ভারের নিয়মে আটকেছে
+class RideDenied implements Exception {}
+
+String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
 class FirebaseDriverService implements DriverService {
   final _db = FirebaseFirestore.instance;
-  late final _live = FirebaseDatabase.instanceFor(
-    app: Firebase.app(),
-    databaseURL: 'https://${Firebase.app().options.projectId}-default-rtdb.asia-southeast1.firebasedatabase.app',
-  );
+  late final _live = liveDatabase();
   StreamSubscription<DatabaseEvent>? _connection;
 
   String get _uid => FirebaseAuth.instance.currentUser!.uid;
   DatabaseReference get _spot => _live.ref('driverLocations/$_uid');
+  DatabaseReference get _free => _live.ref('nearDrivers/$_uid');
 
   @override
   bool get live => true;
@@ -155,9 +191,12 @@ class FirebaseDriverService implements DriverService {
     }
     // ইন্টারনেট চলে গেলে সার্ভার নিজেই লোকেশন মুছে দেবে, ফিরে এলে আবার বসবে
     await _connection?.cancel();
-    final spot = _spot;
+    final mine = [_spot, _free];
     _connection = _live.ref('.info/connected').onValue.listen((e) {
-      if (e.snapshot.value == true) spot.onDisconnect().remove().catchError((_) {});
+      if (e.snapshot.value != true) return;
+      for (final m in mine) {
+        m.onDisconnect().remove().catchError((_) {});
+      }
     });
   }
 
@@ -188,10 +227,128 @@ class FirebaseDriverService implements DriverService {
     _connection = null;
     if (FirebaseAuth.instance.currentUser == null) return;
     try {
-      await _spot.remove().timeout(const Duration(seconds: 5));
+      await Future.wait([_spot.remove(), _free.remove()]).timeout(const Duration(seconds: 5));
     } catch (_) {
       // নেট না থাকলে onDisconnect আগেই মুছে দিয়েছে
     }
+  }
+
+  static const _wait = Duration(seconds: 15);
+  static const _server = GetOptions(source: Source.server);
+  DocumentReference<Map<String, dynamic>> _ride(String id) => _db.doc('rides/$id');
+
+  /// transaction ইন্টারনেট ছাড়া জমা থাকে না, তাই পরে হঠাৎ পুরোনো কাজ চলে যায় না
+  Future<void> _change(String id, Map<String, dynamic> data) async {
+    try {
+      await _db.runTransaction((tx) async {
+        tx.update(_ride(id), data);
+      }, timeout: _wait);
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') throw RideDenied();
+      rethrow;
+    }
+  }
+
+  @override
+  Stream<BookedRide?> offers() => _db
+      .collection('rides')
+      .where('offerTo', isEqualTo: _uid)
+      .where('status', isEqualTo: 'searching')
+      .snapshots()
+      .map((q) {
+        final all = [for (final d in q.docs) BookedRide.fromDoc(d)]
+          ..sort((a, b) => (b.offerAt ?? DateTime(0)).compareTo(a.offerAt ?? DateTime(0)));
+        return all.isEmpty ? null : all.first;
+      });
+
+  @override
+  Future<BookedRide?> activeTrip() async {
+    final q = await _db
+        .collection('rides')
+        .where('driverId', isEqualTo: _uid)
+        .where('status', whereIn: const ['accepted', 'arrived', 'riding'])
+        .limit(1)
+        .get(_server)
+        .timeout(_wait);
+    return q.docs.isEmpty ? null : BookedRide.fromDoc(q.docs.first);
+  }
+
+  @override
+  Stream<BookedRide> watchRide(String id) => _ride(id).snapshots().where((d) => d.exists).map(BookedRide.fromDoc);
+
+  @override
+  Future<BookedRide> accept(BookedRide r) async {
+    // নাম, ফোন আর প্লেট অ্যাডমিনের অনুমোদন করা তথ্য থেকেই যায়
+    final me = (await _db.doc('drivers/$_uid').get(_server).timeout(_wait)).data()!;
+    await _change(r.id, {
+      'status': 'accepted',
+      'driverId': _uid,
+      'driverName': me['name'],
+      'driverPhone': me['phone'],
+      'driverPlate': me['bikePlate'],
+      'acceptedAt': FieldValue.serverTimestamp(),
+    });
+    return r.copyWith(status: RideStatus.accepted, driverId: _uid);
+  }
+
+  @override
+  Future<void> reject(String id) => _change(id, {'offerTo': ''});
+
+  @override
+  Future<void> arrive(String id) => _change(id, {'status': 'arrived', 'arrivedAt': FieldValue.serverTimestamp()});
+
+  @override
+  Future<void> start(String id, String pin) =>
+      _change(id, {'status': 'riding', 'startedAt': FieldValue.serverTimestamp(), 'pinTry': pin});
+
+  @override
+  Future<void> end(String id) => _change(id, {
+    'status': 'done',
+    'endedAt': FieldValue.serverTimestamp(),
+    'endMonth': monthKey(DateTime.now()),
+  });
+
+  @override
+  Future<void> noShow(String id) => _change(id, {
+    'status': 'cancelled',
+    'cancelledBy': 'noShow',
+    'cancelledAt': FieldValue.serverTimestamp(),
+  });
+
+  @override
+  Future<void> ratePassenger(BookedRide r, int stars) => saveStars(_db, r.id, 'riderStars', r.riderId, stars);
+
+  @override
+  Future<double?> rating(String uid) async => ratingOf((await _db.doc('ratings/$uid').get().timeout(_wait)).data());
+
+  @override
+  Future<List<BookedRide>> finishedRides() async {
+    final now = DateTime.now();
+    final q = await _db
+        .collection('rides')
+        .where('driverId', isEqualTo: _uid)
+        .where('endMonth', whereIn: [monthKey(now), monthKey(DateTime(now.year, now.month - 1))])
+        .get()
+        .timeout(_wait);
+    return [for (final d in q.docs) BookedRide.fromDoc(d)]
+      ..sort((a, b) => (b.endedAt ?? now).compareTo(a.endedAt ?? now));
+  }
+
+  Map<String, Object> _at(double lat, double lng) => {'lat': lat, 'lng': lng, 'at': ServerValue.timestamp};
+
+  /// দশমিকের ৩ ঘর = প্রায় ১০০ মিটার, যাতে অচেনা কেউ চালকের ঠিক জায়গা না জানে
+  static double _rough(double v) => (v * 1000).round() / 1000;
+
+  @override
+  Future<void> setFree(LatLng? at) =>
+      at == null ? _free.remove() : _free.set(_at(_rough(at.latitude), _rough(at.longitude)));
+
+  @override
+  Future<void> sendTripSpot(BookedRide r, LatLng? at) {
+    final ref = _live.ref('tripSpots/$_uid/${r.riderId}');
+    if (at == null) return ref.remove();
+    ref.onDisconnect().remove().catchError((_) {});
+    return ref.set(_at(at.latitude, at.longitude));
   }
 }
 
@@ -253,5 +410,78 @@ class DemoDriverService implements DriverService {
   Future<void> sendLocation(LatLng at) async => spots.add(at);
 
   @override
-  Future<void> goOffline() async => spots.clear();
+  Future<void> goOffline() async {
+    spots.clear();
+    free = null;
+  }
+
+  // ---------- রাইড: পরীক্ষায় সার্ভারের মতো ----------
+  final offerStream = StreamController<BookedRide?>.broadcast();
+  final _rides = StreamController<BookedRide>.broadcast();
+  BookedRide? ride;
+  String pin = '4729';
+  List<BookedRide> finished = [];
+  LatLng? free, tripSpot;
+  int? stars;
+  bool failRide = false, denyRide = false;
+
+  void change(BookedRide r) => _rides.add(ride = r);
+
+  Future<void> _to(BookedRide Function(BookedRide) f) async {
+    if (failRide) throw TimeoutException('demo');
+    if (denyRide) throw RideDenied();
+    change(f(ride!));
+  }
+
+  @override
+  Stream<BookedRide?> offers() => offerStream.stream;
+
+  @override
+  Future<BookedRide?> activeTrip() async => ride;
+
+  @override
+  Stream<BookedRide> watchRide(String id) => _rides.stream;
+
+  @override
+  Future<BookedRide> accept(BookedRide r) async {
+    if (denyRide) throw RideDenied();
+    return ride = r.copyWith(status: RideStatus.accepted);
+  }
+
+  @override
+  Future<void> reject(String id) async => offerStream.add(null);
+
+  @override
+  Future<void> arrive(String id) => _to((r) => r.copyWith(status: RideStatus.arrived, arrivedAt: DateTime.now()));
+
+  @override
+  Future<void> start(String id, String pin) async {
+    if (pin != this.pin) throw RideDenied();
+    await _to((r) => r.copyWith(status: RideStatus.riding));
+  }
+
+  @override
+  Future<void> end(String id) => _to((r) {
+    final done = r.copyWith(status: RideStatus.done, endedAt: DateTime.now());
+    finished = [done, ...finished];
+    return done;
+  });
+
+  @override
+  Future<void> noShow(String id) => _to((r) => r.copyWith(status: RideStatus.cancelled, cancelledBy: 'noShow'));
+
+  @override
+  Future<void> ratePassenger(BookedRide r, int stars) async => this.stars = stars;
+
+  @override
+  Future<double?> rating(String uid) async => null;
+
+  @override
+  Future<List<BookedRide>> finishedRides() async => finished;
+
+  @override
+  Future<void> setFree(LatLng? at) async => free = at;
+
+  @override
+  Future<void> sendTripSpot(BookedRide r, LatLng? at) async => tripSpot = at;
 }

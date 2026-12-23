@@ -372,6 +372,7 @@ class _DriverActionsState extends State<DriverActions> {
       // আগে লোকেশন পাঠানো বন্ধ, তারপর ফেরত
       await _live.ref('approvedDrivers/${widget.doc.id}').remove();
       await _live.ref('driverLocations/${widget.doc.id}').remove();
+      await _live.ref('nearDrivers/${widget.doc.id}').remove();
       await widget.doc.update({'status': 'returned', 'returnReason': reason});
     });
   }

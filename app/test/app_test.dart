@@ -289,6 +289,124 @@ void main() {
     expect(app.shownFare, 65);
   });
 
+  Future<(AppState, DemoRideStore)> searching(WidgetTester tester, Map<String, LatLng> drivers) async {
+    tester.view.physicalSize = const Size(720, 1280);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'language': 'bn'});
+    final rides = DemoRideStore(
+      live: true,
+      current: const BookedRide(
+        id: '1',
+        pickup: Place(kushtiaCenter, 'ক'),
+        drop: Place(LatLng(23.91, 89.137), 'খ'),
+        km: 3.2,
+        minutes: 11,
+        fare: 65,
+        riderId: 'demo',
+      ),
+    )..drivers = drivers;
+    final app = AppState(await SharedPreferences.getInstance(), profile: AppState.demoProfile, rides: rides);
+    await tester.pumpWidget(CholoBazarBDApp(app));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    return (app, rides);
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  testWidgets('কাছের চালক আগে, দূরের বা নিজে বাদ; না নিলে পরের জন; কেউ না নিলে আবার খোঁজা', (tester) async {
+    final (app, rides) = await searching(tester, {
+      'b': const LatLng(23.92, 89.12),
+      'a': const LatLng(23.903, 89.12),
+      'far': const LatLng(24.2, 89.12),
+      'demo': kushtiaCenter,
+    });
+    expect(rides.offers, ['a']);
+    expect(find.text(S.askingDriver(1)), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(rides.offers, ['a']);
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pump();
+    expect(rides.offers, ['a', 'b']);
+    // চালক বাদ দিলে ১৫ সেকেন্ড অপেক্ষা না করেই এগোয়
+    rides.change(rides.current!.copyWith(offerTo: ''));
+    await settle(tester);
+    expect(app.noDriver, isTrue);
+    expect(find.text(S.noDriverTitle), findsOneWidget);
+    await tester.tap(find.text(S.searchAgain));
+    await settle(tester);
+    expect(rides.offers, ['a', 'b', '', 'a']);
+    expect(app.noDriver, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final bangla in [true, false]) {
+    testWidgets('আসল রাইড: চালক নিলেন থেকে রেটিং (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final (app, rides) = await searching(tester, {'a': const LatLng(23.903, 89.12)});
+      S.bangla = bangla;
+      addTearDown(() => S.bangla = true);
+      rides.change(rides.current!.copyWith(
+        status: RideStatus.accepted,
+        driverId: 'a',
+        driverName: 'জামাল',
+        driverPhone: '01812345678',
+        driverPlate: 'কুষ্টিয়া-হ ১২-৩৪৫৬',
+      ));
+      await settle(tester);
+      expect(app.screen, Screen.track);
+      expect(find.text('জামাল'), findsOneWidget);
+      expect(find.text('কুষ্টিয়া-হ ১২-৩৪৫৬'), findsOneWidget);
+      expect(find.text(S.newPerson), findsOneWidget);
+      for (final n in ['4', '8', '2', '7']) {
+        expect(find.text(digits(n)), findsOneWidget);
+      }
+      expect(find.text(S.driverArrived), findsNothing); // ডেমোর বাটন নেই
+      rides.spots.add(const LatLng(23.91, 89.12));
+      await settle(tester);
+      expect(find.text(S.driverInMinutes(etaMinutes(app.metersToGo!))), findsOneWidget);
+      app.back();
+      expect(app.screen, Screen.track);
+      rides.change(rides.current!.copyWith(status: RideStatus.arrived));
+      await settle(tester);
+      expect(find.text(S.driverHere), findsOneWidget);
+      rides.change(rides.current!.copyWith(status: RideStatus.riding));
+      await settle(tester);
+      expect(app.screen, Screen.ride);
+      expect(find.text(S.arrived), findsNothing);
+      expect(tester.takeException(), isNull);
+      rides.change(rides.current!.copyWith(status: RideStatus.done));
+      await settle(tester);
+      expect(app.screen, Screen.done);
+      expect(find.text(taka(65)), findsOneWidget);
+      app.rate(5);
+      await tester.pump();
+      await tester.tap(find.text(S.done));
+      await settle(tester);
+      expect((app.screen, rides.stars), (Screen.home, 5));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('যাত্রী না আসায় বাতিল হলে হোমে কারণ দেখায়', (tester) async {
+    final (app, rides) = await searching(tester, {'a': const LatLng(23.903, 89.12)});
+    rides.change(rides.current!.copyWith(status: RideStatus.accepted, driverId: 'a', driverName: 'জামাল'));
+    await settle(tester);
+    final r = rides.current!;
+    rides.current = null;
+    app.ride = r;
+    rides.change(r.copyWith(status: RideStatus.cancelled, cancelledBy: 'noShow'));
+    rides.current = null;
+    await settle(tester);
+    expect(app.screen, Screen.home);
+    expect(find.text(S.noShowForRider), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('লোকেশন না পেলে ম্যাপে দেখিয়ে ওঠার জায়গা বাছা যায়', (tester) async {
     final app = await startWith(tester, geo: DemoGeoService(problem: GeoProblem.denied));
     expect(find.text(S.locationDenied), findsOneWidget);

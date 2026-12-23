@@ -47,6 +47,7 @@ class LiveMap extends StatefulWidget {
     this.pickup,
     this.drop,
     this.route = const [],
+    this.bike,
     this.onMoved,
     this.padding = const EdgeInsets.fromLTRB(48, 72, 48, 56),
   });
@@ -60,6 +61,9 @@ class LiveMap extends StatefulWidget {
   final LatLng? pickup;
   final LatLng? drop;
   final List<LatLng> route;
+
+  /// চালকের বাইক
+  final LatLng? bike;
 
   /// ম্যাপ সরালে মাঝখানের জায়গা জানায়
   final ValueChanged<LatLng>? onMoved;
@@ -185,6 +189,20 @@ class _LiveMapState extends State<LiveMap> {
                 height: 40,
                 alignment: Alignment.topCenter,
                 child: const Icon(Icons.location_on, color: kRed, size: 40),
+              ),
+            if (widget.bike != null)
+              Marker(
+                point: widget.bike!,
+                width: 44,
+                height: 44,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: kGreen,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                  ),
+                  child: const Icon(Icons.two_wheeler, size: 24, color: Colors.white),
+                ),
               ),
           ],
         ),

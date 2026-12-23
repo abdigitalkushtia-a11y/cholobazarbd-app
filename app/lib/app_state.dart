@@ -197,7 +197,7 @@ class AppState extends ChangeNotifier {
   /// চালক খোঁজার পর থেকে যে ভাড়া দেখায় (পার্সেলের ডেমোতে নমুনা ভাড়া)
   int get shownFare => ride?.fare ?? vehicle.fare;
 
-  /// আসল বুকিং জমা আছে, চালক খোঁজা চলছে
+  /// আসল রাইড চলছে (ডেমো নয়)
   bool get waitingLive => rides.live && ride != null;
 
   @override
@@ -224,11 +224,245 @@ class AppState extends ChangeNotifier {
   }
 
   void _showRide(BookedRide r) {
+    _endTrip();
     ride = r;
     pickup = r.pickup;
     drop = r.drop;
-    go(Screen.search);
+    vehicleId = 'bike';
+    pay = 'cash';
+    rating = 0;
+    ridePin = '';
+    driverStars = null;
+    noDriver = false;
+    asked = r.tried.length;
+    _loadPin(r.id);
+    _rideSub = rides.watch(r.id).listen(_rideChanged, onError: (_) {});
+    _rideChanged(r);
+    if (r.status == RideStatus.searching) _search();
   }
+
+  // ---------- আসল রাইড (ধাপ ৫) ----------
+  StreamSubscription<BookedRide>? _rideSub;
+  StreamSubscription<LatLng>? _spotSub;
+
+  /// ম্যাপে চালকের জায়গা
+  LatLng? driverAt;
+  String ridePin = '';
+
+  /// চালকের গড় তারা, null = নতুন
+  double? driverStars;
+
+  /// কাছে আর কোনো চালক বাকি নেই
+  bool noDriver = false;
+  bool searchTrouble = false;
+
+  /// কততম চালককে জিজ্ঞেস করা হচ্ছে
+  int asked = 0;
+
+  /// রাইড হঠাৎ শেষ হলে হোমে একবার দেখানোর কথা
+  String? _homeNote;
+  String? takeHomeNote() {
+    final n = _homeNote;
+    _homeNote = null;
+    return n;
+  }
+
+  int _searchNo = 0;
+  String _asking = '';
+  bool _askSeen = false;
+  Completer<void>? _answer;
+  bool finishing = false;
+
+  void _answered() {
+    if (_answer != null && !_answer!.isCompleted) _answer!.complete();
+  }
+
+  Future<void> _loadPin(String id) async {
+    while (!_disposed && ride?.id == id) {
+      try {
+        final p = await rides.pin(id);
+        if (ride?.id == id) {
+          ridePin = p;
+          notifyListeners();
+        }
+        return;
+      } catch (_) {
+        await Future<void>.delayed(const Duration(seconds: 5));
+      }
+    }
+  }
+
+  /// সার্ভারে রাইডের অবস্থা বদলালে স্ক্রিনও বদলায়
+  void _rideChanged(BookedRide r) {
+    if (_disposed || ride?.id != r.id) return;
+    ride = r;
+    if (r.offerTo == _asking) {
+      _askSeen = true;
+    } else if (_askSeen) {
+      _answered(); // চালক বাদ দিয়েছেন
+    }
+    if (r.status != RideStatus.searching) _answered();
+    final Screen to;
+    switch (r.status) {
+      case RideStatus.searching:
+        to = Screen.search;
+      case RideStatus.accepted || RideStatus.arrived:
+        _followDriver(r);
+        to = Screen.track;
+      case RideStatus.riding:
+        _followDriver(r);
+        to = Screen.ride;
+      case RideStatus.done:
+        _endTrip();
+        to = Screen.done;
+      case RideStatus.cancelled:
+        _homeNote = switch (r.cancelledBy) {
+          'noShow' => S.noShowForRider,
+          'admin' => S.closedByAdmin,
+          _ => null,
+        };
+        _endTrip();
+        ride = null;
+        drop = null;
+        to = Screen.home;
+    }
+    screen == to ? notifyListeners() : go(to);
+  }
+
+  void _followDriver(BookedRide r) {
+    if (_spotSub != null) return;
+    _spotSub = rides.driverSpot(r).listen((p) {
+      driverAt = p;
+      notifyListeners();
+    }, onError: (_) {});
+    rides.rating(r.driverId).then((n) {
+      driverStars = n;
+      notifyListeners();
+    }, onError: (_) {});
+  }
+
+  /// শোনা আর খোঁজা বন্ধ
+  void _endTrip() {
+    _searchNo++;
+    _answered();
+    _rideSub?.cancel();
+    _spotSub?.cancel();
+    _rideSub = null;
+    _spotSub = null;
+    driverAt = null;
+  }
+
+  /// কাছের চালকদের একে একে জিজ্ঞেস করা, প্রত্যেকে ১৫ সেকেন্ড পান।
+  /// ফ্রি ব্যবস্থায় এই কাজ যাত্রীর অ্যাপ করে; সবার জন্য ছাড়ার আগে সার্ভারে যাবে।
+  Future<void> _search() async {
+    final no = ++_searchNo;
+    bool on() => !_disposed && no == _searchNo && ride?.status == RideStatus.searching;
+    noDriver = false;
+    searchTrouble = false;
+    var tried = [...ride!.tried];
+    _asking = '';
+    _askSeen = false;
+    while (on()) {
+      try {
+        final near = await rides.nearby();
+        if (!on()) return;
+        final from = ride!.pickup.point;
+        final left = [
+          for (final e in near.entries)
+            if (!tried.contains(e.key) && e.key != ride!.riderId)
+              (e.key, metersBetween(from, e.value)),
+        ]..removeWhere((e) => e.$2 > searchRadius);
+        left.sort((a, b) => a.$2.compareTo(b.$2));
+        if (left.isEmpty || tried.length >= 30) {
+          noDriver = true;
+          notifyListeners();
+          return;
+        }
+        final next = [...tried, left.first.$1];
+        _asking = left.first.$1;
+        _askSeen = false;
+        final answer = _answer = Completer<void>();
+        await rides.offer(ride!.id, _asking, next);
+        if (!on()) return;
+        tried = next;
+        asked = tried.length;
+        searchTrouble = false;
+        notifyListeners();
+        // ১৫ সেকেন্ড, নেটের দেরির জন্য একটু বেশি। আগে বাদ দিলে সাথে সাথে পরের জন।
+        final limit = Timer(offerWait, () {
+          if (!answer.isCompleted) answer.complete();
+        });
+        await answer.future;
+        limit.cancel();
+      } catch (_) {
+        if (!on()) return;
+        searchTrouble = true;
+        notifyListeners();
+        await Future<void>.delayed(const Duration(seconds: 5));
+      }
+    }
+  }
+
+  /// "আবার খুঁজুন": সবাইকে নতুন করে জিজ্ঞেস
+  Future<String?> searchAgain() async {
+    final r = ride;
+    if (r == null || !noDriver) return null;
+    noDriver = false;
+    asked = 0;
+    notifyListeners();
+    try {
+      await rides.offer(r.id, '', const []);
+    } catch (_) {
+      noDriver = true;
+      notifyListeners();
+      return S.actionFailed;
+    }
+    if (ride?.id != r.id || ride!.status != RideStatus.searching) return null;
+    ride = ride!.copyWith(offerTo: '', tried: const []);
+    _search();
+    return null;
+  }
+
+  /// রাইড শেষের পাতা থেকে হোমে। তারা দিলে জমা হয়।
+  Future<String?> finishRide() async {
+    if (finishing) return null;
+    final r = ride;
+    String? note;
+    if (waitingLive && rating > 0) {
+      finishing = true;
+      notifyListeners();
+      try {
+        await rides.rateDriver(r!, rating);
+      } catch (_) {
+        note = S.ratingNotSaved;
+      }
+      finishing = false;
+    }
+    _leaveRide();
+    return note;
+  }
+
+  void _leaveRide() {
+    _endTrip();
+    ride = null;
+    drop = null;
+    go(Screen.home);
+  }
+
+  // স্ক্রিনে দেখানোর তথ্য: আসল রাইডে সার্ভারের, ডেমোতে নমুনা
+  String get driverName => waitingLive ? ride!.driverName : S.driverName;
+  String get driverPlate => waitingLive ? ride!.driverPlate : S.bikePlate;
+  String get driverRating => !waitingLive
+      ? S.driverRating
+      : driverStars == null
+      ? S.newPerson
+      : digits(driverStars!.toStringAsFixed(1));
+  String get pin => waitingLive ? ridePin.padRight(4, '·') : demoPin;
+
+  /// চালক থেকে ওঠার জায়গা বা গন্তব্য কত মিটার। এখনো জানা না গেলে null।
+  double? get metersToGo => ride == null || driverAt == null
+      ? null
+      : metersBetween(driverAt!, ride!.status == RideStatus.riding ? ride!.drop.point : ride!.pickup.point);
 
   Future<void> locate() async {
     if (locating) return;
@@ -372,15 +606,15 @@ class AppState extends ChangeNotifier {
         return S.cancelFailed;
       }
     }
-    ride = null;
-    drop = null;
-    go(Screen.home);
+    _leaveRide();
     return null;
   }
 
   /// ফোনের ব্যাক বাটন
   void back() {
-    if (screen == Screen.search && waitingLive) return; // আগে বাতিল করতে হবে
+    // আসল রাইডের মাঝে ব্যাক কাজ করে না, আগে বাতিল করতে হবে
+    if (waitingLive && const [Screen.search, Screen.track, Screen.ride].contains(screen)) return;
+    if (screen == Screen.done) return _leaveRide();
     if (screen == Screen.pickOnMap || screen == Screen.fare) {
       go(Screen.destination);
     } else {
@@ -389,6 +623,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearTrip() {
+    _endTrip();
     ride = null;
     pickup = null;
     drop = null;
@@ -434,6 +669,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _endTrip();
     _timer?.cancel();
     super.dispose();
   }
