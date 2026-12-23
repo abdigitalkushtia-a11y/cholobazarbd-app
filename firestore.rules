@@ -14,9 +14,12 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
-    // লগইনের ফোন নম্বর (টেস্ট মোড): লুকানো অ্যাকাউন্টের ইমেইল হয় "01XXXXXXXXX@phone.cholobazarbd.app"
+    // বাংলাদেশি নম্বর: 01XXXXXXXXX। বিদেশি নম্বর: কোডসহ, যেমন +919876543210 (+880 দিয়ে চলবে না)।
+    function isBdPhone(p) { return p.matches('01[3-9][0-9]{8}'); }
+    function isForeignPhone(p) { return p.matches('[+][1-9][0-9]{7,14}') && !p.matches('[+]880.*'); }
+    // লগইনের ফোন নম্বর (টেস্ট মোড): লুকানো অ্যাকাউন্টের ইমেইল হয় "নম্বর@phone.cholobazarbd.app"
     function isMyPhone(p) {
-      return signedIn() && p is string && p.matches('01[3-9][0-9]{8}')
+      return signedIn() && p is string && (isBdPhone(p) || isForeignPhone(p))
         && request.auth.token.email == p + '@phone.cholobazarbd.app';
     }
     function validName(n) { return n is string && n.size() >= 2 && n.size() <= 40; }
@@ -44,7 +47,7 @@ service cloud.firestore {
     }
 
     // চালকের আবেদন (ধাপ ৪): চালক নিজে আর অ্যাডমিন দেখবে।
-    // চালক শুধু "অপেক্ষায়" (pending) অবস্থায় জমা দিতে পারে, তাও চারটা ছবি জমা থাকলে।
+    // চালক শুধু "অপেক্ষায়" (pending) অবস্থায় জমা দিতে পারে, তাও ছয়টা ছবি জমা থাকলে।
     // অনুমোদন (status), পাওনা (due), আটকানো (blocked) শুধু অ্যাডমিন বা সার্ভার বদলাবে।
     function driverPath(uid) { return /databases/$(database)/documents/drivers/$(uid); }
     function docThere(uid, kind) {
@@ -58,10 +61,11 @@ service cloud.firestore {
         && d.status == 'pending'
         && d.bikePlate is string && d.bikePlate.size() >= 5 && d.bikePlate.size() <= 40
         && d.bikeModel is string && d.bikeModel.size() >= 2 && d.bikeModel.size() <= 40
-        && d.docs == ['photo', 'nidFront', 'nidBack', 'license']
+        && d.docs == ['photo', 'nidFront', 'nidBack', 'license', 'bike', 'bikePaper']
         && d.appliedAt == request.time
         && docThere(uid, 'photo') && docThere(uid, 'nidFront')
-        && docThere(uid, 'nidBack') && docThere(uid, 'license');
+        && docThere(uid, 'nidBack') && docThere(uid, 'license')
+        && docThere(uid, 'bike') && docThere(uid, 'bikePaper');
     }
     match /drivers/{uid} {
       allow read: if isMe(uid) || isAdmin();
@@ -69,6 +73,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'phone', 'status', 'createdAt',
              'bikePlate', 'bikeModel', 'docs', 'appliedAt'])
         && isMyPhone(request.resource.data.phone)
+        // চালক শুধু বাংলাদেশি নম্বরে
+        && isBdPhone(request.resource.data.phone)
         && request.resource.data.createdAt == request.time
         && validApplication(uid, request.resource.data);
       allow update: if isAdmin()
@@ -83,7 +89,7 @@ service cloud.firestore {
     match /driverDocs/{uid}/files/{kind} {
       allow read, delete: if isAdmin();
       allow create, update: if isMe(uid)
-        && kind in ['photo', 'nidFront', 'nidBack', 'license']
+        && kind in ['photo', 'nidFront', 'nidBack', 'license', 'bike', 'bikePaper']
         && request.resource.data.keys().hasOnly(['data', 'at'])
         && request.resource.data.data is bytes
         && request.resource.data.data.size() <= 700000

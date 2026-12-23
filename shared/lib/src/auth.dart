@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import 'countries.dart';
 import 'strings.dart';
 
 // লগইন (ধাপ ২, টেস্ট মোড)।
@@ -22,11 +23,17 @@ class Profile {
   final String uid;
   final String name;
 
-  /// ১১ অঙ্কের নম্বর, যেমন 01712345678
+  /// বাংলাদেশি হলে ১১ অঙ্কের নম্বর, যেমন 01712345678। বিদেশি হলে কোডসহ, যেমন +919876543210
   final String phone;
 
-  /// দেখানোর জন্য: +880 1712-345678
-  String get phoneShown => phone.length == 11 ? '+880 ${phone.substring(1, 5)}-${phone.substring(5)}' : phone;
+  /// দেখানোর জন্য: +880 1712-345678, বিদেশি হলে +91 9876543210
+  String get phoneShown {
+    if (phone.startsWith('+')) {
+      final code = countryOf(phone)?.code;
+      return code == null ? phone : '+$code ${phone.substring(code.length + 1)}';
+    }
+    return phone.length == 11 ? '+880 ${phone.substring(1, 5)}-${phone.substring(5)}' : phone;
+  }
 }
 
 /// লগইনের সময় কী সমস্যা হলো
@@ -44,10 +51,20 @@ class LoginError implements Exception {
   };
 }
 
-/// ব্যবহারকারীর লেখা নম্বর থেকে ১১ অঙ্কের নম্বর বানায় (বাংলা সংখ্যাও চলে)।
+/// ব্যবহারকারীর লেখা নম্বর ঠিক আকারে আনে (বাংলা সংখ্যাও চলে): বাংলাদেশি হলে ১১ অঙ্ক,
+/// বিদেশি হলে কোডসহ। [country] না দিলে বা বাংলাদেশ হলে শুধু বাংলাদেশি নম্বর চলে।
 /// ঠিক না হলে null।
-String? normalizePhone(String input) {
+String? normalizePhone(String input, [Country? country]) {
   var s = toAsciiDigits(input).replaceAll(RegExp(r'[\s\-()]'), '');
+  if (country != null) {
+    // পুরো নম্বর + দিয়ে লিখলে সেটার দেশই ধরা হয়
+    final typed = s.startsWith('+') ? countryOf(s) : null;
+    if (typed != null) {
+      country = typed;
+      s = s.substring(typed.code.length + 1);
+    }
+    if (country.iso != 'BD') return RegExp(r'^\d+$').hasMatch(s) ? foreignPhone(country, s) : null;
+  }
   if (s.startsWith('+')) s = s.substring(1);
   if (s.startsWith('880')) s = s.substring(2);
   if (!s.startsWith('0')) s = '0$s';

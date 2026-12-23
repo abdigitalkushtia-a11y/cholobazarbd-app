@@ -18,14 +18,16 @@ import 'package:permission_handler/permission_handler.dart';
 /// অনুমোদনের অবস্থা। none = এখনো আবেদন করেননি, returned = অ্যাডমিন কারণ লিখে ফেরত দিয়েছেন
 enum DriverStatus { loading, none, pending, returned, approved }
 
-/// যে চারটা ছবি লাগে (firestore.rules-এও একই নাম)
-const docKinds = ['photo', 'nidFront', 'nidBack', 'license'];
+/// যে ছয়টা ছবি লাগে (firestore.rules-এও একই নাম)
+const docKinds = ['photo', 'nidFront', 'nidBack', 'license', 'bike', 'bikePaper'];
 
 String docName(String kind) => switch (kind) {
   'photo' => S.docPhoto,
   'nidFront' => S.docNidFront,
   'nidBack' => S.docNidBack,
-  _ => S.docLicense,
+  'license' => S.docLicense,
+  'bike' => S.docBikePlate,
+  _ => S.docBikeReg,
 };
 
 /// ডাটাবেসের একটা ডকুমেন্ট ১ MB পর্যন্ত, তাই ছবি এর চেয়ে ছোট রাখতে হয়

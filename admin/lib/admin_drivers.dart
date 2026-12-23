@@ -18,7 +18,18 @@ const docNames = {
   'nidFront': 'NID সামনের পাশ',
   'nidBack': 'NID পেছনের পাশ',
   'license': 'ড্রাইভিং লাইসেন্স',
+  'bike': 'বাইক ও নম্বর প্লেট',
+  'bikePaper': 'রেজিস্ট্রেশনের কাগজ',
 };
+
+/// যে ছবিগুলো এখনো জমা নেই (যেমন আগের অ্যাপ থেকে শুধু চারটা দেওয়া)
+List<String> missingDocs(Map<String, dynamic> d) {
+  final have = (d['docs'] as List? ?? const []).toSet();
+  return [
+    for (final e in docNames.entries)
+      if (!have.contains(e.key)) e.value,
+  ];
+}
 
 /// অবস্থার নাম আর রং
 (String, Color) driverStatusText(Map<String, dynamic> d) {
@@ -92,6 +103,10 @@ class DriverDetailPage extends StatelessWidget {
                       // আবার জমা দিলে বা ছবি মুছলে নতুন করে পড়ার জন্য key
                       DriverDocs(doc, key: ValueKey('${data['appliedAt']}${data['docs']}')),
                       const SizedBox(height: 12),
+                      if (data['status'] == 'pending' && '${data['bikePlate'] ?? ''}'.isNotEmpty) ...[
+                        DriverChecklist(data),
+                        const SizedBox(height: 12),
+                      ],
                       DriverActions(doc, data),
                     ],
                   ),
@@ -135,7 +150,47 @@ class DriverFacts extends StatelessWidget {
   }
 }
 
-/// চারটা ছবি। চাপলে বড় হয়।
+/// অনুমোদনের আগে কী কী মেলাতে হবে (শুধু মনে করানোর তালিকা)
+class DriverChecklist extends StatelessWidget {
+  const DriverChecklist(this.d, {super.key});
+  final Map<String, dynamic> d;
+
+  @override
+  Widget build(BuildContext context) {
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'অনুমোদনের আগে মেলান',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
+          ),
+          for (final t in [
+            'লেখা নম্বর (${d['bikePlate']}), প্লেটের নম্বর আর কাগজের নম্বর এক',
+            'রেজিস্ট্রেশনের কাগজে মালিকের নাম আর NID-র নাম এক',
+            'লাইসেন্সের নাম আর NID-র নাম এক',
+            'নিজের ছবি আর NID-র ছবি একই মানুষের',
+          ])
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.compare_arrows, size: 20, color: kGreen),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(t, style: const TextStyle(fontSize: 15, color: kInk))),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          const Text('না মিললে কারণ লিখে ফেরত দিন।', style: TextStyle(fontSize: 14, color: kMuted)),
+        ],
+      ),
+    );
+  }
+}
+
+/// ছয়টা ছবি। চাপলে বড় হয়।
 class DriverDocs extends StatefulWidget {
   const DriverDocs(this.doc, {super.key});
   final DriverDoc doc;
@@ -324,7 +379,7 @@ class _DriverActionsState extends State<DriverActions> {
   Future<void> _deleteDocs() async {
     if (!await _sure(
       'সত্যিই মুছবেন?',
-      '${widget.data['name']}-এর চারটা ছবিই মুছে যাবে, আর ফেরত আনা যাবে না।',
+      '${widget.data['name']}-এর সব ছবি মুছে যাবে, আর ফেরত আনা যাবে না।',
       'হ্যাঁ, মুছুন',
       danger: true,
     )) {
@@ -347,6 +402,7 @@ class _DriverActionsState extends State<DriverActions> {
     final applied = '${d['bikePlate'] ?? ''}'.isNotEmpty;
     final approved = d['status'] == 'approved';
     final hasDocs = (d['docs'] as List? ?? const []).isNotEmpty;
+    final missing = missingDocs(d);
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -356,7 +412,15 @@ class _DriverActionsState extends State<DriverActions> {
               'এই চালক এখনো বাইকের তথ্য আর কাগজ জমা দেননি। নতুন অ্যাপে ঢুকলে তাঁকে জমা দিতে বলবে।',
               style: TextStyle(fontSize: 15, color: kMuted),
             ),
-          if (applied && d['status'] == 'pending') ...[
+          // আগের অ্যাপ থেকে চারটা ছবি দেওয়া চালক: বাকিগুলো ছাড়া অনুমোদন নয়
+          if (applied && missing.isNotEmpty && (d['status'] == 'pending' || (approved && hasDocs))) ...[
+            Text(
+              'বাকি ছবি: ${missing.join(', ')}। কারণ লিখে ফেরত দিলে চালক নতুন অ্যাপ থেকে দিতে পারবেন।',
+              style: const TextStyle(fontSize: 15, color: kRed),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (applied && d['status'] == 'pending' && missing.isEmpty) ...[
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 50)),
               onPressed: busy ? null : _approve,

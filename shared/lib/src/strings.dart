@@ -40,6 +40,10 @@ class S {
     'New number opens an account; an existing one signs you in',
   );
   static String get phoneLabel => _t('ফোন নম্বর', 'Phone number');
+  static String get phoneInvalidAbroad => _t('এই দেশের সঠিক ফোন নম্বর দিন', 'Enter a valid phone number for this country');
+  static String get chooseCountry => _t('দেশ বেছে নিন', 'Choose your country');
+  static String get searchCountry => _t('দেশের নাম বা কোড লিখুন', 'Search by country name or code');
+  static String get countryNotFound => _t('এই নামে কোনো দেশ পাওয়া যায়নি', 'No country found');
   static String get phoneInvalid => _t('১১ অঙ্কের সঠিক নম্বর দিন, যেমন ০১৭১২৩৪৫৬৭৮', 'Enter a valid 11-digit number, e.g. 01712345678');
   static String get next => _t('এগিয়ে যান', 'Continue');
   static String get codeTitle => _t('টেস্ট কোড দিন', 'Enter the test code');
@@ -92,7 +96,13 @@ class S {
   static String get fromGallery => _t('গ্যালারি থেকে নিন', 'Choose from gallery');
   static String get photoFailed => _t('ছবি নেওয়া যায়নি। ক্যামেরার অনুমতি দেখে আবার চেষ্টা করুন।', "Couldn't get the photo. Check the camera permission and try again.");
   static String get photoTooBig => _t('ছবিটা অনেক বড়। ক্যামেরায় নতুন করে তুলুন।', 'The photo is too large. Take a new one with the camera.');
-  static String get docsMissing => _t('চারটা ছবিই দিতে হবে', 'All four photos are needed');
+  static String get docBikePlate => _t('বাইকের পেছনের ছবি (নম্বর প্লেটসহ)', 'Back of the bike (with number plate)');
+  static String get docBikeReg => _t('রেজিস্ট্রেশনের কাগজ বা স্মার্ট কার্ড', 'Registration paper or smart card');
+  static String get ownBikeOnly => _t(
+    'আপাতত শুধু নিজের নামে রেজিস্ট্রেশন করা বাইক দিয়ে আবেদন করা যাবে।',
+    'For now you can apply only with a bike registered in your own name.',
+  );
+  static String get docsMissing => _t('ছয়টা ছবিই দিতে হবে', 'All six photos are needed');
   static String get submitApplication => _t('আবেদন জমা দিন', 'Submit application');
   static String sendingDocs(int n, int all) => _t('ছবি পাঠানো হচ্ছে… ${digits(n)}/${digits(all)}', 'Sending photos… $n/$all');
   static String get submitFailed => _t('জমা হয়নি। ইন্টারনেট দেখে আবার চাপুন, যেগুলো গেছে সেগুলো আবার পাঠাতে হবে না।', 'Not submitted. Check the internet and try again; photos already sent are kept.');

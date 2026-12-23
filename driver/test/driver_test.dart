@@ -144,6 +144,7 @@ void main() {
   testWidgets('আবেদন: তথ্য, কাগজ, অপেক্ষা, ফেরত, আবার জমা, অনুমোদন', (tester) async {
     final (d, service) = await live(tester, approved: false);
     expect(d.screen, DriverScreenId.apply);
+    expect(find.text(S.ownBikeOnly), findsOneWidget);
     // তথ্য ছাড়া এগোয় না
     await tester.tap(find.text(S.nextStep));
     await tester.pump();
@@ -152,14 +153,21 @@ void main() {
     await tester.enterText(find.byKey(const Key('modelField')), 'হিরো, কালো');
     await tester.tap(find.text(S.nextStep));
     await tester.pump();
-    expect(find.text(S.docGiven), findsNWidgets(4));
+    expect(docKinds.length, 6);
+    expect(find.text(S.docGiven), findsNWidgets(6));
+    expect(find.text(S.docBikePlate), findsOneWidget);
+    expect(find.text(S.docBikeReg), findsOneWidget);
     // মাঝপথে নেট গেলে বার্তা দেখায়, পরেরবার শুধু বাকিগুলো যায়
     service.failSending = true;
+    await tester.ensureVisible(find.text(S.submitApplication));
+    await tester.pump();
     await tester.tap(find.text(S.submitApplication));
     await tester.pump();
     await tester.pump();
     expect(find.text(S.submitFailed), findsOneWidget);
     service.failSending = false;
+    await tester.ensureVisible(find.text(S.submitApplication));
+    await tester.pump();
     await tester.tap(find.text(S.submitApplication));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
@@ -194,6 +202,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('modelField')).last, 'Hero');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text(S.nextStep));
+    await tester.pump();
+    await tester.ensureVisible(find.text(S.submitApplication));
     await tester.pump();
     await tester.tap(find.text(S.submitApplication));
     await tester.pump();

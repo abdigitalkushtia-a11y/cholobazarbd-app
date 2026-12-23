@@ -5,6 +5,7 @@ library;
 export 'package:latlong2/latlong.dart' show LatLng;
 
 export 'src/auth.dart';
+export 'src/countries.dart';
 export 'src/geo.dart';
 export 'src/language_screen.dart';
 export 'src/login_screens.dart';

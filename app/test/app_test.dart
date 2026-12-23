@@ -153,6 +153,72 @@ void main() {
     expect(app.profile!.name, 'রহিম');
   });
 
+  for (final bangla in [true, false]) {
+    testWidgets('দেশ বাছা আর বিদেশি নম্বরে লগইন (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      tester.view.physicalSize = const Size(720, 1280);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(() => S.bangla = true);
+      SharedPreferences.setMockInitialValues({'language': bangla ? 'bn' : 'en'});
+      final app = AppState(await SharedPreferences.getInstance(), auth: DemoAuthService());
+      await tester.pumpWidget(CholoBazarBDApp(app));
+      await tester.pumpAndSettle();
+      expect(find.text(bangla ? '+৮৮০' : '+880'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('countryButton')));
+      await tester.pumpAndSettle();
+      expect(find.text(bangla ? 'দেশ বেছে নিন' : 'Choose your country'), findsOneWidget);
+      expect(find.text(bangla ? 'বাংলাদেশ' : 'Bangladesh'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('countrySearch')), 'zzzz');
+      await tester.pump();
+      expect(find.text(S.countryNotFound), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('countrySearch')), bangla ? 'ভারত' : 'india');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(bangla ? 'ভারত' : 'India').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('phoneField')), '98765');
+      await tester.tap(find.text(S.next));
+      await tester.pump();
+      expect(find.text(S.phoneInvalidAbroad), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('phoneField')), '9876543210');
+      await tester.tap(find.text(S.next));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('codeField')), DemoAuthService.demoCode);
+      await tester.tap(find.text(S.verify));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('nameField')), 'Ravi');
+      await tester.tap(find.text(S.startUsing));
+      await tester.pumpAndSettle();
+      expect(app.screen, Screen.home);
+      expect(app.profile!.phone, '+919876543210');
+      expect(app.profile!.phoneShown, '+91 9876543210');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('বিদেশি নম্বর আর দেশের তালিকা', () {
+    Country c(String iso) => countries.firstWhere((x) => x.iso == iso);
+    expect(normalizePhone('01712345678', c('BD')), '01712345678');
+    expect(normalizePhone('+8801712345678', c('IN')), '01712345678');
+    expect(normalizePhone('+91 98765-43210', c('BD')), '+919876543210');
+    expect(normalizePhone('০৯৮৭৬৫৪৩২১০', c('IN')), '+919876543210');
+    expect(normalizePhone('919876543210', c('IN')), '+919876543210');
+    expect(normalizePhone('0501234567', c('SA')), '+966501234567');
+    expect(normalizePhone('0612345678', c('IT')), '+390612345678');
+    expect(normalizePhone('98765', c('IN')), isNull);
+    expect(normalizePhone('+91', c('IN')), isNull);
+    // চালকের অ্যাপ: দেশ বাছা নেই, শুধু বাংলাদেশি নম্বর
+    expect(normalizePhone('+919876543210'), isNull);
+    expect(countryOf('+12425551234')!.iso, 'BS');
+    expect(countries.map((x) => x.iso).toSet().length, countries.length);
+    for (final x in countries) {
+      expect(RegExp('[\u0980-\u09FF]').hasMatch(x.bn), isTrue, reason: x.iso);
+      expect(RegExp('[\u0980-\u09FF]').hasMatch(x.en), isFalse, reason: x.iso);
+    }
+    expect(findCountries('').first.iso, 'BD');
+    expect(findCountries('৯৬৬').single.iso, 'SA');
+    expect(findCountries('মালয়\u09C7শিয়া').single.iso, 'MY');
+  });
+
   test('ফোন নম্বর ঠিক করে নেয়', () {
     expect(normalizePhone('+880 1712-345678'), '01712345678');
     expect(normalizePhone('1712345678'), '01712345678');

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'auth.dart';
+import 'countries.dart';
+import 'country_picker.dart';
 import 'logo.dart';
 import 'strings.dart';
 import 'ui.dart';
@@ -10,11 +12,14 @@ import 'ui.dart';
 /// Sign in আর Sign up একই পথে: পুরোনো নম্বর হলে নাম না চেয়ে সোজা ঢুকে যায়।
 /// যাত্রী আর চালক দুই অ্যাপই এটা ব্যবহার করে, [dark] = চালকের গাঢ় থিম।
 class LoginFlow extends StatefulWidget {
-  const LoginFlow({super.key, required this.auth, required this.onDone, this.dark = false});
+  const LoginFlow({super.key, required this.auth, required this.onDone, this.dark = false, this.anyCountry = false});
 
   final AuthService auth;
   final ValueChanged<Profile> onDone;
   final bool dark;
+
+  /// সব দেশের নম্বর চলবে কি না (যাত্রীর অ্যাপ)। না হলে শুধু বাংলাদেশ।
+  final bool anyCountry;
 
   @override
   State<LoginFlow> createState() => _LoginFlowState();
@@ -29,6 +34,7 @@ class _LoginFlowState extends State<LoginFlow> {
 
   late _Step step;
   String phone = '';
+  Country country = bangladesh;
   String? error;
   bool busy = false;
 
@@ -80,15 +86,47 @@ class _LoginFlowState extends State<LoginFlow> {
   }
 
   void _submitPhone() {
-    final p = normalizePhone(_phone.text);
+    final p = normalizePhone(_phone.text, widget.anyCountry ? country : null);
     if (p == null) {
-      setState(() => error = S.phoneInvalid);
+      setState(() => error = country.iso == 'BD' ? S.phoneInvalid : S.phoneInvalidAbroad);
       return;
     }
     phone = p;
     _code.clear();
     _go(_Step.code);
   }
+
+  Future<void> _chooseCountry() async {
+    final c = await pickCountry(context, country, dark: dark);
+    if (c != null && mounted) {
+      setState(() {
+        country = c;
+        error = null;
+      });
+    }
+  }
+
+  /// নম্বরের আগে পতাকা আর কোড। চাপলে দেশের তালিকা।
+  Widget _countryButton() => InkWell(
+    key: const Key('countryButton'),
+    borderRadius: BorderRadius.circular(14),
+    onTap: _chooseCountry,
+    child: Container(
+      height: 60,
+      padding: const EdgeInsets.fromLTRB(14, 0, 4, 0),
+      margin: const EdgeInsets.only(right: 10),
+      decoration: BoxDecoration(border: Border(right: BorderSide(color: muted.withValues(alpha: 0.35)))),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(country.flag, style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 6),
+          Text('+${digits(country.code)}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: ink)),
+          Icon(Icons.arrow_drop_down_rounded, color: muted),
+        ],
+      ),
+    ),
+  );
 
   void _submitCode() {
     final c = normalizeCode(_code.text);
@@ -125,7 +163,7 @@ class _LoginFlowState extends State<LoginFlow> {
     required VoidCallback onSubmit,
     TextInputType keyboard = TextInputType.text,
     int? maxLength,
-    String? prefix,
+    Widget? prefix,
     bool center = false,
     Key? key,
   }) {
@@ -139,7 +177,7 @@ class _LoginFlowState extends State<LoginFlow> {
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => onSubmit(),
       inputFormatters: keyboard == TextInputType.phone || keyboard == TextInputType.number
-          ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9০-৯]'))]
+          ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9০-৯+]'))]
           : null,
       style: TextStyle(
         fontSize: center ? 26 : 19,
@@ -153,12 +191,7 @@ class _LoginFlowState extends State<LoginFlow> {
         counterText: '',
         filled: true,
         fillColor: fieldBg,
-        prefixIcon: prefix == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-                child: Text(prefix, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: muted)),
-              ),
+        prefixIcon: prefix,
         prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -190,8 +223,13 @@ class _LoginFlowState extends State<LoginFlow> {
             controller: _phone,
             label: S.phoneLabel,
             keyboard: TextInputType.phone,
-            maxLength: 11,
-            prefix: '+880',
+            maxLength: 16,
+            prefix: widget.anyCountry
+                ? _countryButton()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+                    child: Text('+880', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: muted)),
+                  ),
             onSubmit: _submitPhone,
           ),
           const SizedBox(height: 16),

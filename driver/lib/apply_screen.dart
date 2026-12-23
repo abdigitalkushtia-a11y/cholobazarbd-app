@@ -244,6 +244,17 @@ class _ApplyScreenState extends State<ApplyScreen> {
         if (step == 1) ...[
           _known(S.nameWord, d.displayName),
           _known(S.phoneFromLogin, digits(d.profile?.phoneShown ?? '')),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_rounded, size: 18, color: Color(0xFFFFD98A)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(S.ownBikeOnly, style: const TextStyle(fontSize: 14, color: Color(0xFFFFD98A)))),
+              ],
+            ),
+          ),
           _field(_plate, S.plateLabel, hint: S.plateHint, key: const Key('plateField')),
           _field(_model, S.modelLabel, key: const Key('modelField')),
         ] else ...[

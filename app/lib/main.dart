@@ -47,7 +47,7 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
       case Screen.language:
         return LanguageScreen(appName: S.appName, onChoose: app.setLanguage);
       case Screen.login:
-        return LoginFlow(auth: app.auth, onDone: app.onLogin);
+        return LoginFlow(auth: app.auth, anyCountry: true, onDone: app.onLogin);
       case Screen.home:
         return HomeScreen(app);
       case Screen.destination:

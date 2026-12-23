@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cholobazarbd_admin/admin_drivers.dart';
 import 'package:cholobazarbd_admin/admin_rides.dart';
 import 'package:cholobazarbd_admin/firebase_setup.dart';
 import 'package:cholobazarbd_admin/main.dart';
@@ -32,5 +33,14 @@ void main() {
     expect(parseRate('1.5'), 1.5);
     expect(parseRate('-1'), isNull);
     expect(parseRate('abc'), isNull);
+  });
+
+  testWidgets('চালকের বাকি ছবি আর মেলানোর তালিকা', (tester) async {
+    expect(missingDocs({'docs': docNames.keys.toList()}), isEmpty);
+    expect(missingDocs({'docs': ['photo', 'nidFront', 'nidBack', 'license']}), ['বাইক ও নম্বর প্লেট', 'রেজিস্ট্রেশনের কাগজ']);
+    expect(missingDocs({}).length, 6);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: DriverChecklist({'bikePlate': 'কুষ্টিয়া-হ ১২-৩৪৫৬'}))));
+    expect(find.textContaining('কুষ্টিয়া-হ ১২-৩৪৫৬'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
