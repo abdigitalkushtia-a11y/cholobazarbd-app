@@ -295,6 +295,7 @@ void main() {
       await settle(tester);
       expect(d.tripStep, TripStep.riding);
       expect(tester.takeException(), isNull);
+      expect(decodeLine(service.line), hasLength(1)); // পথ জমা শুরু
       // নেট না থাকলে রাইড শেষ হয় না, কারণ দেখায়
       service.failRide = true;
       await tester.tap(find.text(S.endRide));
@@ -306,6 +307,19 @@ void main() {
       expect(d.screen, DriverScreenId.rate);
       expect(service.tripSpot, isNull);
       expect(find.text(taka(78)), findsOneWidget);
+      await tester.ensureVisible(find.text(S.complain));
+      await tester.tap(find.text(S.complain));
+      await settle(tester);
+      await tester.tap(find.text(S.complaintSend));
+      await settle(tester);
+      expect(find.text(S.complaintPick), findsOneWidget);
+      await tester.tap(find.text(S.complaintKind('notPaid')));
+      await tester.pump();
+      await tester.tap(find.text(S.complaintSend));
+      await settle(tester);
+      expect(service.complaint, ('notPaid', ''));
+      expect(find.text(S.complaintSent), findsOneWidget);
+      expect(tester.takeException(), isNull);
       expect(await d.finishWithRating(4), isNull);
       await settle(tester);
       expect((d.screen, service.stars, d.earnings, d.ridesToday), (DriverScreenId.home, 4, 78, 1));
@@ -359,11 +373,18 @@ void main() {
 
   testWidgets('রাইডের মাঝে অ্যাপ খুললে সেই রাইডেই ফেরে', (tester) async {
     final (d, service) = await live(tester, approved: false);
+    const before = [LatLng(23.80, 89.10), LatLng(23.81, 89.11)];
+    service.line = encodeLine(before);
     service.ride = booked.copyWith(status: RideStatus.riding);
     service.setRecord(const DriverRecord(status: DriverStatus.approved, plate: 'ক', model: 'খ'));
     await settle(tester);
     expect((d.screen, d.tripStep, d.online), (DriverScreenId.trip, TripStep.riding, true));
     expect(service.free, isNull);
+    // আগে জমা পথ মুছে যায় না, নতুন অংশ পেছনে জোড়ে
+    await tester.pump(const Duration(minutes: 1));
+    final line = decodeLine(service.line);
+    expect(line.take(2), before);
+    expect(line.length, greaterThan(2));
   });
 
   testWidgets('লোকেশন বা অনুমোদন না থাকলে অনলাইন হয় না, কারণ দেখায়', (tester) async {

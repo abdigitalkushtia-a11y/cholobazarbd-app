@@ -7,6 +7,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'auth.dart';
+import 'complaint.dart';
 import 'geo.dart';
 
 /// বাইকের ভাড়ার রেট। অ্যাডমিন প্যানেল থেকে বদলানো যায় (settings/fare)।
@@ -245,6 +246,9 @@ abstract class RideStore {
 
   Future<double?> rating(String uid);
   Future<void> rateDriver(BookedRide r, int stars);
+
+  /// আগেই করা থাকলে [AlreadyComplained]
+  Future<void> complain(BookedRide r, String kind, String text);
 }
 
 class FirebaseRideStore implements RideStore {
@@ -382,6 +386,10 @@ class FirebaseRideStore implements RideStore {
 
   @override
   Future<void> rateDriver(BookedRide r, int stars) => saveStars(_db, r.id, 'driverStars', r.driverId, stars);
+
+  @override
+  Future<void> complain(BookedRide r, String kind, String text) =>
+      saveComplaint(_db, rideId: r.id, byDriver: false, uid: r.riderId, kind: kind, text: text);
 }
 
 /// Firebase ছাড়া ডেমো আর পরীক্ষার জন্য
@@ -452,4 +460,12 @@ class DemoRideStore implements RideStore {
 
   @override
   Future<void> rateDriver(BookedRide r, int stars) async => this.stars = stars;
+
+  (String, String)? complaint;
+
+  @override
+  Future<void> complain(BookedRide r, String kind, String text) async {
+    if (complaint != null) throw AlreadyComplained();
+    complaint = (kind, text);
+  }
 }

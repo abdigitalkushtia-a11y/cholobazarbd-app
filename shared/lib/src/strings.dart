@@ -247,6 +247,25 @@ class S {
     return _t('$day, $part ${digits(h)}:${digits(m)}', '$day, $h:$m ${d.hour < 12 ? 'am' : 'pm'}');
   }
 
+  // ---------- অভিযোগ (ধাপ ৬) ----------
+  static String get complain => _t('অভিযোগ জানান', 'Report a problem');
+  static String get complaintTitle => _t('কী সমস্যা হয়েছে?', 'What went wrong?');
+  static String get complaintHint => _t('একটু খুলে লিখুন', 'Tell us a little more');
+  static String get complaintSend => _t('অভিযোগ পাঠান', 'Send report');
+  static String get complaintPick => _t('আগে একটা কারণ বাছুন', 'Choose a reason first');
+  static String get complaintWrite => _t('কী হয়েছে, লিখে জানান', 'Please write what happened');
+  static String get complaintSent => _t('অভিযোগ পৌঁছে গেছে। আমরা দেখব।', "Report sent. We'll look into it.");
+  static String get complaintAlready => _t('এই রাইড নিয়ে আগেই অভিযোগ জানানো হয়েছে', 'You already reported this ride');
+  static String complaintKind(String k) => switch (k) {
+    'overcharge' => _t('বেশি ভাড়া চেয়েছেন', 'Asked for extra money'),
+    'behaviour' => _t('খারাপ ব্যবহার', 'Bad behaviour'),
+    'unsafe' => _t('বিপজ্জনক চালানো', 'Unsafe driving'),
+    'lostItem' => _t('জিনিস ফেলে গেছে', 'Item left behind'),
+    'notPaid' => _t('ভাড়া দেননি', "Didn't pay"),
+    'wrongPlace' => _t('ভুল জায়গা দেওয়া', 'Wrong location given'),
+    _ => _t('অন্য কিছু', 'Something else'),
+  };
+
   // ---------- ভাড়া ----------
   static String bookButton(String vehicle, int fare) =>
       _t('$vehicle বুক করুন · ${taka(fare)}', 'Book $vehicle · ${taka(fare)}');

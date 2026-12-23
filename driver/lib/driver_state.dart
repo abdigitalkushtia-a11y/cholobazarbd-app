@@ -134,6 +134,7 @@ class DriverState extends ChangeNotifier {
     _offersSub?.cancel();
     _tripSub?.cancel();
     _beat?.cancel();
+    _trackTimer?.cancel();
     super.dispose();
   }
 
@@ -247,6 +248,7 @@ class DriverState extends ChangeNotifier {
 
   void _moved(LatLng at) {
     me = at;
+    if (trip?.status == RideStatus.riding) _track?.add(at);
     notifyListeners();
     // ফোন ঘন ঘন জানালেও সার্ভারে ৮ সেকেন্ডে একবারের বেশি না, যাতে ফ্রি সীমা আর ডেটা কম লাগে
     final now = DateTime.now();
@@ -427,7 +429,9 @@ class DriverState extends ChangeNotifier {
       case RideStatus.riding:
         tripStep = TripStep.riding;
         screen = DriverScreenId.trip;
+        _startTrack(r);
       case RideStatus.done:
+        _stopTrack();
         if (screen == DriverScreenId.rate) return;
         service.sendTripSpot(r, null).catchError((_) {});
         screen = DriverScreenId.rate;
@@ -446,7 +450,45 @@ class DriverState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- রাইডের পথ (ধাপ ৬): শুধু রাইড চলার সময় ----------
+  RideTrack? _track;
+  Timer? _trackTimer;
+
+  /// আগে জমা অংশ আনা হয়েছে কি না (রাইডের মাঝে অ্যাপ বন্ধ হয়ে থাকলে)
+  bool _lineLoaded = false;
+
+  void _startTrack(BookedRide r) {
+    if (_track != null) return;
+    _track = RideTrack();
+    _lineLoaded = false;
+    _saveTrack(r.id);
+    _trackTimer = Timer.periodic(const Duration(minutes: 1), (_) => _saveTrack(r.id));
+  }
+
+  void _stopTrack() {
+    _trackTimer?.cancel();
+    _trackTimer = null;
+    _track = null;
+  }
+
+  /// পথ জমা না হলেও রাইড আটকায় না, পরের মিনিটে আবার চেষ্টা হয়
+  Future<void> _saveTrack(String id) async {
+    final track = _track;
+    if (track == null) return;
+    try {
+      if (!_lineLoaded) {
+        final before = decodeLine(await service.savedLine(id));
+        if (_lineLoaded || track != _track) return;
+        track.points.insertAll(0, before);
+        _lineLoaded = true;
+      }
+      if (me != null) track.add(me!);
+      if (track.points.isNotEmpty) await service.saveLine(id, encodeLine(track.points));
+    } catch (_) {}
+  }
+
   void _forgetTrip() {
+    _stopTrack();
     final t = trip;
     if (t != null) service.sendTripSpot(t, null).catchError((_) {});
     _tripSub?.cancel();
@@ -560,7 +602,14 @@ class DriverState extends ChangeNotifier {
 
   /// রাইড শেষ: যাত্রীকে রেটিং দেওয়ার পাতায় যাও
   Future<String?> endRide() async {
-    if (live) return _do(() => service.end(trip!.id), S.actionFailed);
+    if (live) {
+      final id = trip!.id;
+      return _do(() async {
+        // শেষ অংশটা রাইড শেষ হওয়ার আগেই রাখতে হয়, পরে আর লেখা যায় না
+        await _saveTrack(id).timeout(const Duration(seconds: 5), onTimeout: () {});
+        await service.end(id);
+      }, S.actionFailed);
+    }
     go(DriverScreenId.rate);
     return null;
   }

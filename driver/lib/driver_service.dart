@@ -110,6 +110,13 @@ abstract class DriverService {
 
   /// রাইডের যাত্রীকে নিজের জায়গা দেখানো। null = আর দেখাবে না।
   Future<void> sendTripSpot(BookedRide r, LatLng? at);
+
+  /// রাইডের আসল পথ (ধাপ ৬): আগে জমা অংশ আনা, আর পুরোটা আবার রাখা
+  Future<String> savedLine(String rideId);
+  Future<void> saveLine(String rideId, String line);
+
+  /// আগেই করা থাকলে [AlreadyComplained]
+  Future<void> complain(BookedRide r, String kind, String text);
 }
 
 /// সার্ভারের নিয়মে আটকেছে
@@ -350,6 +357,20 @@ class FirebaseDriverService implements DriverService {
     ref.onDisconnect().remove().catchError((_) {});
     return ref.set(_at(at.latitude, at.longitude));
   }
+
+  DocumentReference<Map<String, dynamic>> _track(String id) => _db.doc('rides/$id/track/line');
+
+  @override
+  Future<String> savedLine(String rideId) async =>
+      '${(await _track(rideId).get(_server).timeout(_wait)).data()?['line'] ?? ''}';
+
+  @override
+  Future<void> saveLine(String rideId, String line) =>
+      _track(rideId).set({'line': line, 'at': FieldValue.serverTimestamp()});
+
+  @override
+  Future<void> complain(BookedRide r, String kind, String text) =>
+      saveComplaint(_db, rideId: r.id, byDriver: true, uid: _uid, kind: kind, text: text);
 }
 
 /// Firebase ছাড়া ডেমো আর পরীক্ষার জন্য
@@ -484,4 +505,16 @@ class DemoDriverService implements DriverService {
 
   @override
   Future<void> sendTripSpot(BookedRide r, LatLng? at) async => tripSpot = at;
+
+  String line = '';
+  (String, String)? complaint;
+
+  @override
+  Future<String> savedLine(String rideId) async => line;
+
+  @override
+  Future<void> saveLine(String rideId, String line) async => this.line = line;
+
+  @override
+  Future<void> complain(BookedRide r, String kind, String text) async => complaint = (kind, text);
 }

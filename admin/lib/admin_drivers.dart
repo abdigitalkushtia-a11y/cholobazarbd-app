@@ -41,6 +41,12 @@ List<String> missingDocs(Map<String, dynamic> d) {
   };
 }
 
+/// লাইভ লোকেশনের ডাটাবেস
+FirebaseDatabase adminLive() => FirebaseDatabase.instanceFor(
+  app: Firebase.app(),
+  databaseURL: 'https://${Firebase.app().options.projectId}-default-rtdb.asia-southeast1.firebasedatabase.app',
+);
+
 /// চালকের তালিকা। [pendingOnly] = শুধু অনুমোদনের অপেক্ষায় থাকা চালক
 class DriverList extends StatelessWidget {
   const DriverList({super.key, this.pendingOnly = false});
@@ -309,10 +315,7 @@ class _DriverActionsState extends State<DriverActions> {
   bool busy = false;
   String? note;
 
-  FirebaseDatabase get _live => FirebaseDatabase.instanceFor(
-    app: Firebase.app(),
-    databaseURL: 'https://${Firebase.app().options.projectId}-default-rtdb.asia-southeast1.firebasedatabase.app',
-  );
+  FirebaseDatabase get _live => adminLive();
 
   Future<void> _run(String done, Future<void> Function() work) async {
     setState(() {

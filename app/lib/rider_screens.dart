@@ -1098,6 +1098,14 @@ class DoneScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 4),
+              ComplaintButton(
+                byDriver: false,
+                send: (kind, text) async {
+                  final r = app.ride;
+                  if (r != null) await app.rides.complain(r, kind, text);
+                },
+              ),
             ],
           ),
         ),

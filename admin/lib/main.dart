@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'admin_auth.dart';
+import 'admin_complaints.dart';
+import 'admin_dashboard.dart';
 import 'admin_data.dart';
 import 'admin_drivers.dart';
+import 'admin_map.dart';
 import 'admin_rides.dart';
 import 'colors.dart';
 import 'firebase_setup.dart';
 
 // অ্যাডমিন প্যানেল। ধাপ ২: লগইন, টেস্ট কোড, যাত্রী-চালকের তালিকা আর চালক অনুমোদন।
-// বাকি অংশ ধাপ ৬-এ যোগ হবে।
+// ধাপ ৬: ড্যাশবোর্ড, লাইভ ম্যাপ, রাইডের পথ, অভিযোগ, রিপোর্ট। টাকার হিসাব আর নোটিফিকেশন ধাপ ৭-এ।
 
 /// অ্যাডমিন প্যানেলের অংশগুলো (CLAUDE.md অনুযায়ী)
 const sections = <(String, IconData)>[
@@ -124,7 +127,7 @@ class _AdminHomeState extends State<AdminHome> {
   /// বেছে নেওয়া অংশের ভেতরের তথ্য
   List<Widget> _content() {
     const later = Panel(
-      child: Text('এই অংশটা ধাপ ৬-এ বানানো হবে।', style: TextStyle(fontSize: 16, color: kMuted)),
+      child: Text('এই অংশটা ধাপ ৭-এ বানানো হবে।', style: TextStyle(fontSize: 16, color: kMuted)),
     );
     if (!widget.live) {
       return [
@@ -133,12 +136,21 @@ class _AdminHomeState extends State<AdminHome> {
       ];
     }
     return switch (selected) {
-      0 => [FirebaseBadge(widget.firebase), const SizedBox(height: 12), const TestCodeCard()],
+      0 => [
+        Dashboard(open: (name) => setState(() => selected = sections.indexWhere((s) => s.$1 == name))),
+        const SizedBox(height: 12),
+        const TestCodeCard(),
+        const SizedBox(height: 12),
+        FirebaseBadge(widget.firebase),
+      ],
+      1 => const [LiveMapPage()],
       2 => const [DriverList(pendingOnly: true)],
       3 => const [DriverList()],
       4 => const [RiderList()],
       5 => const [RideList()],
       6 => const [FareRateCard()],
+      8 => const [ComplaintList()],
+      10 => const [ReportPage()],
       _ => const [later],
     };
   }
@@ -148,6 +160,8 @@ class _AdminHomeState extends State<AdminHome> {
     // চওড়া পর্দায় পাশে মেনু, মোবাইলে ড্রয়ার মেনু
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final body = ListView(
+      // অন্য অংশে গেলে আবার ওপর থেকে শুরু
+      key: ValueKey(selected),
       padding: const EdgeInsets.all(24),
       children: [
         Text(sections[selected].$1,

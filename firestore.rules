@@ -224,6 +224,48 @@ service cloud.firestore {
           && request.resource.data.pin is string && request.resource.data.pin.matches('[0-9]{4}');
         allow update, delete: if false;
       }
+
+      // রাইডের আসল পথ: চালকের অ্যাপ শুধু রাইড চলার সময় লেখে আর আগের অংশ পড়ে, পরে দেখে শুধু অ্যাডমিন।
+      // পথ শুধু বাড়তে পারে, মুছে ছোট করা যায় না।
+      match /track/line {
+        function driving() {
+          let ride = get(/databases/$(database)/documents/rides/$(rideId)).data;
+          return ride.driverId == request.auth.uid && ride.status == 'riding';
+        }
+        function lineOk() {
+          return request.resource.data.keys().hasOnly(['line', 'at'])
+            && request.resource.data.line is string && request.resource.data.line.size() <= 80000
+            && request.resource.data.at == request.time;
+        }
+        allow get: if isAdmin() || (signedIn() && driving());
+        allow create: if signedIn() && lineOk() && driving();
+        allow update: if signedIn() && lineOk() && driving()
+          && request.resource.data.line.size() >= resource.data.line.size();
+        allow delete: if isAdmin();
+      }
+    }
+
+    // অভিযোগ: শেষ হওয়া রাইডের যাত্রী বা চালক একবার করে জানাতে পারেন। দেখেন আর মেটান শুধু অ্যাডমিন।
+    match /complaints/{id} {
+      function c() { return request.resource.data; }
+      function mine() {
+        let ride = get(/databases/$(database)/documents/rides/$(c().rideId)).data;
+        return ride.status == 'done'
+          && ((c().by == 'rider' && ride.riderId == request.auth.uid)
+            || (c().by == 'driver' && ride.driverId == request.auth.uid));
+      }
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && c().keys().hasOnly(['rideId', 'by', 'uid', 'kind', 'text', 'status', 'createdAt'])
+        && c().uid == request.auth.uid
+        && c().rideId is string && id == c().rideId + '_' + c().by
+        && c().kind in ['overcharge', 'behaviour', 'unsafe', 'lostItem', 'notPaid', 'wrongPlace', 'other']
+        && c().text is string && c().text.size() <= 500
+        && c().status == 'new'
+        && c().createdAt == request.time
+        && mine();
+      allow update: if isAdmin() && onlyChanges(['status', 'solvedAt']) && c().status in ['new', 'solved'];
+      allow delete: if false;
     }
 
     // রেটিংয়ের যোগফল (চালক আর যাত্রী দুজনেরই)। কেউ নিজেরটা বাড়াতে পারে না:

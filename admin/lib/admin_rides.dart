@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'admin_data.dart';
+import 'admin_ride_page.dart';
 import 'colors.dart';
+import 'ride_data.dart';
 
 // ধাপ ৩: বাইকের ভাড়ার রেট আর রাইডের তালিকা।
 
@@ -154,35 +156,161 @@ class _FareRateCardState extends State<FareRateCard> {
   }
 }
 
-/// শেষ ১০০টা রাইড, নতুনগুলো ওপরে
-class RideList extends StatelessWidget {
+/// রাইডের তালিকা: নাম, ফোন, তারিখ আর অবস্থা দিয়ে খোঁজা যায়।
+/// শুরুতে শেষ ১০০টা রাইড। তারিখ বাছলে সেই দিনের সব, পুরো ফোন নম্বর লিখলে সেই নম্বরের সব।
+class RideList extends StatefulWidget {
   const RideList({super.key});
 
-  static String _time(Object? t) {
-    if (t is! Timestamp) return '';
-    final d = t.toDate();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${d.day}/${d.month}/${d.year}, ${two(d.hour)}:${two(d.minute)}';
+  @override
+  State<RideList> createState() => _RideListState();
+}
+
+class _RideListState extends State<RideList> {
+  final _text = TextEditingController();
+  DateTime? day;
+  String phone = '';
+
+  /// 'all', 'active', 'done' বা 'cancelled'
+  String status = 'all';
+  late Stream<QuerySnapshot<Data>> _rides = _query();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Stream<QuerySnapshot<Data>> _query() {
+    final all = FirebaseFirestore.instance.collection('rides');
+    if (phone.isNotEmpty) {
+      return all
+          .where(Filter.or(Filter('riderPhone', isEqualTo: phone), Filter('driverPhone', isEqualTo: phone)))
+          .limit(500)
+          .snapshots();
+    }
+    final sorted = all.orderBy('createdAt', descending: true);
+    final d = day;
+    if (d == null) return sorted.limit(100).snapshots();
+    return sorted
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart(d)))
+        .where('createdAt', isLessThan: Timestamp.fromDate(dayStart(d, -1)))
+        .limit(1000)
+        .snapshots();
+  }
+
+  void _typed(String s) {
+    final n = ascii(s).replaceAll(RegExp(r'[\s-]'), '');
+    final full = RegExp(r'^(01\d{9}|\+\d{8,15})$').hasMatch(n) ? n : '';
+    setState(() {
+      if (full != phone) {
+        phone = full;
+        _rides = _query();
+      }
+    });
+  }
+
+  Future<void> _pickDay() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: day ?? now,
+      firstDate: DateTime(2026),
+      lastDate: now,
+      helpText: 'কোন দিনের রাইড?',
+      cancelText: 'না',
+      confirmText: 'দেখুন',
+    );
+    if (d == null || !mounted) return;
+    setState(() {
+      day = d;
+      _rides = _query();
+    });
+  }
+
+  bool _shown(Data r) {
+    final t = timeOf(r['createdAt']);
+    return rideMatches(r, _text.text)
+        && (day == null || (t != null && dayStart(t) == dayStart(day!)))
+        && switch (status) {
+          'active' => isActive(r),
+          'all' => true,
+          _ => r['status'] == status,
+        };
   }
 
   @override
   Widget build(BuildContext context) {
     return Panel(
-      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('rides')
-            .orderBy('createdAt', descending: true)
-            .limit(100)
-            .snapshots(),
-        builder: (context, snap) {
-          if (snap.hasError) return Text('পড়া যায়নি: ${snap.error}', style: const TextStyle(color: kRed));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: kGreen));
-          final docs = snap.data!.docs;
-          if (docs.isEmpty) {
-            return const Text('এখনো কোনো রাইড বুক হয়নি', style: TextStyle(fontSize: 16, color: kMuted));
-          }
-          return Column(children: [for (final d in docs) _RideRow(d.reference, d.data(), _time(d.data()['createdAt']))]);
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _text,
+            onChanged: _typed,
+            decoration: InputDecoration(
+              hintText: 'নাম, ফোন, বাইকের নম্বর বা জায়গা',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: kGround,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (k, name) in const [
+                ('all', 'সব'),
+                ('active', 'চলছে'),
+                ('done', 'শেষ'),
+                ('cancelled', 'বাতিল'),
+              ])
+                ChoiceChip(
+                  label: Text(name),
+                  selected: k == status,
+                  showCheckmark: false,
+                  selectedColor: kGreenLight,
+                  onSelected: (_) => setState(() => status = k),
+                ),
+              InputChip(
+                avatar: const Icon(Icons.calendar_today, size: 16),
+                label: Text(day == null ? 'তারিখ' : bn('${day!.day}/${day!.month}/${day!.year}')),
+                onPressed: _pickDay,
+                onDeleted: day == null
+                    ? null
+                    : () => setState(() {
+                        day = null;
+                        _rides = _query();
+                      }),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          StreamBuilder<QuerySnapshot<Data>>(
+            stream: _rides,
+            builder: (context, snap) {
+              if (snap.hasError) return Text('পড়া যায়নি: ${snap.error}', style: const TextStyle(color: kRed));
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator(color: kGreen));
+              }
+              final docs = [...snap.data!.docs.where((d) => _shown(d.data()))]
+                ..sort((a, b) => (timeOf(b.data()['createdAt']) ?? DateTime.now())
+                    .compareTo(timeOf(a.data()['createdAt']) ?? DateTime.now()));
+              final recent = day == null && phone.isEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${bn(docs.length)}টা রাইড${recent ? ' (শেষ ১০০টার মধ্যে। পুরোনো খুঁজতে তারিখ বা পুরো ফোন নম্বর দিন)' : ''}',
+                    style: const TextStyle(fontSize: 14, color: kMuted),
+                  ),
+                  for (final d in docs) RideRow(d.data(), onTap: () => openRide(context, d.reference)),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -206,80 +334,76 @@ class RideList extends StatelessWidget {
   final other => ('$other', kMuted),
 };
 
-class _RideRow extends StatelessWidget {
-  const _RideRow(this.ref, this.r, this.time);
-  final DocumentReference<Map<String, dynamic>> ref;
-  final Map<String, dynamic> r;
-  final String time;
-
-  /// ফোন হারানো বা নষ্ট হওয়ায় আটকে থাকা রাইড: বন্ধ না করলে যাত্রী নতুন বুকিং করতে পারেন না
-  Future<void> _close(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('রাইডটা বন্ধ করবেন?'),
-        content: Text('${r['riderName']}-এর রাইড বাতিল হয়ে যাবে। চলতে থাকা রাইড হলে আগে ফোনে কথা বলে নিন।'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kRed),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('হ্যাঁ, বন্ধ করুন'),
-          ),
-        ],
-      ),
-    );
-    if (sure != true) return;
-    try {
-      await ref.update({'status': 'cancelled', 'cancelledBy': 'admin', 'cancelledAt': FieldValue.serverTimestamp()});
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('বন্ধ করা যায়নি, আবার চেষ্টা করুন')));
-    }
+/// ফোন হারানো বা নষ্ট হওয়ায় আটকে থাকা রাইড: বন্ধ না করলে যাত্রী নতুন বুকিং করতে পারেন না
+Future<void> closeRide(BuildContext context, DocumentReference<Data> ref, Data r) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('রাইডটা বন্ধ করবেন?'),
+      content: Text('${r['riderName']}-এর রাইড বাতিল হয়ে যাবে। চলতে থাকা রাইড হলে আগে ফোনে কথা বলে নিন।'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: kRed),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('হ্যাঁ, বন্ধ করুন'),
+        ),
+      ],
+    ),
+  );
+  if (sure != true) return;
+  try {
+    await ref.update({'status': 'cancelled', 'cancelledBy': 'admin', 'cancelledAt': FieldValue.serverTimestamp()});
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(content: Text('বন্ধ করা যায়নি, আবার চেষ্টা করুন')));
   }
+}
+
+/// তালিকার একটা সারি, চাপলে পুরো বিবরণ আর পথ
+class RideRow extends StatelessWidget {
+  const RideRow(this.r, {super.key, required this.onTap});
+  final Data r;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final (status, color) = rideStatus(r);
-    final open = const ['searching', 'accepted', 'arrived', 'riding'].contains(r['status']);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    const muted = TextStyle(fontSize: 14, color: kMuted);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${r['pickupName']} → ${r['dropName']}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+                  Text('যাত্রী: ${r['riderName']} · ${phoneText(r['riderPhone'])}', style: muted),
+                  if (r['driverName'] != null)
+                    Text('চালক: ${r['driverName']} · ${phoneText(r['driverPhone'])}', style: muted),
+                  Text(dayClock(timeOf(r['createdAt'])), style: muted),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('${r['pickupName']} → ${r['dropName']}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
-                Text('${r['riderName']} · ${r['riderPhone']}', style: const TextStyle(fontSize: 14, color: kMuted)),
-                if (r['driverName'] != null)
-                  Text('চালক: ${r['driverName']} · ${r['driverPhone']} · ${r['driverPlate']}',
-                      style: const TextStyle(fontSize: 14, color: kMuted)),
-                Text('${r['km']} কিমি · ${r['minutes']} মিনিট · $time',
-                    style: const TextStyle(fontSize: 14, color: kMuted)),
+                Text(taka(r['fare'] as num? ?? 0),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+                Text(status, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+                if (isStuck(r, DateTime.now()))
+                  const Text('আটকে আছে', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kRed)),
               ],
             ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('৳${r['fare']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
-              Text(status, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
-              if (r['driverStars'] != null)
-                Text('চালক পেয়েছেন ★ ${r['driverStars']}', style: const TextStyle(fontSize: 13, color: kMuted)),
-              if (r['riderStars'] != null)
-                Text('যাত্রী পেয়েছেন ★ ${r['riderStars']}', style: const TextStyle(fontSize: 13, color: kMuted)),
-              if (open)
-                TextButton(
-                  onPressed: () => _close(context),
-                  child: const Text('আটকে গেলে বন্ধ করুন', style: TextStyle(color: kRed)),
-                ),
-            ],
-          ),
-        ],
+            const Icon(Icons.chevron_right, color: kMuted),
+          ],
+        ),
       ),
     );
   }

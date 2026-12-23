@@ -1,0 +1,297 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'admin_data.dart';
+import 'admin_drivers.dart';
+import 'admin_ride_page.dart';
+import 'colors.dart';
+import 'ride_data.dart';
+
+// ধাপ ৬: লাইভ ম্যাপ। চালকের জায়গা driverLocations থেকে (শুধু অ্যাডমিন দেখে), যাত্রীর নাম চলতি রাইড থেকে।
+
+const kBusy = Color(0xFFB86E00);
+const kushtia = LatLng(23.9013, 89.1205);
+
+/// ম্যাপের ছবি আর OpenStreetMap-এর নাম (দেখানো বাধ্যতামূলক)
+List<Widget> mapBase({bool tiles = true}) => [
+  if (tiles)
+    TileLayer(
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      userAgentPackageName: 'com.cholobazarbd.admin',
+      maxNativeZoom: 19,
+    ),
+];
+
+const mapCredit = Align(
+  alignment: Alignment.bottomLeft,
+  child: ColoredBox(
+    color: Color(0xB3FFFFFF),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: 4),
+      child: Text('© OpenStreetMap', style: TextStyle(fontSize: 11, color: kInk)),
+    ),
+  ),
+);
+
+/// ম্যাপে একজন চালক
+class DriverSpot {
+  const DriverSpot({required this.id, required this.name, required this.at, required this.seen, this.ride});
+  final String id, name;
+  final LatLng at;
+  final DateTime seen;
+
+  /// চলতি রাইড, না থাকলে খালি
+  final Data? ride;
+}
+
+/// অনলাইন চালকেরা: uid → লেখা তথ্য
+Stream<Map<String, Map<Object?, Object?>>> onlineDrivers(FirebaseDatabase live) =>
+    live.ref('driverLocations').onValue.map((e) {
+      final v = e.snapshot.value;
+      return {
+        if (v is Map)
+          for (final m in v.entries)
+            if (m.value is Map) '${m.key}': m.value as Map<Object?, Object?>,
+      };
+    });
+
+Stream<QuerySnapshot<Data>> activeRides() => FirebaseFirestore.instance
+    .collection('rides')
+    .where('status', whereIn: activeStatuses)
+    .limit(300)
+    .snapshots();
+
+class LiveMapPage extends StatefulWidget {
+  const LiveMapPage({super.key});
+
+  @override
+  State<LiveMapPage> createState() => _LiveMapPageState();
+}
+
+class _LiveMapPageState extends State<LiveMapPage> {
+  final _subs = <StreamSubscription<Object?>>[];
+  Timer? _tick;
+  Map<String, Map<Object?, Object?>>? _spots;
+  List<QueryDocumentSnapshot<Data>> _rides = const [];
+  final _names = <String, String>{};
+  bool failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    void fail(Object _) => setState(() => failed = true);
+    _subs.add(onlineDrivers(adminLive()).listen((v) {
+      setState(() {
+        _spots = v;
+        failed = false;
+      });
+      v.keys.forEach(_loadName);
+    }, onError: fail));
+    _subs.add(activeRides().listen((q) => setState(() => _rides = q.docs), onError: fail));
+    _tick = Timer.periodic(const Duration(seconds: 10), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  /// নাম একবারই পড়া হয়, যাতে ফ্রি সীমা কম খরচ হয়
+  Future<void> _loadName(String id) async {
+    if (_names.containsKey(id)) return;
+    _names[id] = '';
+    try {
+      final d = (await FirebaseFirestore.instance.doc('drivers/$id').get()).data();
+      if (mounted) setState(() => _names[id] = '${d?['name'] ?? ''}');
+    } catch (_) {
+      _names.remove(id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final spots = _spots;
+    if (failed) return const Panel(child: Text('ম্যাপের তথ্য পড়া যায়নি। পাতাটা আবার খুলুন।', style: TextStyle(color: kRed)));
+    if (spots == null) return const Center(child: CircularProgressIndicator(color: kGreen));
+    final byDriver = {
+      for (final d in _rides)
+        if ('${d.data()['driverId'] ?? ''}'.isNotEmpty) '${d.data()['driverId']}': d,
+    };
+    return LiveMapView(
+      drivers: [
+        for (final e in spots.entries)
+          if (e.value case {'lat': final num lat, 'lng': final num lng, 'at': final num at})
+            DriverSpot(
+              id: e.key,
+              name: _names[e.key] ?? '',
+              at: LatLng(lat.toDouble(), lng.toDouble()),
+              seen: DateTime.fromMillisecondsSinceEpoch(at.toInt()),
+              ride: byDriver[e.key]?.data(),
+            ),
+      ],
+      onRide: (driverId) {
+        final d = byDriver[driverId];
+        if (d != null) openRide(context, d.reference);
+      },
+    );
+  }
+}
+
+/// ম্যাপ আর পাশে চালকের তালিকা
+class LiveMapView extends StatefulWidget {
+  const LiveMapView({super.key, required this.drivers, this.onRide, this.tiles = true});
+  final List<DriverSpot> drivers;
+
+  /// চলতি রাইডের পাতা খোলা
+  final ValueChanged<String>? onRide;
+  final bool tiles;
+
+  @override
+  State<LiveMapView> createState() => _LiveMapViewState();
+}
+
+class _LiveMapViewState extends State<LiveMapView> {
+  final _map = MapController();
+
+  @override
+  void dispose() {
+    _map.dispose();
+    super.dispose();
+  }
+
+  static String ago(DateTime seen) {
+    final s = DateTime.now().difference(seen).inSeconds;
+    if (s < 60) return '${bn(s < 0 ? 0 : s)} সেকেন্ড আগে';
+    return '${bn(s ~/ 60)} মিনিট আগে';
+  }
+
+  (String, Color) _state(DriverSpot d) {
+    if (d.ride != null) return ('রাইডে', kBusy);
+    // ৩ মিনিট খবর নেই: নেট বা ফোন বন্ধ, যাত্রীর অ্যাপও তখন তাকে বাদ দেয়
+    if (DateTime.now().difference(d.seen) > const Duration(minutes: 3)) return ('সাড়া নেই', kMuted);
+    return ('খালি', kGreen);
+  }
+
+  Widget _row(DriverSpot d) {
+    final (text, color) = _state(d);
+    final r = d.ride;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      minTileHeight: 56,
+      onTap: () => _map.move(d.at, 16),
+      title: Text(d.name.isEmpty ? 'চালক' : d.name,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+      subtitle: Text(
+        r == null ? ago(d.seen) : 'যাত্রী: ${r['riderName']} · ${r['pickupName']} → ${r['dropName']}\n${ago(d.seen)}',
+        style: const TextStyle(fontSize: 14, color: kMuted),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
+          if (r != null)
+            IconButton(
+              tooltip: 'রাইডটা খুলুন',
+              onPressed: () => widget.onRide?.call(d.id),
+              icon: const Icon(Icons.route_outlined, color: kGreen),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final drivers = [...widget.drivers]..sort((a, b) => (a.ride == null ? 1 : 0) - (b.ride == null ? 1 : 0));
+    final wide = MediaQuery.sizeOf(context).width >= 1100;
+    final map = ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: wide ? 560 : 380,
+        child: FlutterMap(
+          mapController: _map,
+          options: MapOptions(
+            initialCenter: drivers.isEmpty ? kushtia : drivers.first.at,
+            initialZoom: 14,
+            minZoom: 6,
+            maxZoom: 19,
+            backgroundColor: const Color(0xFFE8EDE6),
+            interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+          ),
+          children: [
+            ...mapBase(tiles: widget.tiles),
+            MarkerLayer(
+              markers: [
+                for (final d in drivers)
+                  Marker(
+                    point: d.at,
+                    width: 150,
+                    height: 62,
+                    // বাইকের গোল চিহ্নের মাঝখানটাই আসল জায়গা
+                    alignment: const Alignment(0, -0.22),
+                    child: IgnorePointer(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+                            child: Text(
+                              d.ride == null ? d.name : '${d.name} + ${d.ride!['riderName']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: _state(d).$2,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                            ),
+                            child: const Icon(Icons.two_wheeler, size: 18, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            mapCredit,
+          ],
+        ),
+      ),
+    );
+    final list = Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('অনলাইন চালক: ${bn(drivers.length)} জন',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+          const Text('সবুজ = খালি, কমলা = রাইডে, ধূসর = সাড়া নেই', style: TextStyle(fontSize: 13, color: kMuted)),
+          const SizedBox(height: 8),
+          if (drivers.isEmpty) const Text('এখন কেউ অনলাইনে নেই', style: TextStyle(fontSize: 16, color: kMuted)),
+          for (final d in drivers) _row(d),
+        ],
+      ),
+    );
+    return wide
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(flex: 3, child: map), const SizedBox(width: 16), Expanded(flex: 2, child: list)],
+          )
+        : Column(children: [map, const SizedBox(height: 12), list]);
+  }
+}

@@ -976,6 +976,15 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
         ),
         const SizedBox(height: 20),
         PrimaryButton(S.submit, color: kGo, onTap: _submit),
+        const SizedBox(height: 4),
+        ComplaintButton(
+          byDriver: true,
+          color: kDarkMuted,
+          send: (kind, text) async {
+            final r = d.trip;
+            if (r != null) await d.service.complain(r, kind, text);
+          },
+        ),
       ],
     );
   }
