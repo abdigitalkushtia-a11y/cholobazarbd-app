@@ -103,21 +103,20 @@ jobs:
             echo "::warning::BARIKOI_API_KEY Secret নেই, তাই ম্যাপ আর ঠিকানা OpenStreetMap দিয়ে চলবে।"
           fi
           for i in 1 2 3; do
-            if flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 $DEFINES; then exit 0; fi
+            if flutter build apk --release --split-per-abi --target-platform android-arm64 $DEFINES; then exit 0; fi
             echo "চেষ্টা $i ব্যর্থ হলো, ৬০ সেকেন্ড পর আবার চেষ্টা হবে"
             sleep 60
           done
           exit 1
 
-      # সাইজ ছোট রাখতে দুই ধরনের ফোনের জন্য আলাদা APK:
-      #   CholoBazarBD.apk           → এখনকার বেশির ভাগ ফোন (arm64)
-      #   CholoBazarBD-old-phone.apk → পুরোনো ফোন (প্রথমটা ইনস্টল না হলে)
-      - name: Name the APKs
+      # শুধু এখনকার ফোনের (arm64) APK। পুরোনো ৩২-বিট ফোনের APK বন্ধ রাখা আছে।
+      # আবার চালু করতে: ওপরে android-arm যোগ করে app-armeabi-v7a-release.apk-ও out ফোল্ডারে নিতে হবে।
+      # --split-per-abi রাখতেই হবে, নইলে ভার্সন নম্বর কমে গিয়ে আগের অ্যাপের ওপর বসবে না।
+      - name: Name the APK
         run: |
           mkdir -p out
           NAME="${{ matrix.apk }}"
           mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "out/$NAME"
-          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "out/${NAME%.apk}-old-phone.apk"
           ls -lh out
 
       - uses: actions/upload-artifact@v4
