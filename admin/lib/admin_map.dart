@@ -17,6 +17,9 @@ import 'ride_data.dart';
 const kBusy = Color(0xFFB86E00);
 const kushtia = LatLng(23.9013, 89.1205);
 
+/// এই দূরত্বে পুরো শহর একসাথে দেখা যায়
+const cityZoom = 14.0;
+
 /// ম্যাপের ছবি আর OpenStreetMap-এর নাম (দেখানো বাধ্যতামূলক)
 List<Widget> mapBase({bool tiles = true}) => [
   if (tiles)
@@ -161,6 +164,41 @@ class LiveMapView extends StatefulWidget {
 
 class _LiveMapViewState extends State<LiveMapView> {
   final _map = MapController();
+  static const _minZoom = 6.0, _maxZoom = 19.0;
+
+  void _zoom(double by) {
+    final c = _map.camera;
+    _map.move(c.center, (c.zoom + by).clamp(_minZoom, _maxZoom));
+  }
+
+  /// ম্যাপের ওপরের সাদা বাটন
+  Widget _button(String tip, VoidCallback onTap, {required IconData icon, String? text}) => Tooltip(
+    message: tip,
+    child: Material(
+      color: Colors.white,
+      elevation: 2,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          padding: EdgeInsets.symmetric(horizontal: text == null ? 0 : 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 22, color: kGreen),
+              if (text != null) ...[
+                const SizedBox(width: 6),
+                Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kInk)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   void dispose() {
@@ -221,9 +259,9 @@ class _LiveMapViewState extends State<LiveMapView> {
           mapController: _map,
           options: MapOptions(
             initialCenter: drivers.isEmpty ? kushtia : drivers.first.at,
-            initialZoom: 14,
-            minZoom: 6,
-            maxZoom: 19,
+            initialZoom: cityZoom,
+            minZoom: _minZoom,
+            maxZoom: _maxZoom,
             backgroundColor: const Color(0xFFE8EDE6),
             interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
           ),
@@ -270,6 +308,23 @@ class _LiveMapViewState extends State<LiveMapView> {
               ],
             ),
             mapCredit,
+            Align(
+              alignment: Alignment.bottomRight,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _button('কাছে আনুন', () => _zoom(1), icon: Icons.add),
+                    const SizedBox(height: 8),
+                    _button('দূরে নিন', () => _zoom(-1), icon: Icons.remove),
+                    const SizedBox(height: 8),
+                    _button('পুরো শহর দেখুন', () => _map.move(kushtia, cityZoom), icon: Icons.location_city, text: 'পুরো শহর'),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

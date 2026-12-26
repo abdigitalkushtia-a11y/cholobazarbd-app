@@ -1,3 +1,4 @@
+import 'package:flutter_map/flutter_map.dart' show MapCamera, MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,6 +91,23 @@ void main() {
       for (final t in ['খালি', 'রাইডে', 'সাড়া নেই', 'রফিক + সালমা']) {
         expect(find.text(t), findsOneWidget);
       }
+      double zoom() => MapCamera.of(tester.element(find.byType(MarkerLayer))).zoom;
+      Future<void> press(String tip) async {
+        await tester.ensureVisible(find.byTooltip(tip));
+        await tester.tap(find.byTooltip(tip));
+        await tester.pump();
+      }
+
+      await press('কাছে আনুন');
+      expect(zoom(), cityZoom + 1);
+      for (var i = 0; i < 6; i++) {
+        await press('কাছে আনুন');
+      }
+      expect(zoom(), 19); // এর বেশি কাছে যায় না
+      await press('দূরে নিন');
+      expect(zoom(), 18);
+      await press('পুরো শহর দেখুন');
+      expect(zoom(), cityZoom);
       await tester.ensureVisible(find.byTooltip('রাইডটা খুলুন'));
       await tester.tap(find.byTooltip('রাইডটা খুলুন'));
       expect(opened, 'b');
