@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_map/flutter_map.dart' show MapCamera, MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,8 +15,67 @@ import 'package:latlong2/latlong.dart';
 import 'package:cholobazarbd_admin/admin_rides.dart';
 import 'package:cholobazarbd_admin/firebase_setup.dart';
 import 'package:cholobazarbd_admin/main.dart';
+import 'package:cholobazarbd_admin/map_base.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
+  test('জায়গা খোঁজা: আগে Barikoi, কাছেরটা আগে, না পেলে OpenStreetMap', () async {
+    http.Response json(String s) => http.Response.bytes(utf8.encode(s), 200);
+    final asked = <String>[];
+    var barikoiDown = false;
+    final client = MockClient((r) async {
+      asked.add(r.url.host);
+      if (r.url.host == 'barikoi.xyz') {
+        if (barikoiDown) return http.Response('limit', 429);
+        return json('{"places":['
+            '{"latitude":"23.75","longitude":"90.39","address":"Mojompur, Dhaka"},'
+            '{"latitude":"23.905","longitude":"89.12","address":"Mojompur","address_bn":"মজমপুর গেট, কুষ্টিয়া"},'
+            '{"latitude":"x","longitude":"89.12","address":"bad"}]}');
+      }
+      return json('{"features":[{"geometry":{"coordinates":[89.12,23.9]},"properties":{"countrycode":"BD","name":"Mojompur","city":"Kushtia"}}]}');
+    });
+    final list = await findPlaces('মজমপুর', key: 'k', client: client);
+    expect(list.map((p) => p.title), ['মজমপুর গেট', 'Mojompur']);
+    expect(list.first.area, 'কুষ্টিয়া');
+    expect(asked, ['barikoi.xyz']);
+
+    barikoiDown = true;
+    expect((await findPlaces('মজমপুর', key: 'k', client: client)).single.area, 'Kushtia');
+    asked.clear();
+    await findPlaces('মজমপুর', key: '', client: client);
+    expect(asked, ['photon.komoot.io']); // key না থাকলে Barikoi-কে ডাকে না
+  });
+
+  testWidgets('খোঁজার ঘর: শুধু চাপলে খোঁজে, বাছলে জানায়', (tester) async {
+    var calls = 0;
+    FoundPlace? picked;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PlaceSearch(
+          onPick: (p) => picked = p,
+          find: (t) async {
+            calls++;
+            return t == 'নেই' ? [] : const [FoundPlace(LatLng(23.905, 89.12), 'মজমপুর গেট', 'কুষ্টিয়া')];
+          },
+        ),
+      ),
+    ));
+    await tester.enterText(find.byType(TextField), 'মজমপুর');
+    await tester.pump(const Duration(seconds: 2));
+    expect(calls, 0);
+    await tester.tap(find.text('খুঁজুন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('মজমপুর গেট'));
+    await tester.pump();
+    expect((calls, picked?.title), (1, 'মজমপুর গেট'));
+    expect(find.text('মজমপুর গেট'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'নেই');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('এই নামে কিছু পাওয়া যায়নি'), findsOneWidget);
+  });
+
   final now = DateTime.now();
   Data ride(String status, {String driver = 'রফিক', int fare = 65, Duration ago = Duration.zero}) => {
     'status': status,

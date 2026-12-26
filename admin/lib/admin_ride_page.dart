@@ -7,6 +7,7 @@ import 'admin_data.dart';
 import 'admin_map.dart';
 import 'admin_rides.dart';
 import 'colors.dart';
+import 'map_base.dart';
 import 'ride_data.dart';
 
 // ধাপ ৬: একটা রাইডের সব তথ্য: ম্যাপে আসল পথ, কখন কী হলো, কে কার সাথে।
@@ -132,7 +133,7 @@ class RideDetailView extends StatelessWidget {
                 interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
               ),
               children: [
-                ...mapBase(tiles: tiles),
+                if (tiles) const MapBase(),
                 if (path.length > 1)
                   PolylineLayer(
                     polylines: [
@@ -145,7 +146,6 @@ class RideDetailView extends StatelessWidget {
                     if (drop != null) _dot(drop, kRed, Icons.flag),
                   ],
                 ),
-                mapCredit,
               ],
             ),
           ),

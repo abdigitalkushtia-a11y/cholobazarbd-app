@@ -298,6 +298,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // অ্যাডমিন প্যানেলের গোপন সেটিং (Barikoi key): শুধু অ্যাডমিন
+    match /private/{doc} {
+      allow read, write: if isAdmin();
+    }
+
     // বাকি সব বন্ধ
     match /{document=**} {
       allow read, write: if false;

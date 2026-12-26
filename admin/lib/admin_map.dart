@@ -10,6 +10,7 @@ import 'admin_data.dart';
 import 'admin_drivers.dart';
 import 'admin_ride_page.dart';
 import 'colors.dart';
+import 'map_base.dart';
 import 'ride_data.dart';
 
 // ধাপ ৬: লাইভ ম্যাপ। চালকের জায়গা driverLocations থেকে (শুধু অ্যাডমিন দেখে), যাত্রীর নাম চলতি রাইড থেকে।
@@ -19,27 +20,6 @@ const kushtia = LatLng(23.9013, 89.1205);
 
 /// এই দূরত্বে পুরো শহর একসাথে দেখা যায়
 const cityZoom = 14.0;
-
-/// ম্যাপের ছবি আর OpenStreetMap-এর নাম (দেখানো বাধ্যতামূলক)
-List<Widget> mapBase({bool tiles = true}) => [
-  if (tiles)
-    TileLayer(
-      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-      userAgentPackageName: 'com.cholobazarbd.admin',
-      maxNativeZoom: 19,
-    ),
-];
-
-const mapCredit = Align(
-  alignment: Alignment.bottomLeft,
-  child: ColoredBox(
-    color: Color(0xB3FFFFFF),
-    child: Padding(
-      padding: EdgeInsets.symmetric(horizontal: 4),
-      child: Text('© OpenStreetMap', style: TextStyle(fontSize: 11, color: kInk)),
-    ),
-  ),
-);
 
 /// ম্যাপে একজন চালক
 class DriverSpot {
@@ -129,7 +109,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
       for (final d in _rides)
         if ('${d.data()['driverId'] ?? ''}'.isNotEmpty) '${d.data()['driverId']}': d,
     };
-    return LiveMapView(
+    final view = LiveMapView(
       drivers: [
         for (final e in spots.entries)
           if (e.value case {'lat': final num lat, 'lng': final num lng, 'at': final num at})
@@ -146,6 +126,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
         if (d != null) openRide(context, d.reference);
       },
     );
+    return Column(children: [const BarikoiKeyCard(), view]);
   }
 }
 
@@ -164,6 +145,9 @@ class LiveMapView extends StatefulWidget {
 
 class _LiveMapViewState extends State<LiveMapView> {
   final _map = MapController();
+
+  /// খুঁজে পাওয়া জায়গা, লাল চিহ্ন
+  FoundPlace? _found;
   static const _minZoom = 6.0, _maxZoom = 19.0;
 
   void _zoom(double by) {
@@ -266,9 +250,17 @@ class _LiveMapViewState extends State<LiveMapView> {
             interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
           ),
           children: [
-            ...mapBase(tiles: widget.tiles),
+            if (widget.tiles) const MapBase(),
             MarkerLayer(
               markers: [
+                if (_found case final p?)
+                  Marker(
+                    point: p.at,
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.topCenter,
+                    child: const IgnorePointer(child: Icon(Icons.location_on, color: kRed, size: 40)),
+                  ),
                 for (final d in drivers)
                   Marker(
                     point: d.at,
@@ -307,7 +299,6 @@ class _LiveMapViewState extends State<LiveMapView> {
                   ),
               ],
             ),
-            mapCredit,
             Align(
               alignment: Alignment.bottomRight,
               child: Padding(
@@ -342,11 +333,23 @@ class _LiveMapViewState extends State<LiveMapView> {
         ],
       ),
     );
-    return wide
+    final body = wide
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [Expanded(flex: 3, child: map), const SizedBox(width: 16), Expanded(flex: 2, child: list)],
           )
         : Column(children: [map, const SizedBox(height: 12), list]);
+    return Column(
+      children: [
+        PlaceSearch(
+          onPick: (p) {
+            setState(() => _found = p);
+            _map.move(p.at, 16);
+          },
+        ),
+        const SizedBox(height: 12),
+        body,
+      ],
+    );
   }
 }
