@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'auth.dart';
 import 'complaint.dart';
 import 'geo.dart';
+import 'money.dart';
 
 /// বাইকের ভাড়ার রেট। অ্যাডমিন প্যানেল থেকে বদলানো যায় (settings/fare)।
 /// অ্যাডমিন কিছু না বসালে নিচের শুরুর রেট। এই সংখ্যাগুলো firestore.rules আর অ্যাডমিন প্যানেলেও একই রাখতে হবে।
@@ -63,6 +64,9 @@ class BookedRide {
     this.endedAt,
     this.driverStars,
     this.riderStars,
+    this.promo = '',
+    this.discount = 0,
+    this.commission,
   });
   final String id;
   final Place pickup;
@@ -86,6 +90,16 @@ class BookedRide {
 
   /// চালক যে তারা পেয়েছেন, আর যাত্রী যে তারা পেয়েছেন
   final int? driverStars, riderStars;
+
+  /// প্রোমো কোড আর ছাড়ের টাকা
+  final String promo;
+  final int discount;
+
+  /// রাইড শেষে বসা কমিশন। null = রাইড শেষ হয়নি, বা কমিশন চালুর আগের রাইড।
+  final int? commission;
+
+  /// যাত্রী হাতে যত দেবেন
+  int get toPay => fare - discount;
 
   factory BookedRide.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data()!;
@@ -120,6 +134,9 @@ class BookedRide {
       endedAt: time('endedAt'),
       driverStars: (d['driverStars'] as num?)?.toInt(),
       riderStars: (d['riderStars'] as num?)?.toInt(),
+      promo: text('promo'),
+      discount: (d['discount'] as num? ?? 0).toInt(),
+      commission: (d['commission'] as num?)?.toInt(),
     );
   }
 
@@ -136,6 +153,8 @@ class BookedRide {
     DateTime? offerAt,
     DateTime? arrivedAt,
     DateTime? endedAt,
+    int? discount,
+    int? commission,
   }) => BookedRide(
     id: id,
     pickup: pickup,
@@ -150,6 +169,9 @@ class BookedRide {
     offerAt: offerAt ?? this.offerAt,
     driverStars: driverStars,
     riderStars: riderStars,
+    promo: promo,
+    discount: discount ?? this.discount,
+    commission: commission ?? this.commission,
     status: status ?? this.status,
     driverId: driverId ?? this.driverId,
     driverName: driverName ?? this.driverName,
@@ -226,7 +248,14 @@ abstract class RideStore {
 
   /// চালক খোঁজা চলছে এমন রাইড (অ্যাপ বন্ধ করে খুললে ফিরিয়ে আনতে)
   Future<BookedRide?> active(Profile rider);
-  Future<BookedRide> book(Profile rider, Place pickup, Place drop, RouteInfo route, FareQuote quote);
+  Future<BookedRide> book(Profile rider, Place pickup, Place drop, RouteInfo route, FareQuote quote, {Promo? promo});
+
+  /// কোডটা এই যাত্রী এখন লাগাতে পারেন কি না। না পারলে [PromoError]।
+  Future<Promo> promo(String uid, String code);
+
+  /// হোমে দেখানোর মতো একটা চালু কোড, যেটা এই যাত্রী এখনো ব্যবহার করেননি
+  Future<Promo?> offerFor(String uid);
+  Stream<List<Notice>> notices();
   Future<void> cancel(String id);
 
   /// রাইডের অবস্থা বদলালেই জানায়
@@ -284,7 +313,46 @@ class FirebaseRideStore implements RideStore {
   String _short(String s) => s.length <= 120 ? s : s.substring(0, 120);
 
   @override
-  Future<BookedRide> book(Profile rider, Place pickup, Place drop, RouteInfo route, FareQuote quote) async {
+  Future<Promo> promo(String uid, String code) async {
+    final doc = await _db.doc('promos/$code').get(_server).timeout(_wait);
+    if (doc.data()?['active'] != true) throw const PromoError(PromoProblem.unknown);
+    final p = Promo.fromDoc(doc);
+    if (!p.until.isAfter(DateTime.now())) throw const PromoError(PromoProblem.unknown);
+    final use = (await _db.doc('promoUses/${uid}_$code').get(_server).timeout(_wait)).data();
+    if (use != null) {
+      // যে রাইডে লাগিয়েছিলেন সেটা বাতিল হলে কোড ফেরত পান
+      final ride = await _db.doc('rides/${use['rideId']}').get(_server).timeout(_wait);
+      if (ride.data()?['status'] != 'cancelled') throw const PromoError(PromoProblem.used);
+    }
+    return p;
+  }
+
+  @override
+  Future<Promo?> offerFor(String uid) async {
+    final q = await _db.collection('promos').where('active', isEqualTo: true).limit(10).get(_server).timeout(_wait);
+    for (final d in q.docs) {
+      try {
+        return await promo(uid, d.id);
+      } on PromoError {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Stream<List<Notice>> notices() => watchNotices(_db, 'riders');
+
+  @override
+  Future<BookedRide> book(
+    Profile rider,
+    Place pickup,
+    Place drop,
+    RouteInfo route,
+    FareQuote quote, {
+    Promo? promo,
+  }) async {
+    final off = promo?.discount(quote.total) ?? 0;
     final ref = _db.collection('rides').doc();
     try {
       // transaction ইন্টারনেট ছাড়া জমা থাকে না, তাই পরে হঠাৎ "ভূতুড়ে" রাইড তৈরি হবে না
@@ -304,7 +372,17 @@ class FirebaseRideStore implements RideStore {
           'minutes': route.minutes,
           'fare': quote.total,
           'createdAt': FieldValue.serverTimestamp(),
+          if (off > 0) 'promo': promo!.code,
+          if (off > 0) 'discount': off,
         });
+        if (off > 0) {
+          tx.set(_db.doc('promoUses/${rider.uid}_${promo!.code}'), {
+            'uid': rider.uid,
+            'code': promo.code,
+            'rideId': ref.id,
+            'at': FieldValue.serverTimestamp(),
+          });
+        }
         tx.set(_pinDoc(ref.id), {'pin': _newPin()});
       }, timeout: _wait);
     } on FirebaseException catch (e) {
@@ -321,6 +399,8 @@ class FirebaseRideStore implements RideStore {
       riderId: rider.uid,
       riderName: rider.name,
       riderPhone: rider.phone,
+      promo: off > 0 ? promo!.code : '',
+      discount: off,
     );
   }
 
@@ -403,6 +483,9 @@ class DemoRideStore implements RideStore {
   Map<String, LatLng> drivers = {};
   final offers = <String>[];
   int? stars;
+  Map<String, Promo> promos = {};
+  final usedPromos = <String>{};
+  List<Notice> news = const [];
   final _changes = StreamController<BookedRide>.broadcast();
   final spots = StreamController<LatLng>.broadcast();
 
@@ -417,8 +500,30 @@ class DemoRideStore implements RideStore {
       current != null && activeRideStatuses.contains(current!.status.name) ? current : null;
 
   @override
-  Future<BookedRide> book(Profile rider, Place pickup, Place drop, RouteInfo route, FareQuote quote) async =>
+  Future<Promo> promo(String uid, String code) async {
+    if (usedPromos.contains(code)) throw const PromoError(PromoProblem.used);
+    return promos[code] ?? (throw const PromoError(PromoProblem.unknown));
+  }
+
+  @override
+  Future<Promo?> offerFor(String uid) async =>
+      promos.values.where((p) => !usedPromos.contains(p.code)).firstOrNull;
+
+  @override
+  Stream<List<Notice>> notices() => Stream.value(news);
+
+  @override
+  Future<BookedRide> book(
+    Profile rider,
+    Place pickup,
+    Place drop,
+    RouteInfo route,
+    FareQuote quote, {
+    Promo? promo,
+  }) async =>
       current = BookedRide(
+        promo: promo?.code ?? '',
+        discount: promo?.discount(quote.total) ?? 0,
         id: 'demo',
         pickup: pickup,
         drop: drop,

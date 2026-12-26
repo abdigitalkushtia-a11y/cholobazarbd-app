@@ -211,6 +211,32 @@ class DriverHomeScreen extends StatelessWidget {
           const SizedBox(height: 10),
         ],
 
+        // পাওনা সীমায় পৌঁছালে: কেন অনলাইন হওয়া যাচ্ছে না
+        if (d.blocked) ...[
+          DarkCard(
+            onTap: () => d.go(DriverScreenId.commission),
+            child: Row(
+              children: [
+                const Icon(Icons.lock_rounded, color: kSoftRed),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.blockedTitle,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kSoftRed),
+                      ),
+                      Text(S.blockedText, style: const TextStyle(fontSize: 14, color: kSoftWhite)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+
         // আজকের আয় আর রাইড (চাপলে বিস্তারিত পাতা)
         Row(
           children: [
@@ -324,13 +350,16 @@ class CommissionCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(S.commissionDue, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                child: Text(
+                  d.commissionDue < 0 ? S.commissionCredit : S.commissionDue,
+                  style: const TextStyle(fontSize: 13, color: kDarkMuted),
+                ),
               ),
               Text(S.limitOf(d.commissionLimit), style: const TextStyle(fontSize: 13, color: kDarkMuted)),
             ],
           ),
           Text(
-            taka(d.commissionDue),
+            taka(d.commissionDue.abs()),
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
           ),
           const SizedBox(height: 6),
@@ -490,6 +519,7 @@ class _RequestCardState extends State<_RequestCard> {
               ),
             ],
           ),
+          _PromoNote(d),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -818,15 +848,20 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           ),
           const SizedBox(height: 10),
           DarkCard(
-            child: Row(
+            child: Column(
               children: [
-                Expanded(
-                  child: Text(S.collectCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(S.collectCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+                    ),
+                    Text(
+                      taka(d.cash),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ],
                 ),
-                Text(
-                  taka(d.fare),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
-                ),
+                _PromoNote(d),
               ],
             ),
           ),
@@ -835,6 +870,20 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
         ];
     }
   }
+}
+
+/// প্রোমো থাকলে: যাত্রী কত কম দেবেন, আর চালক সেটা কীভাবে ফেরত পান
+class _PromoNote extends StatelessWidget {
+  const _PromoNote(this.d);
+  final DriverState d;
+
+  @override
+  Widget build(BuildContext context) => d.discount == 0
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(S.promoForDriver(d.discount, d.cash), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: kAmber)),
+        );
 }
 
 /// যাত্রীর ছোট কার্ড: নাম, রেটিং, কল বাটন
@@ -902,7 +951,6 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
       showDemoNote(context, S.pickStarsFirst);
       return;
     }
-    // কমিশনের আসল হিসাব ধাপ ৭-এ
     if (!widget.d.live) showDemoNote(context, S.commissionAdded(demoCommission));
     final messenger = ScaffoldMessenger.of(context);
     final problem = await widget.d.finishWithRating(stars);
@@ -931,9 +979,18 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
               Text(S.takeCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
               const SizedBox(height: 4),
               Text(
-                taka(d.fare),
+                taka(d.cash),
                 style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: Colors.white),
               ),
+              _PromoNote(d),
+              if (d.trip?.commission case final n?) ...[
+                const SizedBox(height: 6),
+                Text(
+                  S.commissionAdded(n),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14, color: kDarkMuted),
+                ),
+              ],
             ],
           ),
         ),

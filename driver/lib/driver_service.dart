@@ -4,7 +4,7 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_database/firebase_database.dart' hide Transaction;
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -95,7 +95,14 @@ abstract class DriverService {
 
   /// পিন না মিললে [RideDenied]। মেলানো হয় সার্ভারে, এই অ্যাপ পিন জানে না।
   Future<void> start(String id, String pin);
+
+  /// রাইড শেষ, আর কমিশন সাথে সাথে পাওনায় যোগ
   Future<void> end(String id);
+
+  /// আমার পাওনা, আর কমিশনের হার ও সীমা
+  Stream<int> due();
+  Stream<MoneyRules> moneyRules();
+  Stream<List<Notice>> notices();
 
   /// ৫ মিনিট না হলে [RideDenied]
   Future<void> noShow(String id);
@@ -245,11 +252,11 @@ class FirebaseDriverService implements DriverService {
   DocumentReference<Map<String, dynamic>> _ride(String id) => _db.doc('rides/$id');
 
   /// transaction ইন্টারনেট ছাড়া জমা থাকে না, তাই পরে হঠাৎ পুরোনো কাজ চলে যায় না
-  Future<void> _change(String id, Map<String, dynamic> data) async {
+  Future<void> _change(String id, Map<String, dynamic> data) => _run((tx) async => tx.update(_ride(id), data));
+
+  Future<void> _run(Future<void> Function(Transaction) work) async {
     try {
-      await _db.runTransaction((tx) async {
-        tx.update(_ride(id), data);
-      }, timeout: _wait);
+      await _db.runTransaction(work, timeout: _wait);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') throw RideDenied();
       rethrow;
@@ -309,11 +316,35 @@ class FirebaseDriverService implements DriverService {
       _change(id, {'status': 'riding', 'startedAt': FieldValue.serverTimestamp(), 'pinTry': pin});
 
   @override
-  Future<void> end(String id) => _change(id, {
-    'status': 'done',
-    'endedAt': FieldValue.serverTimestamp(),
-    'endMonth': monthKey(DateTime.now()),
+  Future<void> end(String id) => _run((tx) async {
+    final ride = BookedRide.fromDoc(await tx.get(_ride(id)));
+    final rules = MoneyRules.from((await tx.get(_db.doc('settings/money'))).data());
+    final before = (await tx.get(_due)).data()?['due'] as int? ?? 0;
+    final commission = rules.commission(ride.fare);
+    tx.update(_ride(id), {
+      'status': 'done',
+      'endedAt': FieldValue.serverTimestamp(),
+      'endMonth': monthKey(DateTime.now()),
+      'commission': commission,
+    });
+    // যাত্রী প্রোমোর যত কম দিয়েছেন, চালকের পাওনা তত কমে
+    tx.set(_due, {
+      'due': before + commission - ride.discount,
+      'rideId': id,
+      'at': FieldValue.serverTimestamp(),
+    });
   });
+
+  DocumentReference<Map<String, dynamic>> get _due => _db.doc('dues/$_uid');
+
+  @override
+  Stream<int> due() => _due.snapshots().map((d) => d.data()?['due'] as int? ?? 0);
+
+  @override
+  Stream<MoneyRules> moneyRules() => _db.doc('settings/money').snapshots().map((d) => MoneyRules.from(d.data()));
+
+  @override
+  Stream<List<Notice>> notices() => watchNotices(_db, 'drivers');
 
   @override
   Future<void> noShow(String id) => _change(id, {
@@ -483,10 +514,35 @@ class DemoDriverService implements DriverService {
 
   @override
   Future<void> end(String id) => _to((r) {
-    final done = r.copyWith(status: RideStatus.done, endedAt: DateTime.now());
+    final done = r.copyWith(
+      status: RideStatus.done,
+      endedAt: DateTime.now(),
+      commission: money.commission(r.fare),
+    );
     finished = [done, ...finished];
+    setDue(dueNow + done.commission! - done.discount);
     return done;
   });
+
+  MoneyRules money = const MoneyRules();
+  List<Notice> news = const [];
+  int dueNow = 0;
+  final _dues = StreamController<int>.broadcast();
+
+  /// অ্যাডমিন টাকা জমা নেওয়ার মতো
+  void setDue(int n) => _dues.add(dueNow = n);
+
+  @override
+  Stream<int> due() async* {
+    yield dueNow;
+    yield* _dues.stream;
+  }
+
+  @override
+  Stream<MoneyRules> moneyRules() => Stream.value(money);
+
+  @override
+  Stream<List<Notice>> notices() => Stream.value(news);
 
   @override
   Future<void> noShow(String id) => _to((r) => r.copyWith(status: RideStatus.cancelled, cancelledBy: 'noShow'));

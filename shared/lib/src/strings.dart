@@ -174,8 +174,25 @@ class S {
   static String get mapArea3 => _t('কোর্টপাড়া', 'Courtpara');
   static String get whereTo => _t('কোথায় যাবেন আজ?', 'Where to today?');
   static String get enterDestination => _t('গন্তব্য লিখুন', 'Enter destination');
-  static String get promoTitle => _t('প্রথম রাইডে ৫০% ছাড়', '50% off your first ride');
-  static String get promoCode => _t('প্রোমো কোড: [আপনার কোড]', 'Promo code: [your code]');
+
+  // ---------- প্রোমো আর ঘোষণা (ধাপ ৭) ----------
+  static String promoOffer(int percent, int most) =>
+      _t('${digits(percent)}% ছাড়, সর্বোচ্চ ${taka(most)}', '$percent% off, up to ${taka(most)}');
+  static String promoLine(String code, DateTime until) => _t(
+    'প্রোমো কোড: $code · ${digits('${until.day}/${until.month}')} পর্যন্ত',
+    'Promo code: $code · until ${until.day}/${until.month}',
+  );
+  static String get promoHint => _t('প্রোমো কোড', 'Promo code');
+  static String get promoApply => _t('লাগান', 'Apply');
+  static String get promoRemove => _t('কোড সরান', 'Remove code');
+  static String promoApplied(String code) => _t('$code লাগানো হয়েছে', '$code applied');
+  static String get promoUnknown => _t('এই কোড চালু নেই বা মেয়াদ শেষ', 'This code is not active or has expired');
+  static String get promoUsed => _t('এই কোড আপনি আগেই ব্যবহার করেছেন', 'You have already used this code');
+  static String get fareWord => _t('ভাড়া', 'Fare');
+  static String get discountWord => _t('ছাড়', 'Discount');
+  static String get youPay => _t('দিতে হবে', 'You pay');
+  static String get newsTitle => _t('ঘোষণা', 'Notices');
+  static String get newsFailed => _t('ঘোষণা আনা যায়নি। ইন্টারনেট দেখে আবার আসুন।', 'Could not load notices. Check your internet.');
 
   // ---------- ম্যাপ, গন্তব্য ও ভাড়া (ধাপ ৩) ----------
   static String nearPlace(String name) => _t('$name-এর কাছে', 'Near $name');
@@ -389,6 +406,15 @@ class S {
   static String get onlineHint => _t('রিকোয়েস্ট আসবে', 'Requests will come');
   static String get offlineHint => _t('রিকোয়েস্ট আসবে না', 'No requests will come');
   static String get commissionDue => _t('কমিশন পাওনা', 'Commission due');
+  static String get commissionCredit => _t('আপনি পাবেন', 'You will get back');
+  static String get blockedTitle => _t('অ্যাকাউন্ট আটকে আছে', 'Account paused');
+  static String get blockedText =>
+      _t('পাওনা জমা দিলে আবার অনলাইন হতে পারবেন', 'Pay your dues to go online again');
+  static String promoForDriver(int discount, int cash) => _t(
+    'প্রোমো ছাড় ${taka(discount)}: যাত্রী দেবেন ${taka(cash)}, বাকি ${taka(discount)} আপনার পাওনা থেকে কমবে',
+    'Promo ${taka(discount)} off: the passenger pays ${taka(cash)}, and ${taka(discount)} comes off your dues',
+  );
+  static String fareToCommission(int fare) => _t('ভাড়া ${taka(fare)}', 'Fare ${taka(fare)}');
   static String limitOf(int n) => _t('সীমা ${taka(n)}', 'Limit ${taka(n)}');
   static String get secondsLeft => _t('সেকেন্ড বাকি', 'seconds left');
   static String get fareCash => _t('ভাড়া · নগদ', 'Fare · Cash');

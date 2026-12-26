@@ -21,6 +21,7 @@ enum Screen {
   food,
   cart,
   ordered,
+  notices,
 }
 
 class Vehicle {
@@ -195,7 +196,7 @@ class AppState extends ChangeNotifier {
   LatLng get around => pickup?.point ?? me ?? kushtiaCenter;
 
   /// চালক খোঁজার পর থেকে যে ভাড়া দেখায় (পার্সেলের ডেমোতে নমুনা ভাড়া)
-  int get shownFare => ride?.fare ?? vehicle.fare;
+  int get shownFare => ride?.toPay ?? vehicle.fare;
 
   /// আসল রাইড চলছে (ডেমো নয়)
   bool get waitingLive => rides.live && ride != null;
@@ -209,6 +210,58 @@ class AppState extends ChangeNotifier {
   void enterHome() {
     if (me == null) locate();
     _resumeRide();
+    _loadOffer();
+  }
+
+  // ---------- প্রোমো (ধাপ ৭) ----------
+  /// হোমের ব্যানারে দেখানোর কোড। চালু কোড না থাকলে null, ব্যানারও নেই।
+  Promo? offer;
+
+  /// ভাড়ার পাতায় লাগানো কোড
+  Promo? promo;
+  String? promoNote;
+  bool promoBusy = false;
+
+  int get discount => quote == null ? 0 : promo?.discount(quote!.total) ?? 0;
+  int get toPay => (quote?.total ?? 0) - discount;
+
+  Future<void> _loadOffer() async {
+    final p = profile;
+    if (p == null) return;
+    try {
+      final found = await rides.offerFor(p.uid);
+      if (profile != p) return;
+      offer = found;
+      notifyListeners();
+    } catch (_) {
+      // নেট নেই: ব্যানার ছাড়াই চলে
+    }
+  }
+
+  Future<void> applyPromo(String text) async {
+    final p = profile, code = toAsciiDigits(text).replaceAll(RegExp(r'\s'), '').toUpperCase();
+    if (promoBusy || p == null || code.isEmpty) return;
+    promoBusy = true;
+    promo = null;
+    promoNote = null;
+    notifyListeners();
+    try {
+      // অন্য কোনো চিহ্ন থাকলে সেটা কোডই না
+      if (!RegExp(r'^[A-Z0-9]{3,20}$').hasMatch(code)) throw const PromoError(PromoProblem.unknown);
+      promo = await rides.promo(p.uid, code);
+    } on PromoError catch (e) {
+      promoNote = e.problem == PromoProblem.used ? S.promoUsed : S.promoUnknown;
+    } catch (_) {
+      promoNote = S.actionFailed;
+    }
+    promoBusy = false;
+    notifyListeners();
+  }
+
+  void removePromo() {
+    promo = null;
+    promoNote = null;
+    notifyListeners();
   }
 
   Future<void> _resumeRide() async {
@@ -443,6 +496,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _leaveRide() {
+    if (ride?.status == RideStatus.done) removePromo();
     _endTrip();
     ride = null;
     drop = null;
@@ -577,7 +631,7 @@ class AppState extends ChangeNotifier {
       // আগেরবার ইন্টারনেট ছাড়া ঢুকলে নাম খালি থাকে
       final rider = p.name.isEmpty ? (await auth.restore() ?? p) : p;
       profile = rider;
-      final booked = await rides.book(rider, a, b, r, q);
+      final booked = await rides.book(rider, a, b, r, q, promo: promo);
       pay = 'cash';
       if (rides.live) {
         _showRide(booked);
@@ -586,8 +640,11 @@ class AppState extends ChangeNotifier {
         ride = booked;
       }
     } on FareChanged {
+      // ভাড়ার রেট বদলেছে, অথবা এর মধ্যে কোডের মেয়াদ শেষ
+      final code = promo?.code;
+      if (code != null) await applyPromo(code);
       await loadQuote();
-      bookError = S.fareChanged;
+      if (code == null || promo != null) bookError = S.fareChanged;
     } catch (_) {
       bookError = S.bookFailed;
     } finally {
@@ -631,6 +688,8 @@ class AppState extends ChangeNotifier {
     quote = null;
     me = null;
     geoProblem = null;
+    offer = promo = null;
+    promoNote = null;
     _quoteNo++;
   }
 

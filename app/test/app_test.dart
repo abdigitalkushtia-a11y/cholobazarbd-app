@@ -407,6 +407,65 @@ void main() {
     });
   }
 
+  for (final bangla in [true, false]) {
+    testWidgets('প্রোমো: ভুল কোড, ঠিক কোড, ছাড়সহ বুকিং, ঘোষণা (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({'language': bangla ? 'bn' : 'en'});
+      addTearDown(() => S.bangla = true);
+      final rides = DemoRideStore()
+        ..news = const [Notice(title: 'ঈদ', body: 'শুভেচ্ছা', titleEn: 'Eid')];
+      final app = AppState(await SharedPreferences.getInstance(), rides: rides);
+      await tester.pumpWidget(CholoBazarBDApp(app));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.local_offer_rounded), findsNothing); // কোড না থাকলে ব্যানার নেই
+      app.go(Screen.notices);
+      await tester.pumpAndSettle();
+      expect(find.text(bangla ? 'ঈদ' : 'Eid'), findsOneWidget);
+      rides.promos = {'CHOLO50': Promo(code: 'CHOLO50', percent: 50, max: 30, until: DateTime(2027, 1, 5))};
+      app.back();
+      await tester.pumpAndSettle();
+      expect(find.text(S.promoOffer(50, 30), skipOffstage: false), findsOneWidget);
+      app.pickup = const Place(kushtiaCenter, 'ক');
+      app.placeChosen(const Place(LatLng(23.93, 89.15), 'খ'));
+      await tester.pumpAndSettle();
+      final full = app.quote!.total;
+      await tester.enterText(find.byKey(const Key('promoField')), 'ভুল');
+      await tester.tap(find.text(S.promoApply));
+      await tester.pumpAndSettle();
+      expect(find.text(S.promoUnknown), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('promoField')), 'cholo৫০ ');
+      await tester.tap(find.text(S.promoApply));
+      await tester.pumpAndSettle();
+      expect((app.discount, app.toPay), (30, full - 30));
+      expect(find.text(S.promoApplied('CHOLO50')), findsOneWidget);
+      expect(find.text(S.bookButton(S.vehicleName('bike'), full - 30)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await app.book();
+      await tester.pump();
+      expect((app.ride!.promo, app.ride!.fare, app.shownFare), ('CHOLO50', full, full - 30));
+      app.go(Screen.done);
+      await tester.pumpAndSettle();
+      expect(find.text(taka(full - 30)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      rides.usedPromos.add('CHOLO50');
+      await app.applyPromo('CHOLO50');
+      expect((app.promo, app.promoNote), (null, S.promoUsed));
+    });
+  }
+
+  testWidgets('ছোট ফোনে কিবোর্ড খোলা থাকলেও ভাড়ার পাতা ভাঙে না', (tester) async {
+    final app = await _start(tester, {'language': 'bn'});
+    tester.view.physicalSize = const Size(960, 1710);
+    app.pickup = const Place(kushtiaCenter, 'ক');
+    app.placeChosen(const Place(LatLng(23.93, 89.15), 'খ'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 850);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('যাত্রী না আসায় বাতিল হলে হোমে কারণ দেখায়', (tester) async {
     final (app, rides) = await searching(tester, {'a': const LatLng(23.903, 89.12)});
     rides.change(rides.current!.copyWith(status: RideStatus.accepted, driverId: 'a', driverName: 'জামাল'));

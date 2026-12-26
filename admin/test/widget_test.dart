@@ -8,6 +8,8 @@ import 'package:cholobazarbd_admin/admin_complaints.dart';
 import 'package:cholobazarbd_admin/admin_dashboard.dart';
 import 'package:cholobazarbd_admin/admin_drivers.dart';
 import 'package:cholobazarbd_admin/admin_map.dart';
+import 'package:cholobazarbd_admin/admin_money.dart';
+import 'package:cholobazarbd_admin/admin_promo.dart';
 import 'package:cholobazarbd_admin/admin_ride_page.dart';
 import 'package:cholobazarbd_admin/ride_data.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show GeoPoint, Timestamp;
@@ -74,6 +76,112 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(find.text('এই নামে কিছু পাওয়া যায়নি'), findsOneWidget);
+  });
+
+  Future<void> show(WidgetTester tester, Widget w, {double width = 390}) async {
+    tester.view.physicalSize = Size(width, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: w))));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('টাকার হিসাব: যোগফল, আটকে থাকা চালক, জমা নেওয়া, ভুল জমা, হার বদল', (tester) async {
+    (String, int)? took;
+    (int, int)? rules;
+    String? undone;
+    await show(
+      tester,
+      MoneyView(
+        commission: 1234,
+        percent: 15,
+        limit: 500,
+        dues: const [
+          DriverDue('a', 'রফিক', '01812345678', 120),
+          DriverDue('b', 'জামাল', '01812345679', 520),
+          DriverDue('c', 'কামাল', '01812345670', -18),
+          DriverDue('d', 'শূন্য', '01812345671', 0),
+        ],
+        payments: [
+          Payment('p1', 'a', 'রফিক', 300, DateTime(2026, 12, 20, 10, 5)),
+          Payment('p2', 'a', 'রফিক', 999, DateTime(2026, 12, 19), undone: true),
+        ],
+        saveRules: (p, l) async => rules = (p, l),
+        take: (d, n) async => took = (d.uid, n),
+        undo: (p) async => undone = p.id,
+      ),
+    );
+    expect(find.text('৳১,২৩৪'), findsOneWidget);
+    expect(find.text('৳৩০০'), findsOneWidget);
+    expect(find.text('৳৬৪০'), findsOneWidget); // ঋণাত্মক পাওনা বাদ
+    expect(find.text('আটকে আছে'), findsOneWidget);
+    expect(find.text('চালক পাবেন ৳১৮'), findsOneWidget);
+    expect(find.text('শূন্য'), findsNothing);
+    await tester.tap(find.text('টাকা জমা নিন').first); // বেশি পাওনা আগে
+    await tester.pumpAndSettle();
+    final box = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(box, '600');
+    await tester.tap(find.text('জমা নিলাম'));
+    await tester.pumpAndSettle();
+    expect((took, find.byType(AlertDialog).evaluate().length), (null, 1));
+    await tester.enterText(box, '৫০০');
+    await tester.tap(find.text('জমা নিলাম'));
+    await tester.pumpAndSettle();
+    expect(took, ('b', 500));
+    await tester.tap(find.text('ভুল হয়েছে'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('হ্যাঁ, বাতিল'));
+    await tester.pumpAndSettle();
+    expect(undone, 'p1');
+    await tester.enterText(find.byType(TextField).first, '90');
+    await tester.tap(find.text('রাখুন'));
+    await tester.pumpAndSettle();
+    expect(rules, isNull);
+    await tester.enterText(find.byType(TextField).first, '10');
+    await tester.tap(find.text('রাখুন'));
+    await tester.pumpAndSettle();
+    expect(rules, (10, 500));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ঘোষণা আর প্রোমোর ফর্ম: খালি আটকায়, ঠিক হলে পাঠায়', (tester) async {
+    expect((cleanCode(' cholo ৫০'), cleanCode('ab'), cleanCode('ছাড়৫০')), ('CHOLO50', null, null));
+    Data? sent;
+    await show(tester, NoticeForm(send: (d) async => sent = d));
+    await tester.tap(find.text('পাঠান'));
+    await tester.pumpAndSettle();
+    expect(sent, isNull);
+    await tester.tap(find.text('চালক'));
+    await tester.enterText(find.byType(TextField).at(0), 'ঈদ');
+    await tester.enterText(find.byType(TextField).at(1), 'শুভেচ্ছা');
+    await tester.tap(find.text('পাঠান'));
+    await tester.pumpAndSettle();
+    expect(sent, {'to': 'drivers', 'title': 'ঈদ', 'body': 'শুভেচ্ছা'});
+
+    (String, int, int)? made;
+    var taken = true;
+    await show(tester, PromoForm(create: (c, p, m, d) async {
+      if (taken) throw CodeTaken();
+      made = (c, p, m);
+    }));
+    await tester.enterText(find.byType(TextField).at(0), 'cholo50');
+    await tester.enterText(find.byType(TextField).at(1), '50');
+    await tester.enterText(find.byType(TextField).at(2), '30');
+    await tester.tap(find.text('চালু করুন'));
+    await tester.pumpAndSettle();
+    expect(find.text('শেষ তারিখ বাছুন'), findsOneWidget);
+    await tester.tap(find.text('শেষ তারিখ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ঠিক আছে'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('চালু করুন'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('আগে থেকেই আছে'), findsOneWidget);
+    taken = false;
+    await tester.tap(find.text('চালু করুন'));
+    await tester.pumpAndSettle();
+    expect(made, ('CHOLO50', 50, 30));
+    expect(tester.takeException(), isNull);
   });
 
   final now = DateTime.now();

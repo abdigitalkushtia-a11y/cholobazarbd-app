@@ -64,13 +64,14 @@ class _EarningsPageState extends State<EarningsPage> {
     ];
     DateTime day(int back) => DateTime(today.year, today.month, today.day - back);
     int sum(List<BookedRide> l) => l.fold(0, (a, r) => a + r.fare);
+    int cut(List<BookedRide> l) => l.fold(0, (a, r) => a + (r.commission ?? 0));
     final mine = switch (period) {
       0 => since(today),
       1 => since(day((today.weekday + 1) % 7)),
       _ => since(DateTime(now.year, now.month)),
     };
     final week = d.live
-        ? [for (var i = 6; i >= 0; i--) sum(since(day(i), day(i - 1)))]
+        ? [for (var i = 6; i >= 0; i--) sum(since(day(i), day(i - 1))) - cut(since(day(i), day(i - 1)))]
         : [..._week, d.earnings];
     final fare = d.live ? sum(mine) : switch (period) {
       0 => d.earnings,
@@ -82,9 +83,8 @@ class _EarningsPageState extends State<EarningsPage> {
       1 => 52 + d.ridesToday,
       _ => 196 + d.ridesToday,
     };
-    // নমুনা হিসাব: ভাড়ার ১৫% কমিশন। আসল রেট আসবে অ্যাডমিন প্যানেল থেকে।
-    // আসল অ্যাপে কমিশন চালু হবে ধাপ ৭-এ।
-    final commission = d.live ? 0 : (fare * 0.15).round();
+    // ডেমোতে নমুনা হিসাব: ভাড়ার ১৫%
+    final commission = d.live ? cut(mine) : (fare * 0.15).round();
     final top = [1, ...week].reduce((a, b) => a > b ? a : b);
 
     return _Page(d, S.menuEarnings, [
@@ -127,7 +127,7 @@ class _EarningsPageState extends State<EarningsPage> {
             ),
             const SizedBox(height: 12),
             _Row(S.totalFare, taka(fare)),
-            if (!d.live) _Row(S.commissionWord, '− ${taka(commission)}'),
+            _Row(S.commissionWord, '− ${taka(commission)}'),
             _Row(S.ridesWord, digits(rides)),
           ],
         ),
@@ -416,12 +416,24 @@ class CommissionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trips = S.demoTrips;
+    // সময়, গন্তব্য, ভাড়া, কমিশন
+    final rows = d.live
+        ? [
+            for (final r in d.trips.where((r) => r.commission != null).take(20))
+              (S.dayTime(r.endedAt ?? DateTime.now()), r.drop.title, r.fare, r.commission!),
+          ]
+        : [
+            for (final (i, (time, _, to)) in S.demoTrips.indexed)
+              (time, to, _tripFares[i], partOf(_tripFares[i], 15)),
+          ];
     final left = (d.commissionLimit - d.commissionDue).clamp(0, d.commissionLimit);
     return _Page(d, S.commissionWord, [
       CommissionCard(d),
       const SizedBox(height: 6),
-      Text(S.beforeLimit(left), style: _label),
+      Text(
+        d.blocked ? '${S.blockedTitle}: ${S.blockedText}' : S.beforeLimit(left),
+        style: d.blocked ? const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kSoftRed) : _label,
+      ),
       const SizedBox(height: 14),
       DarkCard(
         child: Text(S.commissionExplain, style: const TextStyle(fontSize: 14, color: kSoftWhite, height: 1.5)),
@@ -455,11 +467,11 @@ class CommissionPage extends StatelessWidget {
       ),
       const SizedBox(height: 18),
 
-      if (!d.live) ...[
+      if (rows.isNotEmpty) ...[
         Text(S.recentCommission, style: _section),
         const SizedBox(height: 8),
       ],
-      for (final (i, (time, _, to)) in (d.live ? const <(String, String, String)>[] : trips).indexed)
+      for (final (time, to, fare, commission) in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: DarkCard(
@@ -476,12 +488,12 @@ class CommissionPage extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white),
                       ),
-                      Text(time, style: _label),
+                      Text('$time · ${S.fareToCommission(fare)}', style: _label),
                     ],
                   ),
                 ),
                 Text(
-                  '+ ${taka((_tripFares[i] * 0.15).round())}',
+                  '+ ${taka(commission)}',
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kAmber),
                 ),
               ],
@@ -493,15 +505,38 @@ class CommissionPage extends StatelessWidget {
 }
 
 /// ৮. অ্যাডমিনের ঘোষণা
-class NoticesPage extends StatelessWidget {
+class NoticesPage extends StatefulWidget {
   const NoticesPage(this.d, {super.key});
   final DriverState d;
 
   @override
+  State<NoticesPage> createState() => _NoticesPageState();
+}
+
+class _NoticesPageState extends State<NoticesPage> {
+  DriverState get d => widget.d;
+  late final _news = d.service.notices();
+
+  @override
   Widget build(BuildContext context) {
-    if (d.live) return _empty(d, S.noticesTitle, S.noNoticesYet);
+    if (!d.live) return _list(S.demoNotices);
+    return StreamBuilder(
+      stream: _news,
+      builder: (context, snap) {
+        if (snap.hasError) return _empty(d, S.noticesTitle, S.newsFailed);
+        final all = snap.data;
+        if (all == null) {
+          return _Page(d, S.noticesTitle, const [Center(child: CircularProgressIndicator(color: kMint))]);
+        }
+        if (all.isEmpty) return _empty(d, S.noticesTitle, S.noNoticesYet);
+        return _list([for (final n in all) (S.dayTime(n.at ?? DateTime.now()), n.shownTitle, n.shownBody)]);
+      },
+    );
+  }
+
+  Widget _list(List<(String, String, String)> notices) {
     return _Page(d, S.noticesTitle, [
-      for (final (date, title, body) in S.demoNotices) ...[
+      for (final (date, title, body) in notices) ...[
         DarkCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -516,11 +551,12 @@ class NoticesPage extends StatelessWidget {
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
                   ),
-                  Text(date, style: _label),
                 ],
               ),
               const SizedBox(height: 6),
               Text(body, style: const TextStyle(fontSize: 14, color: kSoftWhite, height: 1.5)),
+              const SizedBox(height: 4),
+              Text(date, style: _label),
             ],
           ),
         ),

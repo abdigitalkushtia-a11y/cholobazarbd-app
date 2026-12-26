@@ -6,6 +6,8 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'app_state.dart';
 
 const _muted = TextStyle(fontSize: 14, color: kMuted);
+const _green = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kGreen);
+const _strong = TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk);
 
 /// লোকেশনের অবস্থার লেখা
 String locationText(AppState app) {
@@ -333,6 +335,24 @@ class FareScreen extends StatelessWidget {
     _part(S.kmFare(r.km, q.rates.perKm), q.kmPart),
     _part(S.minFare(r.minutes, q.rates.perMin), q.minPart),
     const SizedBox(height: 10),
+    PromoBox(app),
+    if (app.discount > 0) ...[
+      const SizedBox(height: 8),
+      _part(S.fareWord, q.total),
+      Row(
+        children: [
+          Expanded(child: Text(S.discountWord, style: _green)),
+          Text('− ${taka(app.discount)}', style: _green),
+        ],
+      ),
+      Row(
+        children: [
+          Expanded(child: Text(S.youPay, style: _strong)),
+          Text(taka(app.toPay), style: _strong),
+        ],
+      ),
+    ],
+    const SizedBox(height: 10),
     Row(
       children: [
         const Icon(Icons.payments_outlined, size: 20, color: kGreen),
@@ -349,69 +369,166 @@ class FareScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = app.route, q = app.quote;
     final ready = r != null && q != null;
-    return Column(
-      children: [
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: LiveMap(
-                  tiles: app.geo.live,
-                  center: app.drop?.point,
-                  pickup: app.pickup?.point,
-                  drop: app.drop?.point,
-                  route: r?.points ?? const [],
+    // কিবোর্ড খুললে বা ছোট ফোনে নিচের অংশটা স্ক্রল হয়
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: LiveMap(
+                    tiles: app.geo.live,
+                    center: app.drop?.point,
+                    pickup: app.pickup?.point,
+                    drop: app.drop?.point,
+                    route: r?.points ?? const [],
+                  ),
                 ),
-              ),
-              Positioned(top: 12, left: 12, child: BackCircle(onTap: app.back)),
-            ],
+                Positioned(top: 12, left: 12, child: BackCircle(onTap: app.back)),
+              ],
+            ),
           ),
-        ),
-        Container(
-          width: double.infinity,
-          color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              RouteSummary(from: app.pickup?.title ?? '', to: app.drop?.title ?? ''),
-              const SizedBox(height: 16),
-              if (ready) ..._fare(r, q),
-              if (app.quoting)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Row(
-                    children: [
-                      const CircularProgressIndicator(color: kGreen),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(S.findingRoute, style: const TextStyle(fontSize: 15, color: kInk)),
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            constraints: BoxConstraints(maxHeight: box.maxHeight * 0.82),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RouteSummary(from: app.pickup?.title ?? '', to: app.drop?.title ?? ''),
+                  const SizedBox(height: 16),
+                  if (ready) ..._fare(r, q),
+                  if (app.quoting)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Row(
+                        children: [
+                          const CircularProgressIndicator(color: kGreen),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(S.findingRoute, style: const TextStyle(fontSize: 15, color: kInk)),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              for (final e in [app.quoteError, app.bookError])
-                if (e != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(
-                      e,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed),
                     ),
+                  for (final e in [app.quoteError, app.bookError])
+                    if (e != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          e,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed),
+                        ),
+                      ),
+                  const SizedBox(height: 14),
+                  if (app.booking)
+                    const SizedBox(
+                      height: 56,
+                      child: Center(child: CircularProgressIndicator(color: kGreen)),
+                    )
+                  else if (ready)
+                    PrimaryButton(S.bookButton(S.vehicleName('bike'), app.toPay), onTap: app.book)
+                  else if (app.quoteError != null)
+                    PrimaryButton(S.tryAgain, onTap: app.loadQuote),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// প্রোমো কোড লেখার ঘর, লাগানো থাকলে কোডের নাম আর সরানোর বাটন
+class PromoBox extends StatefulWidget {
+  const PromoBox(this.app, {super.key});
+  final AppState app;
+
+  @override
+  State<PromoBox> createState() => _PromoBoxState();
+}
+
+class _PromoBoxState extends State<PromoBox> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    FocusScope.of(context).unfocus();
+    widget.app.applyPromo(_text.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app, promo = app.promo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 48,
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(
+            color: promo == null ? kGround : kGreenLight,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.local_offer_outlined, size: 20, color: kGreen),
+              const SizedBox(width: 8),
+              Expanded(
+                child: promo != null
+                    ? Text(S.promoApplied(promo.code), maxLines: 1, overflow: TextOverflow.ellipsis, style: _green)
+                    : TextField(
+                        key: const Key('promoField'),
+                        controller: _text,
+                        textCapitalization: TextCapitalization.characters,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _apply(),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
+                        decoration: InputDecoration.collapsed(
+                          hintText: S.promoHint,
+                          hintStyle: const TextStyle(fontSize: 15, color: kMuted),
+                        ),
+                      ),
+              ),
+              if (app.promoBusy)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: kGreen),
                   ),
-              const SizedBox(height: 14),
-              if (app.booking)
-                const SizedBox(
-                  height: 56,
-                  child: Center(child: CircularProgressIndicator(color: kGreen)),
                 )
-              else if (ready)
-                PrimaryButton(S.bookButton(S.vehicleName('bike'), q.total), onTap: app.book)
-              else if (app.quoteError != null)
-                PrimaryButton(S.tryAgain, onTap: app.loadQuote),
+              else if (promo != null)
+                IconButton(
+                  tooltip: S.promoRemove,
+                  onPressed: app.booking ? null : app.removePromo,
+                  icon: const Icon(Icons.close_rounded, color: kMuted),
+                )
+              else
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: kGreen, minimumSize: const Size(64, 48)),
+                  onPressed: app.booking ? null : _apply,
+                  child: Text(S.promoApply, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ),
             ],
           ),
         ),
+        if (app.promoNote != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(app.promoNote!, style: const TextStyle(fontSize: 14, color: kRed)),
+          ),
       ],
     );
   }

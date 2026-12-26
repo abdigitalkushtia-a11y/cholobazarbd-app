@@ -33,7 +33,7 @@ class DriverState extends ChangeNotifier {
         geo = geo ?? DemoGeoService(),
         record = DriverRecord(status: auth == null ? DriverStatus.approved : DriverStatus.loading) {
     if (live) {
-      // আসল আয় সার্ভার থেকে আসে, কমিশন ধাপ ৭-এ। নমুনা সংখ্যা দেখানো হবে না।
+      // আসল আয় আর কমিশন সার্ভার থেকে আসে। নমুনা সংখ্যা দেখানো হবে না।
       online = hasRequest = false;
       earnings = ridesToday = commissionDue = 0;
     }
@@ -93,6 +93,7 @@ class DriverState extends ChangeNotifier {
       if (r.status == DriverStatus.approved && live && !_restored) {
         _restored = true;
         loadTrips();
+        _watchMoney();
         _restoreTrip();
       }
     }, onError: (_) {});
@@ -111,6 +112,7 @@ class DriverState extends ChangeNotifier {
   Future<void> logout() async {
     _forgetTrip();
     _restored = false;
+    _stopMoney();
     trips = [];
     earnings = live ? 0 : earnings;
     ridesToday = live ? 0 : ridesToday;
@@ -130,6 +132,7 @@ class DriverState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _statusSub?.cancel();
+    _stopMoney();
     _gpsSub?.cancel();
     _offersSub?.cancel();
     _tripSub?.cancel();
@@ -156,7 +159,45 @@ class DriverState extends ChangeNotifier {
   int earnings = 640;
   int ridesToday = 8;
   int commissionDue = 96;
-  final int commissionLimit = 500;
+  MoneyRules money = const MoneyRules();
+  int get commissionLimit => money.limit;
+
+  /// পাওনা সীমায় পৌঁছেছে: নতুন রাইড বন্ধ, চলতে থাকা রাইড শেষ করা যায়
+  bool get blocked => live && commissionDue >= commissionLimit;
+  StreamSubscription<int>? _dueSub;
+  StreamSubscription<MoneyRules>? _rulesSub;
+
+  void _watchMoney() {
+    _stopMoney();
+    _dueSub = service.due().listen((n) {
+      commissionDue = n;
+      _checkBlocked();
+    }, onError: (_) {});
+    _rulesSub = service.moneyRules().listen((m) {
+      money = m;
+      _checkBlocked();
+    }, onError: (_) {});
+  }
+
+  void _stopMoney() {
+    _dueSub?.cancel();
+    _rulesSub?.cancel();
+    if (live) commissionDue = 0;
+  }
+
+  void _checkBlocked() {
+    if (blocked && trip == null) _stopOnline();
+    notifyListeners();
+  }
+
+  /// রাইড থেকে বেরিয়ে: আবার খালি, বা পাওনা সীমায় থাকলে অফলাইন
+  void _afterTrip() {
+    if (blocked) {
+      _stopOnline();
+    } else {
+      _share(me);
+    }
+  }
 
   TripStep tripStep = TripStep.toPickup;
 
@@ -193,6 +234,7 @@ class DriverState extends ChangeNotifier {
       return;
     }
     if (goingOnline) return;
+    if (blocked && !online && trip == null) return; // কারণটা হোমে লেখা থাকে
     onlineNote = null;
     if (online) {
       final stopping = _stopOnline();
@@ -319,6 +361,10 @@ class DriverState extends ChangeNotifier {
 
   BookedRide? get _shown => trip ?? offer;
   int get fare => live ? _shown?.fare ?? 0 : demoFare;
+  int get discount => live ? _shown?.discount ?? 0 : 0;
+
+  /// যাত্রীর কাছ থেকে হাতে যত নিতে হবে
+  int get cash => fare - discount;
   String get passengerName => live ? _shown?.riderName ?? '' : S.passengerName;
   String get passengerRating => !live
       ? S.passengerRatingValue
@@ -342,7 +388,7 @@ class DriverState extends ChangeNotifier {
       final now = DateTime.now();
       final today = all.where((r) => r.endedAt == null || DateUtils.isSameDay(r.endedAt, now));
       ridesToday = today.length;
-      earnings = today.fold(0, (a, r) => a + r.fare);
+      earnings = today.fold(0, (a, r) => a + r.fare - (r.commission ?? 0));
       notifyListeners();
     } catch (_) {
       // নেট নেই: পরের রাইড শেষে আবার আনা হবে
@@ -445,7 +491,7 @@ class DriverState extends ChangeNotifier {
         };
         _forgetTrip();
         screen = DriverScreenId.home;
-        _share(me);
+        _afterTrip();
     }
     notifyListeners();
   }
@@ -620,7 +666,7 @@ class DriverState extends ChangeNotifier {
       final t = trip;
       final problem = t == null ? null : await _do(() => service.ratePassenger(t, stars), S.ratingNotSaved);
       _forgetTrip();
-      _share(me);
+      _afterTrip();
       go(DriverScreenId.home);
       // রেটিং না গেলেও রাইড শেষ, চালককে আটকে রাখা হয় না
       return problem == null ? null : S.ratingNotSaved;

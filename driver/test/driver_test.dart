@@ -307,7 +307,10 @@ void main() {
       expect(d.screen, DriverScreenId.rate);
       expect(service.tripSpot, isNull);
       expect(find.text(taka(78)), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.text(S.complain))).clearSnackBars();
+      await settle(tester);
       await tester.ensureVisible(find.text(S.complain));
+      await tester.pump();
       await tester.tap(find.text(S.complain));
       await settle(tester);
       await tester.tap(find.text(S.complaintSend));
@@ -322,7 +325,13 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(await d.finishWithRating(4), isNull);
       await settle(tester);
-      expect((d.screen, service.stars, d.earnings, d.ridesToday), (DriverScreenId.home, 4, 78, 1));
+      // ভাড়া ৭৮, ১৫% কমিশন ১২: আয় ৬৬, পাওনা ১২
+      expect((d.screen, service.stars, d.earnings, d.ridesToday), (DriverScreenId.home, 4, 66, 1));
+      expect((d.commissionDue, d.blocked), (12, false));
+      d.go(DriverScreenId.commission);
+      await settle(tester);
+      expect(find.text('+ ${taka(12)}'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       expect(service.free, isNotNull);
       for (final p in [DriverScreenId.earnings, DriverScreenId.history]) {
         d.go(p);
@@ -370,6 +379,74 @@ void main() {
     expect(find.text(S.riderCancelled), findsOneWidget);
     expect(service.free, isNotNull);
   });
+
+  testWidgets('পাওনা সীমায় পৌঁছালে: চলতি রাইড শেষ হয়, তারপর অফলাইন; জমা দিলে আবার খোলে', (tester) async {
+    final (d, service) = await live(tester);
+    service.setDue(490);
+    await d.toggleOnline();
+    service.offerStream.add(booked);
+    await settle(tester);
+    await d.acceptRequest();
+    service.setDue(505); // রাইডের মাঝে সীমা পার
+    await settle(tester);
+    expect((d.blocked, d.online, d.screen), (true, true, DriverScreenId.trip));
+    await d.arriveAtPickup();
+    await d.startRide('4729');
+    expect(await d.endRide(), isNull);
+    await settle(tester);
+    expect(d.commissionDue, 517);
+    expect(find.text(S.commissionAdded(12)), findsOneWidget);
+    await d.finishWithRating(5);
+    await settle(tester);
+    expect((d.online, service.free, d.screen), (false, null, DriverScreenId.home));
+    expect(find.text(S.blockedTitle), findsOneWidget);
+    await d.toggleOnline();
+    await settle(tester);
+    expect(d.online, isFalse);
+    expect(tester.takeException(), isNull);
+    service.setDue(17);
+    await settle(tester);
+    expect(find.text(S.blockedTitle), findsNothing);
+    await d.toggleOnline();
+    await settle(tester);
+    expect(d.online, isTrue);
+    await d.toggleOnline();
+    await settle(tester);
+  });
+
+  for (final bangla in [true, false]) {
+    testWidgets('প্রোমোর রাইড আর ঘোষণা (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final (d, service) = await live(tester);
+      S.bangla = bangla;
+      addTearDown(() => S.bangla = true);
+      service.news = const [Notice(title: 'ঈদ', body: 'শুভেচ্ছা', titleEn: 'Eid')];
+      await d.toggleOnline();
+      service.offerStream.add(booked.copyWith(discount: 30));
+      await settle(tester);
+      expect(find.text(taka(78)), findsOneWidget);
+      expect(find.text(S.promoForDriver(30, 48)), findsOneWidget);
+      await d.acceptRequest();
+      await d.arriveAtPickup();
+      await d.startRide('4729');
+      await settle(tester);
+      expect(find.text(taka(48)), findsOneWidget);
+      await d.endRide();
+      await settle(tester);
+      expect(find.text(taka(48)), findsOneWidget);
+      expect(d.commissionDue, -18); // কমিশন ১২, ছাড় ৩০
+      await d.finishWithRating(5);
+      await settle(tester);
+      expect(find.text(S.commissionCredit), findsOneWidget);
+      expect(find.text(taka(18)), findsOneWidget);
+      d.go(DriverScreenId.notices);
+      await settle(tester);
+      expect(find.text(bangla ? 'ঈদ' : 'Eid'), findsOneWidget);
+      expect(find.text('শুভেচ্ছা'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await d.toggleOnline();
+      await settle(tester);
+    });
+  }
 
   testWidgets('রাইডের মাঝে অ্যাপ খুললে সেই রাইডেই ফেরে', (tester) async {
     final (d, service) = await live(tester, approved: false);

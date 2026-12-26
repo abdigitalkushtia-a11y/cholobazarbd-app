@@ -92,6 +92,19 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
+        // অ্যাডমিনের ঘোষণা: ওপরের সারিতে জায়গা কম, তাই ঠিক নিচে
+        Positioned(
+          top: 66,
+          right: 12,
+          child: _FloatingPill(
+            onTap: () => app.go(Screen.notices),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Icon(Icons.notifications_rounded, size: 22, color: kGreen, semanticLabel: S.newsTitle),
+            ),
+          ),
+        ),
+
         // নিচ থেকে টেনে তোলা যায় এমন প্যানেল
         DraggableScrollableSheet(
           initialChildSize: 0.56,
@@ -220,41 +233,49 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // প্রোমো
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      gradient: const LinearGradient(colors: [kGreen, Color(0xFF12A07B)]),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                S.promoTitle,
-                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(S.promoCode, style: const TextStyle(fontSize: 13, color: Color(0xFFD5F0E6))),
-                            ],
+                  // প্রোমো: অ্যাডমিন কোনো কোড চালু রাখলে তবেই
+                  if (app.offer case final offer?)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: const LinearGradient(colors: [kGreen, Color(0xFF12A07B)]),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  S.promoOffer(offer.percent, offer.max),
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  S.promoLine(offer.code, offer.until),
+                                  style: const TextStyle(fontSize: 13, color: Color(0xFFD5F0E6)),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            shape: BoxShape.circle,
+                          const SizedBox(width: 12),
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.local_offer_rounded, color: Colors.white, size: 26),
                           ),
-                          child: const Icon(Icons.local_offer_rounded, color: Colors.white, size: 26),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             );
@@ -889,15 +910,27 @@ class RideScreen extends StatelessWidget {
                 children: [
                   const Icon(Icons.access_time_rounded, color: kGreen, size: 22),
                   const SizedBox(width: 8),
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(
-                    live ? S.minutes(min) : S.minutesLeft,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen, height: 1.1),
-                  ))),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        live ? S.minutes(min) : S.minutesLeft,
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen, height: 1.1),
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
-                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(
-                    live ? S.kmLeft(left == null ? r!.km : etaKm(left)) : S.distanceLeft,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kInk),
-                  ))),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        live ? S.kmLeft(left == null ? r!.km : etaKm(left)) : S.distanceLeft,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kInk),
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -1040,6 +1073,11 @@ class DoneScreen extends StatelessWidget {
                       taka(app.shownFare),
                       style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
                     ),
+                    if (app.ride case final r? when r.discount > 0)
+                      Text(
+                        '${S.fareWord} ${taka(r.fare)} − ${S.discountWord} ${taka(r.discount)}',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kGreen),
+                      ),
                   ],
                 ),
               ),

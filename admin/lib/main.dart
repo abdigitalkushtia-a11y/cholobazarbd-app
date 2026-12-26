@@ -6,12 +6,14 @@ import 'admin_dashboard.dart';
 import 'admin_data.dart';
 import 'admin_drivers.dart';
 import 'admin_map.dart';
+import 'admin_money.dart';
+import 'admin_promo.dart';
 import 'admin_rides.dart';
 import 'colors.dart';
 import 'firebase_setup.dart';
 
 // অ্যাডমিন প্যানেল। ধাপ ২: লগইন, টেস্ট কোড, যাত্রী-চালকের তালিকা আর চালক অনুমোদন।
-// ধাপ ৬: ড্যাশবোর্ড, লাইভ ম্যাপ, রাইডের পথ, অভিযোগ, রিপোর্ট। টাকার হিসাব আর নোটিফিকেশন ধাপ ৭-এ।
+// ধাপ ৬: ড্যাশবোর্ড, লাইভ ম্যাপ, রাইডের পথ, অভিযোগ, রিপোর্ট। ধাপ ৭: টাকার হিসাব, প্রোমো, ঘোষণা।
 
 /// অ্যাডমিন প্যানেলের অংশগুলো (CLAUDE.md অনুযায়ী)
 const sections = <(String, IconData)>[
@@ -126,13 +128,12 @@ class _AdminHomeState extends State<AdminHome> {
 
   /// বেছে নেওয়া অংশের ভেতরের তথ্য
   List<Widget> _content() {
-    const later = Panel(
-      child: Text('এই অংশটা ধাপ ৭-এ বানানো হবে।', style: TextStyle(fontSize: 16, color: kMuted)),
-    );
     if (!widget.live) {
       return [
         if (selected == 0) ...[FirebaseBadge(widget.firebase), const SizedBox(height: 12)],
-        later,
+        const Panel(
+          child: Text('Firebase সংযোগ হলে এখানে তথ্য আসবে।', style: TextStyle(fontSize: 16, color: kMuted)),
+        ),
       ];
     }
     return switch (selected) {
@@ -149,9 +150,10 @@ class _AdminHomeState extends State<AdminHome> {
       4 => const [RiderList()],
       5 => const [RideList()],
       6 => const [FareRateCard()],
+      7 => const [MoneyPage()],
       8 => const [ComplaintList()],
-      10 => const [ReportPage()],
-      _ => const [later],
+      9 => const [PromoPage()],
+      _ => const [ReportPage()],
     };
   }
 

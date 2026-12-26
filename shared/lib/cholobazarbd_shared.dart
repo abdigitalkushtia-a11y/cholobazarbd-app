@@ -11,6 +11,7 @@ export 'src/language_screen.dart';
 export 'src/login_screens.dart';
 export 'src/logo.dart';
 export 'src/map_view.dart';
+export 'src/money.dart';
 export 'src/phone.dart';
 export 'src/track.dart';
 export 'src/complaint.dart';

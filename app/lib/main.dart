@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_state.dart';
 import 'booking_screens.dart';
 import 'food_screens.dart';
+import 'notices_screen.dart';
 import 'rider_screens.dart';
 
 Future<void> main() async {
@@ -72,6 +73,8 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
         return CartScreen(app);
       case Screen.ordered:
         return OrderedScreen(app);
+      case Screen.notices:
+        return NoticesScreen(app);
     }
   }
 

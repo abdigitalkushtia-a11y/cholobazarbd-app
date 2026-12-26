@@ -110,6 +110,27 @@ service cloud.firestore {
               get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin));
     }
 
+    // ---------- টাকা (ধাপ ৭) ----------
+    // কমিশনের হার আর পাওনার সীমা settings/money থেকে, না থাকলে শুরুর মান ১৫% আর ৳৫০০ (shared/lib/src/money.dart-এও একই)।
+    function moneyRules() { return /databases/$(database)/documents/settings/money; }
+    function commissionPercent() { return exists(moneyRules()) ? get(moneyRules()).data.percent : 15; }
+    function dueLimit() { return exists(moneyRules()) ? get(moneyRules()).data.limit : 500; }
+    // শতকরা অংশ, পূর্ণ টাকায়। অ্যাপেও হুবহু এই হিসাব।
+    function partOf(fare, percent) { return math.floor((fare * percent + 50) / 100.0); }
+    function duePath(uid) { return /databases/$(database)/documents/dues/$(uid); }
+    // পাওনা সীমায় পৌঁছালে নতুন রাইড নেওয়া যায় না
+    function dueOk(uid) { return !exists(duePath(uid)) || get(duePath(uid)).data.due < dueLimit(); }
+
+    // প্রোমো: চালু কোড, মেয়াদ আছে, ছাড় ঠিক হিসাবে, আর এই যাত্রীর ব্যবহারের খাতায় এই রাইডই লেখা হচ্ছে
+    function promoOk(r, rideId) {
+      let p = get(/databases/$(database)/documents/promos/$(r.promo)).data;
+      let part = partOf(r.fare, p.percent);
+      return p.active == true && request.time < p.until
+        && r.discount is int && r.discount > 0
+        && r.discount == (part < p.max ? part : p.max)
+        && getAfter(/databases/$(database)/documents/promoUses/$(request.auth.uid + '_' + r.promo)).data.rideId == rideId;
+    }
+
     // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে। যে চালককে এখন জিজ্ঞেস করা হচ্ছে (offerTo), সেও দেখবে।
     // ধাপ: searching → accepted → arrived → riding → done, অথবা cancelled।
     match /rides/{rideId} {
@@ -145,6 +166,7 @@ service cloud.firestore {
           && onlyChanges(['status', 'driverId', 'driverName', 'driverPhone', 'driverPlate', 'acceptedAt'])
           && now().driverId == request.auth.uid
           && driver.status == 'approved'
+          && dueOk(request.auth.uid)
           && now().driverName == driver.name
           && now().driverPhone == driver.phone
           && now().driverPlate == driver.bikePlate
@@ -164,8 +186,12 @@ service cloud.firestore {
             && onlyChanges(['status', 'startedAt', 'pinTry']) && now().startedAt == request.time
             && now().pinTry == get(/databases/$(database)/documents/rides/$(rideId)/secret/pin).data.pin)
           || (moves(['riding'], 'done')
-            && onlyChanges(['status', 'endedAt', 'endMonth']) && now().endedAt == request.time
-            && now().endMonth.matches('20[0-9]{2}-[01][0-9]'))
+            && onlyChanges(['status', 'endedAt', 'endMonth', 'commission']) && now().endedAt == request.time
+            && now().endMonth.matches('20[0-9]{2}-[01][0-9]')
+            // কমিশন না বসালে বা একই সাথে পাওনায় যোগ না করলে রাইড শেষ হয় না
+            && now().commission is int
+            && now().commission == partOf(was().fare, commissionPercent())
+            && getAfter(duePath(request.auth.uid)).data.rideId == rideId)
           // যাত্রী আসেননি: পৌঁছানোর ৫ মিনিট পর
           || (moves(['arrived'], 'cancelled')
             && onlyChanges(['status', 'cancelledAt', 'cancelledBy'])
@@ -191,7 +217,7 @@ service cloud.firestore {
                                         && resource.data.status == 'searching'));
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['riderId', 'riderName', 'riderPhone', 'vehicle', 'pay', 'status',
-             'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt'])
+             'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt', 'promo', 'discount'])
         && request.resource.data.riderId == request.auth.uid
         && validName(request.resource.data.riderName)
         && isMyPhone(request.resource.data.riderPhone)
@@ -208,7 +234,9 @@ service cloud.firestore {
         && request.resource.data.minutes is int && request.resource.data.minutes >= 1
         && request.resource.data.fare is int
         && request.resource.data.createdAt == request.time
-        && fareOk(request.resource.data);
+        && fareOk(request.resource.data)
+        && ((!('promo' in request.resource.data) && !('discount' in request.resource.data))
+            || promoOk(request.resource.data, rideId));
       allow update: if signedIn()
         && (riderMay() || rejects() || driverMay() || adminCloses()
             || accepts(get(driverPath(request.auth.uid)).data));
@@ -290,6 +318,82 @@ service cloud.firestore {
         && request.resource.data.sum == resource.data.sum + starsNow(uid)
         && request.resource.data.count == resource.data.count + 1;
       allow delete: if false;
+    }
+
+    // চালকের পাওনা। চালক শুধু নিজের চলতি রাইড শেষ করার সাথে, ঠিক যত কমিশন তত যোগ করতে পারে
+    // (প্রোমোর ছাড় বাদ যায়, কারণ যাত্রী চালককে ততটা কম দিয়েছেন)। নিজে কমাতে পারে না।
+    match /dues/{uid} {
+      function d() { return request.resource.data; }
+      function shapeOk() {
+        return d().keys().hasOnly(['due', 'rideId', 'at']) && d().due is int && d().at == request.time;
+      }
+      function rideAdds(before) {
+        let was = get(/databases/$(database)/documents/rides/$(d().rideId)).data;
+        let done = getAfter(/databases/$(database)/documents/rides/$(d().rideId)).data;
+        return was.driverId == uid && was.status == 'riding' && done.status == 'done'
+          && d().due == before + done.commission - was.get('discount', 0);
+      }
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if shapeOk() && (isAdmin() || (isMe(uid) && rideAdds(0)));
+      allow update: if shapeOk() && (isAdmin() || (isMe(uid) && rideAdds(resource.data.due)));
+      allow delete: if false;
+    }
+
+    // চালকের জমা দেওয়া টাকার খাতা: লেখে শুধু অ্যাডমিন, মোছা যায় না। ভুল হলে "undone" চিহ্ন পড়ে।
+    match /payments/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.driverId == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['driverId', 'driverName', 'amount', 'method', 'at'])
+        && request.resource.data.driverId is string
+        && request.resource.data.amount is int
+        && request.resource.data.amount > 0 && request.resource.data.amount <= 100000
+        && request.resource.data.method in ['cash', 'bkash', 'nagad']
+        && request.resource.data.at == request.time;
+      allow update: if isAdmin() && onlyChanges(['undone'])
+        && !('undone' in resource.data) && request.resource.data.undone == true;
+      allow delete: if false;
+    }
+
+    // প্রোমো কোড: লগইন করা সবাই দেখে, বানায় আর বন্ধ করে শুধু অ্যাডমিন
+    match /promos/{code} {
+      allow read: if signedIn();
+      allow create: if isAdmin() && code.matches('[A-Z0-9]{3,20}')
+        && request.resource.data.keys().hasOnly(['percent', 'max', 'until', 'active', 'createdAt'])
+        && request.resource.data.percent is int
+        && request.resource.data.percent >= 1 && request.resource.data.percent <= 100
+        && request.resource.data.max is int && request.resource.data.max >= 1
+        && request.resource.data.until is timestamp;
+      allow update: if isAdmin() && onlyChanges(['active']);
+      allow delete: if false;
+    }
+
+    // কে কোন কোড কোন রাইডে লাগিয়েছেন: একজন একটা কোড একবার। সেই রাইড বাতিল হলে আবার লাগানো যায়।
+    match /promoUses/{id} {
+      function u() { return request.resource.data; }
+      function newRide() {
+        return u().keys().hasOnly(['uid', 'code', 'rideId', 'at'])
+          && u().uid == request.auth.uid && id == u().uid + '_' + u().code
+          && u().at == request.time
+          && !exists(/databases/$(database)/documents/rides/$(u().rideId))
+          && getAfter(/databases/$(database)/documents/rides/$(u().rideId)).data.riderId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/rides/$(u().rideId)).data.promo == u().code;
+      }
+      allow get: if signedIn() && (isAdmin() || id.matches(request.auth.uid + '_.*'));
+      allow create: if signedIn() && newRide();
+      allow update: if signedIn() && newRide()
+        && get(/databases/$(database)/documents/rides/$(resource.data.rideId)).data.status == 'cancelled';
+      allow delete: if false;
+    }
+
+    // ঘোষণা: লগইন করা সবাই পড়ে, লেখে আর মোছে শুধু অ্যাডমিন
+    match /notices/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['to', 'title', 'body', 'titleEn', 'bodyEn', 'at'])
+        && request.resource.data.to in ['all', 'riders', 'drivers']
+        && request.resource.data.at == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
     // ভাড়ার রেট ও অন্যান্য সেটিং: লগইন করা সবাই পড়বে, বদলাবে শুধু অ্যাডমিন
