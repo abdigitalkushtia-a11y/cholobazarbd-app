@@ -10,6 +10,7 @@ import 'auth.dart';
 import 'complaint.dart';
 import 'geo.dart';
 import 'money.dart';
+import 'parcel.dart';
 
 /// বাইকের ভাড়ার রেট। অ্যাডমিন প্যানেল থেকে বদলানো যায় (settings/fare)।
 /// অ্যাডমিন কিছু না বসালে নিচের শুরুর রেট। এই সংখ্যাগুলো firestore.rules আর অ্যাডমিন প্যানেলেও একই রাখতে হবে।
@@ -19,18 +20,20 @@ class FareRates {
   final num perKm;
   final num perMin;
 
-  FareQuote quote(RouteInfo r) =>
-      FareQuote(base.round(), (perKm * r.km).round(), (perMin * r.minutes).round(), this);
+  /// [extra] = পার্সেলের ওজনের বাড়তি টাকা
+  FareQuote quote(RouteInfo r, {int extra = 0}) =>
+      FareQuote(base.round(), (perKm * r.km).round(), (perMin * r.minutes).round(), this, extra: extra);
 }
 
 /// ভাড়া = বেস + কিমির অংশ + মিনিটের অংশ
 class FareQuote {
-  const FareQuote(this.base, this.kmPart, this.minPart, this.rates);
+  const FareQuote(this.base, this.kmPart, this.minPart, this.rates, {this.extra = 0});
   final int base;
   final int kmPart;
   final int minPart;
   final FareRates rates;
-  int get total => base + kmPart + minPart;
+  final int extra;
+  int get total => base + kmPart + minPart + extra;
 }
 
 /// রাইডের অবস্থা (firestore.rules-এও একই নাম)
@@ -67,6 +70,7 @@ class BookedRide {
     this.promo = '',
     this.discount = 0,
     this.commission,
+    this.parcel,
   });
   final String id;
   final Place pickup;
@@ -97,6 +101,9 @@ class BookedRide {
 
   /// রাইড শেষে বসা কমিশন। null = রাইড শেষ হয়নি, বা কমিশন চালুর আগের রাইড।
   final int? commission;
+
+  /// null = সাধারণ রাইড
+  final Parcel? parcel;
 
   /// যাত্রী হাতে যত দেবেন
   int get toPay => fare - discount;
@@ -137,6 +144,7 @@ class BookedRide {
       promo: text('promo'),
       discount: (d['discount'] as num? ?? 0).toInt(),
       commission: (d['commission'] as num?)?.toInt(),
+      parcel: Parcel.from(d['parcel']),
     );
   }
 
@@ -172,6 +180,7 @@ class BookedRide {
     promo: promo,
     discount: discount ?? this.discount,
     commission: commission ?? this.commission,
+    parcel: parcel,
     status: status ?? this.status,
     driverId: driverId ?? this.driverId,
     driverName: driverName ?? this.driverName,
@@ -248,7 +257,21 @@ abstract class RideStore {
 
   /// চালক খোঁজা চলছে এমন রাইড (অ্যাপ বন্ধ করে খুললে ফিরিয়ে আনতে)
   Future<BookedRide?> active(Profile rider);
-  Future<BookedRide> book(Profile rider, Place pickup, Place drop, RouteInfo route, FareQuote quote, {Promo? promo});
+  Future<BookedRide> book(
+    Profile rider,
+    Place pickup,
+    Place drop,
+    RouteInfo route,
+    FareQuote quote, {
+    Promo? promo,
+    Parcel? parcel,
+  });
+
+  /// পার্সেল চালু কি না, আর ওজনের বাড়তি টাকা
+  Future<ParcelRules> parcelRules();
+
+  /// এই যাত্রীর সব রাইড আর পার্সেল, নতুনগুলো আগে
+  Future<List<BookedRide>> history(String uid);
 
   /// কোডটা এই যাত্রী এখন লাগাতে পারেন কি না। না পারলে [PromoError]।
   Future<Promo> promo(String uid, String code);
@@ -351,6 +374,7 @@ class FirebaseRideStore implements RideStore {
     RouteInfo route,
     FareQuote quote, {
     Promo? promo,
+    Parcel? parcel,
   }) async {
     final off = promo?.discount(quote.total) ?? 0;
     final ref = _db.collection('rides').doc();
@@ -374,6 +398,7 @@ class FirebaseRideStore implements RideStore {
           'createdAt': FieldValue.serverTimestamp(),
           if (off > 0) 'promo': promo!.code,
           if (off > 0) 'discount': off,
+          if (parcel != null) 'parcel': parcel.toMap(),
         });
         if (off > 0) {
           tx.set(_db.doc('promoUses/${rider.uid}_${promo!.code}'), {
@@ -401,7 +426,21 @@ class FirebaseRideStore implements RideStore {
       riderPhone: rider.phone,
       promo: off > 0 ? promo!.code : '',
       discount: off,
+      parcel: parcel,
     );
+  }
+
+  @override
+  Future<ParcelRules> parcelRules() async =>
+      ParcelRules.from((await _db.doc('settings/parcel').get(_server).timeout(_wait)).data());
+
+  @override
+  Future<List<BookedRide>> history(String uid) async {
+    // সাজানো হয় ফোনে, তাই সার্ভারে আলাদা index লাগে না। একজনের ৩০০-র বেশি অর্ডার হলে index বসিয়ে পাতা ভাগ করতে হবে।
+    final q = await _db.collection('rides').where('riderId', isEqualTo: uid).limit(300).get(_server).timeout(_wait);
+    final now = DateTime.now();
+    return [for (final d in q.docs) BookedRide.fromDoc(d)]
+      ..sort((a, b) => (b.createdAt ?? now).compareTo(a.createdAt ?? now));
   }
 
   @override
@@ -485,6 +524,15 @@ class DemoRideStore implements RideStore {
   int? stars;
   Map<String, Promo> promos = {};
   final usedPromos = <String>{};
+  ParcelRules parcels = const ParcelRules();
+  List<BookedRide> past = const [];
+
+  @override
+  Future<ParcelRules> parcelRules() async => parcels;
+
+  @override
+  Future<List<BookedRide>> history(String uid) async => past;
+
   List<Notice> news = const [];
   final _changes = StreamController<BookedRide>.broadcast();
   final spots = StreamController<LatLng>.broadcast();
@@ -520,8 +568,10 @@ class DemoRideStore implements RideStore {
     RouteInfo route,
     FareQuote quote, {
     Promo? promo,
+    Parcel? parcel,
   }) async =>
       current = BookedRide(
+        parcel: parcel,
         promo: promo?.code ?? '',
         discount: promo?.discount(quote.total) ?? 0,
         id: 'demo',

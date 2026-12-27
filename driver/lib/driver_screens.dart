@@ -458,7 +458,7 @@ class _RequestCardState extends State<_RequestCard> {
       child: Column(
         children: [
           Text(
-            S.newRequest,
+            d.parcel == null ? S.newRequest : S.newParcel,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
           ),
           const SizedBox(height: 12),
@@ -499,6 +499,15 @@ class _RequestCardState extends State<_RequestCard> {
                 PlaceLine(kMint, d.pickupName, round: true),
                 const SizedBox(height: 6),
                 PlaceLine(Colors.white, d.dropName, round: false),
+                if (d.parcel case final p?) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    S.parcelLine(p.what, p.kg),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAmber),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Text(
                   d.live ? S.requestInfo(etaKm(d.metersToGo), d.offer?.km ?? 0) : S.requestDistance,
@@ -643,10 +652,11 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     final step = d.tripStep;
     final riding = step == TripStep.riding;
 
+    final parcel = d.parcel;
     final title = switch (step) {
-      TripStep.toPickup => S.goingToPassenger,
-      TripStep.waiting => S.waitingForPassenger,
-      TripStep.riding => S.rideInProgress,
+      TripStep.toPickup => parcel == null ? S.goingToPassenger : S.goingToSender,
+      TripStep.waiting => parcel == null ? S.waitingForPassenger : S.atSender,
+      TripStep.riding => parcel == null ? S.rideInProgress : S.parcelGoing,
     };
 
     return LayoutBuilder(
@@ -701,13 +711,14 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                if (parcel != null) ...[_ParcelCard(parcel, d, call: riding), const SizedBox(height: 12)],
                 ..._stepBody(d, step),
                 const Spacer(),
                 const SizedBox(height: 16),
                 switch (step) {
-                  TripStep.toPickup => PrimaryButton(S.arrivedAtPickup, color: kGo, onTap: () => _act(d.arriveAtPickup())),
-                  TripStep.waiting => PrimaryButton(S.startWithPin, color: kGo, onTap: _start),
-                  TripStep.riding => PrimaryButton(S.endRide, color: kGo, onTap: () => _act(d.endRide())),
+                  TripStep.toPickup => PrimaryButton(parcel == null ? S.arrivedAtPickup : S.reachedSender, color: kGo, onTap: () => _act(d.arriveAtPickup())),
+                  TripStep.waiting => PrimaryButton(parcel == null ? S.startWithPin : S.startParcel, color: kGo, onTap: _start),
+                  TripStep.riding => PrimaryButton(parcel == null ? S.endRide : S.parcelGiven, color: kGo, onTap: () => _act(d.endRide())),
                 },
               ],
             ),
@@ -764,7 +775,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            S.enterPin,
+            d.parcel == null ? S.enterPin : S.enterSenderPin,
             style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
           ),
           const SizedBox(height: 6),
@@ -803,7 +814,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 ),
                 onPressed: () => _act(d.cancelNoShow()),
                 child: Text(
-                  S.noShowCancel,
+                  d.parcel == null ? S.noShowCancel : S.senderMissing,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kSoftRed),
                 ),
               ),
@@ -847,7 +858,8 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          DarkCard(
+          // পার্সেলের টাকা শুরুতেই নেওয়া হয়ে গেছে
+          if (d.parcel == null) DarkCard(
             child: Column(
               children: [
                 Row(
@@ -870,6 +882,65 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
         ];
     }
   }
+}
+
+/// পার্সেল: কী জিনিস, কার কাছে যাবে। শুরুর আগে প্রেরকের কাছ থেকে কত নেবেন, পরে প্রাপককে কল।
+class _ParcelCard extends StatelessWidget {
+  const _ParcelCard(this.p, this.d, {required this.call});
+  final Parcel p;
+  final DriverState d;
+  final bool call;
+
+  @override
+  Widget build(BuildContext context) => DarkCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.inventory_2_rounded, color: kAmber, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    S.parcelLine(p.what, p.kg),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                  Text(S.receiverLine(p.toName, p.toPhone), style: const TextStyle(fontSize: 14, color: kSoftWhite)),
+                ],
+              ),
+            ),
+            if (call)
+              IconButton.filled(
+                tooltip: S.call,
+                style: IconButton.styleFrom(
+                  backgroundColor: kDarkLine,
+                  foregroundColor: kMint,
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: () => openPhone(context, p.toPhone),
+                icon: const Icon(Icons.call_rounded),
+              ),
+          ],
+        ),
+        if (!call) ...[
+          const Divider(height: 20, color: kDarkLine),
+          Row(
+            children: [
+              Expanded(child: Text(S.cashFromSender, style: const TextStyle(fontSize: 14, color: kDarkMuted))),
+              Text(
+                taka(d.cash),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
+            ],
+          ),
+          _PromoNote(d),
+        ],
+      ],
+    ),
+  );
 }
 
 /// প্রোমো থাকলে: যাত্রী কত কম দেবেন, আর চালক সেটা কীভাবে ফেরত পান
@@ -967,7 +1038,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
         const Center(child: Icon(Icons.check_circle_rounded, color: kMint, size: 64)),
         const SizedBox(height: 8),
         Text(
-          S.rideDone,
+          d.parcel == null ? S.rideDone : S.parcelDone,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
         ),
@@ -976,7 +1047,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
           padding: 18,
           child: Column(
             children: [
-              Text(S.takeCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+              Text(d.parcel == null ? S.takeCash : S.cashTaken, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
               const SizedBox(height: 4),
               Text(
                 taka(d.cash),
@@ -1006,7 +1077,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
               ),
               const SizedBox(height: 10),
-              Text(S.ratePassenger, style: const TextStyle(fontSize: 15, color: kSoftWhite)),
+              Text(d.parcel == null ? S.ratePassenger : S.rateSender, style: const TextStyle(fontSize: 15, color: kSoftWhite)),
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

@@ -172,6 +172,9 @@ class _RideListState extends State<RideList> {
 
   /// 'all', 'active', 'done' বা 'cancelled'
   String status = 'all';
+
+  /// null = সব, true = শুধু পার্সেল, false = শুধু রাইড
+  bool? parcels;
   late Stream<QuerySnapshot<Data>> _rides = _query();
 
   @override
@@ -230,6 +233,7 @@ class _RideListState extends State<RideList> {
   bool _shown(Data r) {
     final t = timeOf(r['createdAt']);
     return rideMatches(r, _text.text)
+        && (parcels == null || (parcelOf(r) != null) == parcels)
         && (day == null || (t != null && dayStart(t) == dayStart(day!)))
         && switch (status) {
           'active' => isActive(r),
@@ -248,7 +252,7 @@ class _RideListState extends State<RideList> {
             controller: _text,
             onChanged: _typed,
             decoration: InputDecoration(
-              hintText: 'নাম, ফোন, বাইকের নম্বর বা জায়গা',
+              hintText: 'নাম, ফোন, বাইকের নম্বর, জায়গা বা জিনিস',
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: kGround,
@@ -260,8 +264,16 @@ class _RideListState extends State<RideList> {
             spacing: 8,
             runSpacing: 4,
             children: [
+              for (final (v, name) in const [(null, 'সব সেবা'), (false, 'রাইড'), (true, 'পার্সেল')])
+                ChoiceChip(
+                  label: Text(name),
+                  selected: v == parcels,
+                  showCheckmark: false,
+                  selectedColor: kGreenLight,
+                  onSelected: (_) => setState(() => parcels = v),
+                ),
               for (final (k, name) in const [
-                ('all', 'সব'),
+                ('all', 'সব অবস্থা'),
                 ('active', 'চলছে'),
                 ('done', 'শেষ'),
                 ('cancelled', 'বাতিল'),
@@ -298,11 +310,14 @@ class _RideListState extends State<RideList> {
                 ..sort((a, b) => (timeOf(b.data()['createdAt']) ?? DateTime.now())
                     .compareTo(timeOf(a.data()['createdAt']) ?? DateTime.now()));
               final recent = day == null && phone.isEmpty;
+              final sums = orderSums(docs.map((d) => d.data()));
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  OrderSumsBar(sums),
+                  const SizedBox(height: 8),
                   Text(
-                    '${bn(docs.length)}টা রাইড${recent ? ' (শেষ ১০০টার মধ্যে। পুরোনো খুঁজতে তারিখ বা পুরো ফোন নম্বর দিন)' : ''}',
+                    '${bn(docs.length)}টা অর্ডার${recent ? ' (শেষ ১০০টার মধ্যে। পুরোনো খুঁজতে তারিখ বা পুরো ফোন নম্বর দিন)' : ''}',
                     style: const TextStyle(fontSize: 14, color: kMuted),
                   ),
                   for (final d in docs) RideRow(d.data(), onTap: () => openRide(context, d.reference)),
@@ -314,6 +329,37 @@ class _RideListState extends State<RideList> {
       ),
     );
   }
+}
+
+/// নিচের তালিকার যোগফল (শুধু শেষ হওয়া অর্ডার)
+class OrderSumsBar extends StatelessWidget {
+  const OrderSumsBar(this.s, {super.key});
+  final ({int done, int money, int commission}) s;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: kGreenLight, borderRadius: BorderRadius.circular(12)),
+    child: Wrap(
+      spacing: 28,
+      runSpacing: 8,
+      children: [
+        for (final (label, value) in [
+          ('শেষ হয়েছে', '${bn(s.done)}টা'),
+          ('মোট লেনদেন', taka(s.money)),
+          ('আপনার কমিশন', taka(s.commission)),
+        ])
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 14, color: kMuted)),
+              Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
+            ],
+          ),
+      ],
+    ),
+  );
 }
 
 /// রাইডের অবস্থা বাংলায়
@@ -369,6 +415,7 @@ class RideRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (status, color) = rideStatus(r);
+    final parcel = parcelOf(r);
     const muted = TextStyle(fontSize: 14, color: kMuted);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -383,7 +430,10 @@ class RideRow extends StatelessWidget {
                 children: [
                   Text('${r['pickupName']} → ${r['dropName']}',
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
-                  Text('যাত্রী: ${r['riderName']} · ${phoneText(r['riderPhone'])}', style: muted),
+                  if (parcel != null)
+                    Text('পার্সেল: ${parcel['what']}, ${bn(parcel['kg'])} কেজি পর্যন্ত',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kGreen)),
+                  Text('${parcel == null ? 'যাত্রী' : 'প্রেরক'}: ${r['riderName']} · ${phoneText(r['riderPhone'])}', style: muted),
                   if (r['driverName'] != null)
                     Text('চালক: ${r['driverName']} · ${phoneText(r['driverPhone'])}', style: muted),
                   Text(dayClock(timeOf(r['createdAt'])), style: muted),
@@ -394,7 +444,7 @@ class RideRow extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(taka(r['fare'] as num? ?? 0),
+                Text(taka(paidOf(r)),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
                 Text(status, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
                 if (isStuck(r, DateTime.now()))

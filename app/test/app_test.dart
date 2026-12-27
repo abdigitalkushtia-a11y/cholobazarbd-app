@@ -97,10 +97,10 @@ void main() {
     expect(app.rating, 4);
     expect(find.text(S.ratingLabel(4)), findsOneWidget);
 
-    app.go(Screen.parcel);
+    app.openParcel();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text(S.chargeCash), findsOneWidget);
+    expect(find.text(S.seeCharge), findsOneWidget);
   });
 
   testWidgets('লগইন: নতুন নম্বরে নাম চায়, পুরোনো নম্বরে সোজা ঢোকে', (tester) async {
@@ -270,6 +270,133 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.screen, Screen.home);
     expect(rides.current, isNull);
+  });
+
+  for (final bangla in [true, false]) {
+    testWidgets('পার্সেল: ট্যাব, ফর্ম, চার্জ, পাঠানো, পৌঁছানো (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final rides = DemoRideStore(live: true);
+      final app = await startWith(tester, rides: rides);
+      tester.view.physicalSize = const Size(640, 1136); // ছোট ফোন, ৩২০ চওড়া
+      tester.view.devicePixelRatio = 2;
+      app.setLanguage(bangla);
+      addTearDown(() => S.bangla = true);
+      await tester.pumpAndSettle();
+      expect(find.text(S.parcel), findsNothing); // রাইডের ট্যাবে শুধু রাইড
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text(S.tabServices));
+      await tester.pumpAndSettle();
+      expect(find.text(S.vehicleName('bike')), findsNothing);
+      await tester.tap(find.text(S.food));
+      await tester.pump();
+      expect(find.text(S.soonNote), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.text(S.food))).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.parcel));
+      await tester.pumpAndSettle();
+      expect(app.screen, Screen.parcel);
+      await tester.tap(find.text(S.seeCharge));
+      await tester.pumpAndSettle();
+      expect(app.screen, Screen.parcel); // খালি ফর্ম এগোয় না
+      expect(find.text(S.needPlaces), findsOneWidget);
+
+      final form = find.byType(Scrollable).first;
+      Future<void> write(String id, String text) async {
+        await tester.scrollUntilVisible(find.byKey(Key(id)), 80, scrollable: form);
+        await tester.enterText(find.byKey(Key(id)), text);
+        await tester.pump();
+      }
+
+      await write('parcelWhat', 'কাপড়');
+      await tester.ensureVisible(find.text(S.upToKg(5)));
+      await tester.tap(find.text(S.upToKg(5)));
+      await write('parcelName', 'রহিম');
+      await write('parcelPhone', '12345');
+      expect(app.parcelReady, isFalse);
+      await write('parcelPhone', '০১৯১২৩৪৫৬৭৮');
+      app.pickParcelPlace(pickup: false);
+      await tester.pumpAndSettle();
+      app.placeChosen(const Place(LatLng(23.91, 89.137), 'থানাপাড়া'));
+      await tester.pumpAndSettle();
+      // জায়গা বেছে ফিরলে লেখা থাকে
+      expect((app.screen, app.parcelWhat, app.parcelReady), (Screen.parcel, 'কাপড়', true));
+      expect(find.text('থানাপাড়া'), findsOneWidget);
+      await tester.tap(find.text(S.seeCharge));
+      await tester.pumpAndSettle();
+      expect(app.quote!.total, 85); // ৬৫ + ৫ কেজির ২০
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(S.sendParcelFor(85)));
+      await tester.tap(find.text(S.sendParcelFor(85)));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      final p = rides.current!.parcel!;
+      expect((p.what, p.kg, p.toName, p.toPhone), ('কাপড়', 5, 'রহিম', '01912345678'));
+      expect(app.screen, Screen.search);
+      for (final (s, screen, text) in [
+        (RideStatus.accepted, Screen.track, S.handoverPin),
+        (RideStatus.riding, Screen.ride, S.parcelGoing),
+        (RideStatus.done, Screen.done, S.parcelDone),
+      ]) {
+        rides.change(rides.current!.copyWith(status: s, driverId: 'a', driverName: 'জামাল', driverPlate: 'ক-১২'));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        expect(app.screen, screen);
+        expect(find.text(text), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: text);
+      }
+      await tester.tap(find.text(S.done));
+      await tester.pumpAndSettle();
+      expect((app.screen, app.isParcel, app.parcelWhat), (Screen.home, false, ''));
+    });
+  }
+
+  testWidgets('পার্সেল বন্ধ থাকলে জানায়; রাইডে গেলে পার্সেলের গন্তব্য থাকে না', (tester) async {
+    final app = await startWith(tester, rides: DemoRideStore(live: true)..parcels = const ParcelRules(on: false));
+    app.openParcel();
+    app.parcelWhat = 'বই';
+    app.parcelTo = 'রহিম';
+    app.parcelPhone = '01912345678';
+    app.placeChosen(const Place(LatLng(23.91, 89.137), 'থানাপাড়া'));
+    if (app.drop == null) {
+      app.choosePickup(false);
+      app.placeChosen(const Place(LatLng(23.91, 89.137), 'থানাপাড়া'));
+    }
+    app.quoteParcel();
+    await tester.pumpAndSettle();
+    expect(find.text(S.parcelOff), findsOneWidget);
+    app.back();
+    app.back();
+    expect(app.screen, Screen.services);
+    app.openDestination();
+    expect((app.parcelMode, app.drop), (false, null));
+    app.go(Screen.home);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('আমার অর্ডার: যোগফল, বাছাই, পুরো হিসাব', (tester) async {
+    const a = Place(kushtiaCenter, 'মজমপুর'), b = Place(LatLng(23.91, 89.137), 'থানাপাড়া');
+    final at = DateTime(2026, 12, 26, 16, 5);
+    final rides = DemoRideStore(live: true)
+      ..past = [
+        BookedRide(id: '1', pickup: a, drop: b, km: 3.2, minutes: 11, fare: 65, discount: 30, promo: 'CHOLO50',
+            status: RideStatus.done, driverName: 'জামাল', driverPlate: 'ক-১২', createdAt: at),
+        BookedRide(id: '2', pickup: a, drop: b, km: 3.2, minutes: 11, fare: 85, status: RideStatus.done, createdAt: at,
+            parcel: const Parcel(what: 'কাপড়', kg: 5, toName: 'রহিম', toPhone: '01912345678')),
+        BookedRide(id: '3', pickup: a, drop: b, km: 3.2, minutes: 11, fare: 65, status: RideStatus.cancelled, createdAt: at),
+      ];
+    final app = await startWith(tester, rides: rides);
+    app.go(Screen.orders);
+    await tester.pumpAndSettle();
+    expect(find.text('৳১২০'), findsOneWidget); // ৩৫ + ৮৫, বাতিলটা বাদ
+    await tester.tap(find.text(S.parcel));
+    await tester.pumpAndSettle();
+    expect(find.text('থানাপাড়া'), findsNothing);
+    await tester.tap(find.text('কাপড় → রহিম'));
+    await tester.pumpAndSettle();
+    expect(find.text(S.parcelLine('কাপড়', 5)), findsOneWidget);
+    expect(find.textContaining('০১৯১২৩৪৫৬৭৮'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('আগের বুকিং চললে অ্যাপ খুললে সেটাই দেখায়', (tester) async {

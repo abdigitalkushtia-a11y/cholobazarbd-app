@@ -105,9 +105,26 @@ service cloud.firestore {
     }
     function savedRates() { return /databases/$(database)/documents/settings/fare; }
     function fareOk(r) {
-      return (!exists(savedRates()) && fareMatches(r, 22, 10, 1))
-        || (exists(savedRates()) && fareMatches(r, get(savedRates()).data.bikeBase,
+      return (!exists(savedRates()) && fareMatches(r, 22 + parcelExtra(r), 10, 1))
+        || (exists(savedRates()) && fareMatches(r, get(savedRates()).data.bikeBase + parcelExtra(r),
               get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin));
+    }
+
+    // পার্সেল: রাইডের মতোই, সাথে জিনিস, ওজন আর প্রাপক। চার্জ = বাইকের ভাড়া + ওজনের বাড়তি টাকা।
+    // অ্যাডমিন settings/parcel-এ বদলান, না থাকলে শুরুর মান (shared/lib/src/parcel.dart-এও একই)।
+    function parcelRules() { return /databases/$(database)/documents/settings/parcel; }
+    function parcelSet(name, start) { return exists(parcelRules()) ? get(parcelRules()).data[name] : start; }
+    function parcelExtra(r) {
+      return !('parcel' in r) || r.parcel.kg == 1 ? 0
+        : (r.parcel.kg == 5 ? parcelSet('extra5', 20) : parcelSet('extra10', 50));
+    }
+    function parcelOk(r) {
+      return !('parcel' in r) || (r.parcel.keys().hasOnly(['what', 'kg', 'toName', 'toPhone'])
+        && r.parcel.what is string && r.parcel.what.size() >= 2 && r.parcel.what.size() <= 60
+        && r.parcel.kg in [1, 5, 10]
+        && validName(r.parcel.toName)
+        && isBdPhone(r.parcel.toPhone)
+        && parcelSet('on', true) == true);
     }
 
     // ---------- টাকা (ধাপ ৭) ----------
@@ -217,7 +234,8 @@ service cloud.firestore {
                                         && resource.data.status == 'searching'));
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['riderId', 'riderName', 'riderPhone', 'vehicle', 'pay', 'status',
-             'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt', 'promo', 'discount'])
+             'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt', 'promo', 'discount', 'parcel'])
+        && parcelOk(request.resource.data)
         && request.resource.data.riderId == request.auth.uid
         && validName(request.resource.data.riderName)
         && isMyPhone(request.resource.data.riderPhone)

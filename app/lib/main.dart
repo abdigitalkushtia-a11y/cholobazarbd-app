@@ -9,6 +9,7 @@ import 'booking_screens.dart';
 import 'food_screens.dart';
 import 'notices_screen.dart';
 import 'rider_screens.dart';
+import 'services_screens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,6 +76,10 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
         return OrderedScreen(app);
       case Screen.notices:
         return NoticesScreen(app);
+      case Screen.services:
+        return ServicesScreen(app);
+      case Screen.orders:
+        return OrdersScreen(app);
     }
   }
 
@@ -99,6 +104,7 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
             },
             child: Scaffold(
               backgroundColor: kGround,
+              bottomNavigationBar: app.screen == Screen.home || app.screen == Screen.services ? HomeTabs(app) : null,
               body: SafeArea(
                 // কম্পিউটারের ব্রাউজারে খুললেও ফোনের মাপে দেখাবে
                 child: Center(

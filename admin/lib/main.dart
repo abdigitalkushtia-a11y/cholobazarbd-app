@@ -7,6 +7,7 @@ import 'admin_data.dart';
 import 'admin_drivers.dart';
 import 'admin_map.dart';
 import 'admin_money.dart';
+import 'admin_parcel.dart';
 import 'admin_promo.dart';
 import 'admin_rides.dart';
 import 'colors.dart';
@@ -22,7 +23,7 @@ const sections = <(String, IconData)>[
   ('চালক অনুমোদন', Icons.verified_user_outlined),
   ('চালকের তালিকা', Icons.two_wheeler),
   ('যাত্রীর তালিকা', Icons.people_outline),
-  ('রাইডের তালিকা', Icons.route_outlined),
+  ('অর্ডারের ইতিহাস', Icons.receipt_long_outlined),
   ('ভাড়ার রেট', Icons.price_change_outlined),
   ('টাকার হিসাব', Icons.account_balance_wallet_outlined),
   ('অভিযোগ', Icons.report_outlined),
@@ -149,7 +150,7 @@ class _AdminHomeState extends State<AdminHome> {
       3 => const [DriverList()],
       4 => const [RiderList()],
       5 => const [RideList()],
-      6 => const [FareRateCard()],
+      6 => const [FareRateCard(), SizedBox(height: 12), ParcelRateCard()],
       7 => const [MoneyPage()],
       8 => const [ComplaintList()],
       9 => const [PromoPage()],

@@ -212,7 +212,7 @@ class HistoryPage extends StatelessWidget {
     final rows = d.live
         ? [
             for (final r in d.trips)
-              (S.dayTime(r.endedAt ?? DateTime.now()), r.pickup.title, r.drop.title, r.fare, r.driverStars ?? 0),
+              ('${r.parcel == null ? '' : '${S.parcel}: ${r.parcel!.what} · '}${S.dayTime(r.endedAt ?? DateTime.now())}', r.pickup.title, r.drop.title, r.fare, r.driverStars ?? 0),
           ]
         : [for (final (i, (time, from, to)) in trips.indexed) (time, from, to, _tripFares[i], _tripStars[i])];
     return _Page(d, S.historyTitle, [

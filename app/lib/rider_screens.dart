@@ -96,12 +96,25 @@ class _HomeScreenState extends State<HomeScreen> {
         Positioned(
           top: 66,
           right: 12,
-          child: _FloatingPill(
-            onTap: () => app.go(Screen.notices),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Icon(Icons.notifications_rounded, size: 22, color: kGreen, semanticLabel: S.newsTitle),
-            ),
+          child: Row(
+            children: [
+              // আমার অর্ডার: আগের সব রাইড আর পার্সেল
+              _FloatingPill(
+                onTap: () => app.go(Screen.orders),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Icon(Icons.receipt_long_rounded, size: 22, color: kGreen, semanticLabel: S.myOrders),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _FloatingPill(
+                onTap: () => app.go(Screen.notices),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Icon(Icons.notifications_rounded, size: 22, color: kGreen, semanticLabel: S.newsTitle),
+                ),
+              ),
+            ],
           ),
         ),
 
@@ -194,40 +207,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      _Service(
+                      ServiceTile(
                         S.vehicleName('bike'),
                         Icons.two_wheeler,
                         const Color(0xFFDDF1E8),
                         true,
                         app.openDestination,
                       ),
-                      _Service(
+                      ServiceTile(
                         S.vehicleName('auto'),
                         Icons.electric_rickshaw,
                         const Color(0xFFFFF1D6),
                         false,
                         () => showDemoNote(context, S.bikeOnlyNow),
                       ),
-                      _Service(
+                      ServiceTile(
                         S.vehicleName('car'),
                         Icons.directions_car_rounded,
                         const Color(0xFFE3ECFA),
                         false,
                         () => showDemoNote(context, S.bikeOnlyNow),
-                      ),
-                      _Service(
-                        S.food,
-                        Icons.restaurant_rounded,
-                        const Color(0xFFFDE5E1),
-                        false,
-                        () => app.go(Screen.food),
-                      ),
-                      _Service(
-                        S.parcel,
-                        Icons.inventory_2_rounded,
-                        const Color(0xFFEDE6F8),
-                        false,
-                        () => app.go(Screen.parcel),
                       ),
                     ],
                   ),
@@ -308,13 +307,16 @@ class _FloatingPill extends StatelessWidget {
   }
 }
 
-class _Service extends StatelessWidget {
-  const _Service(this.label, this.icon, this.tint, this.main, this.onTap);
+class ServiceTile extends StatelessWidget {
+  const ServiceTile(this.label, this.icon, this.tint, this.main, this.onTap, {super.key, this.note});
   final String label;
   final IconData icon;
   final Color tint;
   final bool main;
   final VoidCallback onTap;
+
+  /// নামের নিচে ছোট লেখা, যেমন "শিগগির"
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -343,6 +345,7 @@ class _Service extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, fontWeight: main ? FontWeight.w700 : FontWeight.w600, color: kInk),
               ),
+              if (note != null) Text(note!, style: const TextStyle(fontSize: 12, color: kMuted)),
             ],
           ),
         ),
@@ -482,7 +485,7 @@ class SearchScreen extends StatelessWidget {
                         color: const Color(0xFFDDF1E8),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(icon, color: kInk, size: 28),
+                      child: Icon(app.isParcel ? Icons.inventory_2_rounded : icon, color: kInk, size: 28),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -490,7 +493,7 @@ class SearchScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            v.name,
+                            app.isParcel ? S.parcel : v.name,
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                           ),
                           Text(app.payName, style: const TextStyle(fontSize: 13, color: kMuted)),
@@ -739,10 +742,10 @@ class TrackScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    S.ridePin,
+                    app.isParcel ? S.handoverPin : S.ridePin,
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk),
                   ),
-                  Text(S.tellDriverPin, style: const TextStyle(fontSize: 12, color: kMuted)),
+                  Text(app.isParcel ? S.tellParcelPin : S.tellDriverPin, style: const TextStyle(fontSize: 12, color: kMuted)),
                 ],
               ),
             ),
@@ -782,7 +785,7 @@ class TrackScreen extends StatelessWidget {
               if (problem != null && context.mounted) showDemoNote(context, problem);
             },
             child: Text(
-              S.cancelRide,
+              app.isParcel ? S.cancel : S.cancelRide,
               style: const TextStyle(fontSize: 15, color: kRed, fontWeight: FontWeight.w600),
             ),
           ),
@@ -855,7 +858,10 @@ class _SoftButton extends StatelessWidget {
         ),
         onPressed: onTap,
         icon: Icon(icon, size: 20),
-        label: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        ),
       ),
     );
   }
@@ -881,7 +887,7 @@ class RideScreen extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                S.rideInProgress,
+                app.isParcel ? S.parcelGoing : S.rideInProgress,
                 style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk),
               ),
             ),
@@ -1026,7 +1032,12 @@ class RideScreen extends StatelessWidget {
             const Icon(Icons.two_wheeler, color: kInk, size: 22),
             const SizedBox(width: 8),
             Expanded(
-              child: Text('${app.vehicle.name} · ${app.payName}', style: const TextStyle(fontSize: 15, color: kInk)),
+              child: Text(
+                app.ride?.parcel != null
+                    ? S.receiverLine(app.ride!.parcel!.toName, app.ride!.parcel!.toPhone)
+                    : '${app.vehicle.name} · ${app.payName}',
+                style: const TextStyle(fontSize: 15, color: kInk),
+              ),
             ),
             Text(
               taka(app.shownFare),
@@ -1061,14 +1072,14 @@ class DoneScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              Text(S.rideFinished, textAlign: TextAlign.center, style: _title),
+              Text(app.isParcel ? S.parcelDone : S.rideFinished, textAlign: TextAlign.center, style: _title),
               const SizedBox(height: 16),
 
               // মোট ভাড়া
               CardBox(
                 child: Column(
                   children: [
-                    Text(S.totalFareWith(app.payName), style: _muted),
+                    Text(app.isParcel ? S.totalChargeCash : S.totalFareWith(app.payName), style: _muted),
                     Text(
                       taka(app.shownFare),
                       style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
@@ -1110,7 +1121,10 @@ class DoneScreen extends StatelessWidget {
                       S.rateDriver,
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
                     ),
-                    Row(
+                    // ছোট ফোনে পাঁচটা তারা ছোট হয়ে এঁটে যায়
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         for (var i = 1; i <= 5; i++)
@@ -1124,7 +1138,7 @@ class DoneScreen extends StatelessWidget {
                             ),
                           ),
                       ],
-                    ),
+                    )),
                     // তারা বাছলে একটা শব্দ দেখায়, যেমন "ভালো"
                     SizedBox(
                       height: 22,
@@ -1154,149 +1168,6 @@ class DoneScreen extends StatelessWidget {
             onTap: () async {
               final note = await app.finishRide();
               if (note != null && context.mounted) showDemoNote(context, note);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// ৭. পার্সেল পাঠানো
-class ParcelScreen extends StatelessWidget {
-  const ParcelScreen(this.app, {super.key});
-  final AppState app;
-
-  @override
-  Widget build(BuildContext context) {
-    InputDecoration deco(String hint) => InputDecoration(
-      hintText: hint,
-      isDense: true,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: kLine),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: kGreen, width: 1.5),
-      ),
-    );
-    const label = TextStyle(fontSize: 13, color: kMuted);
-    const value = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk);
-
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Row(
-                children: [
-                  BackCircle(onTap: () => app.go(Screen.home)),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(S.sendParcel, style: _title)),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // কোথা থেকে → কোথায় (রাইডের মতো রুট-দাগ)
-              CardBox(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: kGreen,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: kGreenLight, width: 2),
-                            ),
-                          ),
-                          Container(width: 2, height: 52, color: kLine),
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(color: kInk, borderRadius: BorderRadius.circular(2)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(S.from, style: label),
-                          Text(S.myArea, style: value),
-                          const SizedBox(height: 14),
-                          Text(S.to, style: label),
-                          const SizedBox(height: 4),
-                          TextField(decoration: deco(S.receiverAddress)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // প্রাপকের ফোন
-              CardBox(
-                child: Row(
-                  children: [
-                    const Icon(Icons.call_rounded, color: kGreen),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(S.receiverPhone, style: label),
-                          const SizedBox(height: 4),
-                          TextField(keyboardType: TextInputType.phone, decoration: deco(S.phoneHint)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // চার্জ
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: kGreenLight, borderRadius: BorderRadius.circular(16)),
-                child: Row(
-                  children: [
-                    const Icon(Icons.inventory_2_rounded, color: kGreen),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(S.chargeCash, style: const TextStyle(fontSize: 15, color: kInk)),
-                    ),
-                    Text(
-                      taka(60),
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: PrimaryButton(
-            S.findRider,
-            onTap: () {
-              app.chooseVehicle('bike');
-              app.findDriver();
             },
           ),
         ),

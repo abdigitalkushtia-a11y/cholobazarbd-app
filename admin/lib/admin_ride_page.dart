@@ -101,6 +101,8 @@ class RideDetailView extends StatelessWidget {
     final path = line ?? const <LatLng>[];
     final all = [?pickup, ?drop, ...path];
     final (status, color) = rideStatus(r);
+    final parcel = parcelOf(r);
+    final off = (r['discount'] as num? ?? 0).toInt();
     final pathNote = lineFailed
         ? 'পথ পড়া যায়নি'
         : line == null
@@ -165,14 +167,18 @@ class RideDetailView extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(status, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color))),
-              Text(taka(r['fare'] as num? ?? 0),
+              Text(taka(paidOf(r)),
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk)),
             ],
           ),
           const Divider(height: 24),
           _fact('কোথা থেকে', '${r['pickupName']}'),
           _fact('কোথায়', '${r['dropName']}'),
-          _fact('যাত্রী', '${r['riderName']}\n${phoneText(r['riderPhone'])}'),
+          if (parcel != null) ...[
+            _fact('পার্সেল', '${parcel['what']}\n${bn(parcel['kg'])} কেজি পর্যন্ত'),
+            _fact('প্রাপক', '${parcel['toName']}\n${phoneText(parcel['toPhone'])}'),
+          ],
+          _fact(parcel == null ? 'যাত্রী' : 'প্রেরক', '${r['riderName']}\n${phoneText(r['riderPhone'])}'),
           _fact('চালক', r['driverName'] == null
               ? 'কেউ নেননি'
               : '${r['driverName']}\n${phoneText(r['driverPhone'])}\n${r['driverPlate']}'),
@@ -186,6 +192,10 @@ class RideDetailView extends StatelessWidget {
             ('cancelledAt', 'বাতিল'),
           ])
             if (r[key] != null) _fact(name, clock(timeOf(r[key]))),
+          const Divider(height: 24),
+          _fact('ভাড়া', taka(r['fare'] as num? ?? 0)),
+          if (off > 0) _fact('ছাড় (${r['promo']})', '− ${taka(off)}'),
+          if (r['commission'] != null) _fact('আপনার কমিশন', taka(r['commission'] as num)),
           const Divider(height: 24),
           _fact('হিসাবের পথ', '${bn(r['km'])} কিমি'),
           if (path.length > 1) _fact('আসল পথ', '${bn(lineKm(path).toStringAsFixed(1))} কিমি'),

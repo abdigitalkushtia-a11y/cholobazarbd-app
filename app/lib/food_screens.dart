@@ -98,7 +98,7 @@ class FoodScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              _Header(S.food, subtitle: S.myArea, onBack: () => app.go(Screen.home)),
+              _Header(S.food, subtitle: S.myArea, onBack: () => app.go(Screen.services)),
               const SizedBox(height: 16),
               for (final (i, f) in foods.indexed) ...[
                 CardBox(

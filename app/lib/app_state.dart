@@ -22,6 +22,8 @@ enum Screen {
   cart,
   ordered,
   notices,
+  services,
+  orders,
 }
 
 class Vehicle {
@@ -195,7 +197,50 @@ class AppState extends ChangeNotifier {
   /// ম্যাপ আর খোঁজা কোন জায়গার আশেপাশে হবে
   LatLng get around => pickup?.point ?? me ?? kushtiaCenter;
 
-  /// চালক খোঁজার পর থেকে যে ভাড়া দেখায় (পার্সেলের ডেমোতে নমুনা ভাড়া)
+  // ---------- পার্সেল ----------
+  /// এখনকার বুকিংটা পার্সেলের
+  bool parcelMode = false;
+  String parcelWhat = '', parcelTo = '', parcelPhone = '';
+  int parcelKg = parcelWeights.first;
+
+  /// চলতি অর্ডারটা পার্সেল কি না
+  bool get isParcel => ride == null ? parcelMode : ride!.parcel != null;
+
+  bool get parcelReady =>
+      pickup != null &&
+      drop != null &&
+      parcelWhat.trim().length >= 2 &&
+      parcelTo.trim().length >= 2 &&
+      normalizePhone(parcelPhone) != null;
+
+  Parcel? get _parcel => !parcelMode
+      ? null
+      : Parcel(
+          what: parcelWhat.trim(),
+          kg: parcelKg,
+          toName: parcelTo.trim(),
+          toPhone: normalizePhone(parcelPhone) ?? '',
+        );
+
+  void openParcel() {
+    // রাইডের জন্য বাছা গন্তব্য পার্সেলে আসবে না
+    if (!parcelMode) drop = null;
+    parcelMode = true;
+    vehicleId = 'bike';
+    go(Screen.parcel);
+  }
+
+  void pickParcelPlace({required bool pickup}) {
+    choosingPickup = pickup;
+    go(Screen.destination);
+  }
+
+  void quoteParcel() {
+    loadQuote();
+    go(Screen.fare);
+  }
+
+  /// চালক খোঁজার পর থেকে যে ভাড়া দেখায় (ডেমোতে নমুনা ভাড়া)
   int get shownFare => ride?.toPay ?? vehicle.fare;
 
   /// আসল রাইড চলছে (ডেমো নয়)
@@ -496,9 +541,13 @@ class AppState extends ChangeNotifier {
   }
 
   void _leaveRide() {
-    if (ride?.status == RideStatus.done) removePromo();
+    if (ride?.status == RideStatus.done) {
+      removePromo();
+      if (isParcel) _clearParcel();
+    }
     _endTrip();
     ride = null;
+    parcelMode = false;
     drop = null;
     go(Screen.home);
   }
@@ -546,6 +595,8 @@ class AppState extends ChangeNotifier {
   }
 
   void openDestination({bool forPickup = false}) {
+    if (parcelMode) drop = null;
+    parcelMode = false;
     vehicleId = 'bike';
     choosingPickup = forPickup || pickup == null;
     go(Screen.destination);
@@ -570,7 +621,9 @@ class AppState extends ChangeNotifier {
     } else {
       drop = p;
     }
-    if (pickup != null && drop != null) {
+    if (parcelMode) {
+      go(Screen.parcel);
+    } else if (pickup != null && drop != null) {
       loadQuote();
       go(Screen.fare);
     } else {
@@ -599,14 +652,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     RouteInfo? r;
     FareQuote? q;
+    var off = false;
     try {
-      final rates = rides.rates();
-      r = await geo.route(a.point, b.point);
-      q = (await rates).quote(r);
+      final parcel = parcelMode ? await rides.parcelRules() : null;
+      if (parcel?.on == false) {
+        off = true;
+      } else {
+        final rates = rides.rates();
+        r = await geo.route(a.point, b.point);
+        q = (await rates).quote(r, extra: parcel?.extra(parcelKg) ?? 0);
+      }
     } catch (_) {}
     if (no != _quoteNo) return; // এর মধ্যে অন্য জায়গা বাছা হয়েছে
     quoting = false;
-    if (q == null) {
+    if (off) {
+      quoteError = S.parcelOff;
+    } else if (q == null) {
       quoteError = S.routeFailed;
     } else {
       route = r;
@@ -631,7 +692,7 @@ class AppState extends ChangeNotifier {
       // আগেরবার ইন্টারনেট ছাড়া ঢুকলে নাম খালি থাকে
       final rider = p.name.isEmpty ? (await auth.restore() ?? p) : p;
       profile = rider;
-      final booked = await rides.book(rider, a, b, r, q, promo: promo);
+      final booked = await rides.book(rider, a, b, r, q, promo: promo, parcel: _parcel);
       pay = 'cash';
       if (rides.live) {
         _showRide(booked);
@@ -644,7 +705,7 @@ class AppState extends ChangeNotifier {
       final code = promo?.code;
       if (code != null) await applyPromo(code);
       await loadQuote();
-      if (code == null || promo != null) bookError = S.fareChanged;
+      if (quoteError == null && (code == null || promo != null)) bookError = S.fareChanged;
     } catch (_) {
       bookError = S.bookFailed;
     } finally {
@@ -672,15 +733,24 @@ class AppState extends ChangeNotifier {
     // আসল রাইডের মাঝে ব্যাক কাজ করে না, আগে বাতিল করতে হবে
     if (waitingLive && const [Screen.search, Screen.track, Screen.ride].contains(screen)) return;
     if (screen == Screen.done) return _leaveRide();
-    if (screen == Screen.pickOnMap || screen == Screen.fare) {
-      go(Screen.destination);
-    } else {
-      go(Screen.home);
-    }
+    go(switch (screen) {
+      Screen.pickOnMap => Screen.destination,
+      Screen.fare || Screen.destination when parcelMode => Screen.parcel,
+      Screen.fare => Screen.destination,
+      Screen.parcel => Screen.services,
+      _ => Screen.home,
+    });
+  }
+
+  void _clearParcel() {
+    parcelMode = false;
+    parcelWhat = parcelTo = parcelPhone = '';
+    parcelKg = parcelWeights.first;
   }
 
   void _clearTrip() {
     _endTrip();
+    _clearParcel();
     ride = null;
     pickup = null;
     drop = null;

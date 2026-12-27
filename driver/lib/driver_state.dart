@@ -365,6 +365,8 @@ class DriverState extends ChangeNotifier {
 
   /// যাত্রীর কাছ থেকে হাতে যত নিতে হবে
   int get cash => fare - discount;
+  /// পার্সেল হলে জিনিস আর প্রাপক, সাধারণ রাইডে null
+  Parcel? get parcel => live ? _shown?.parcel : null;
   String get passengerName => live ? _shown?.riderName ?? '' : S.passengerName;
   String get passengerRating => !live
       ? S.passengerRatingValue
@@ -487,7 +489,7 @@ class DriverState extends ChangeNotifier {
         homeNote = switch (r.cancelledBy) {
           'noShow' => null,
           'admin' => S.closedByAdmin,
-          _ => S.riderCancelled,
+          _ => r.parcel == null ? S.riderCancelled : S.parcelCancelled,
         };
         _forgetTrip();
         screen = DriverScreenId.home;

@@ -343,6 +343,63 @@ void main() {
     });
   }
 
+  for (final bangla in [true, false]) {
+    testWidgets('পার্সেল: রিকোয়েস্ট, টাকা নেওয়া, প্রাপককে দেওয়া (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final (d, service) = await live(tester);
+      S.bangla = bangla;
+      addTearDown(() => S.bangla = true);
+      await d.toggleOnline();
+      await settle(tester);
+      service.offerStream.add(BookedRide(
+        id: 'p1',
+        pickup: booked.pickup,
+        drop: booked.drop,
+        km: booked.km,
+        minutes: booked.minutes,
+        fare: 98,
+        riderId: 'r',
+        riderName: 'সালমা',
+        riderPhone: '01712345678',
+        parcel: const Parcel(what: 'কাপড়', kg: 5, toName: 'রহিম', toPhone: '01912345678'),
+      ));
+      await settle(tester);
+      expect(find.text(S.newParcel), findsOneWidget);
+      expect(find.text(S.parcelLine('কাপড়', 5)), findsOneWidget);
+      await tester.ensureVisible(find.text(S.accept));
+      await tester.pump();
+      await tester.tap(find.text(S.accept));
+      await settle(tester);
+      expect(find.text(S.goingToSender), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(S.reachedSender));
+      await tester.tap(find.text(S.reachedSender));
+      await settle(tester);
+      expect(find.text(S.enterSenderPin), findsOneWidget);
+      expect(find.text(S.cashFromSender), findsOneWidget);
+      expect(find.text(taka(98)), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '4729');
+      await tester.ensureVisible(find.text(S.startParcel));
+      await tester.tap(find.text(S.startParcel));
+      await settle(tester);
+      expect(find.text(S.parcelGoing), findsOneWidget);
+      expect(find.text(S.collectCash), findsNothing); // টাকা আগেই নেওয়া
+      expect(find.byTooltip(S.call), findsOneWidget); // প্রাপককে কল
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(S.parcelGiven));
+      await tester.tap(find.text(S.parcelGiven));
+      await settle(tester);
+      expect(find.text(S.cashTaken), findsOneWidget);
+      expect(await d.finishWithRating(5), isNull);
+      await settle(tester);
+      expect(d.commissionDue, 15); // ৯৮-এর ১৫%
+      d.go(DriverScreenId.history);
+      await settle(tester);
+      expect(find.textContaining('কাপড়'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
   testWidgets('রিকোয়েস্ট: ১৫ সেকেন্ড, বাদ, দেরি, যাত্রীর বাতিল', (tester) async {
     final (d, service) = await live(tester);
     await d.toggleOnline();

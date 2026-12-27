@@ -309,7 +309,7 @@ class FareScreen extends StatelessWidget {
           width: 52,
           height: 52,
           decoration: BoxDecoration(color: const Color(0xFFDDF1E8), borderRadius: BorderRadius.circular(14)),
-          child: const Icon(Icons.two_wheeler, color: kInk, size: 30),
+          child: Icon(app.parcelMode ? Icons.inventory_2_rounded : Icons.two_wheeler, color: kInk, size: 30),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -317,7 +317,7 @@ class FareScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                S.vehicleName('bike'),
+                app.parcelMode ? S.parcel : S.vehicleName('bike'),
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
               ),
               Text(S.tripLine(r.km, r.minutes), style: _muted),
@@ -334,6 +334,7 @@ class FareScreen extends StatelessWidget {
     _part(S.baseFare, q.base),
     _part(S.kmFare(r.km, q.rates.perKm), q.kmPart),
     _part(S.minFare(r.minutes, q.rates.perMin), q.minPart),
+    if (q.extra > 0) _part(S.weightExtra, q.extra),
     const SizedBox(height: 10),
     PromoBox(app),
     if (app.discount > 0) ...[
@@ -357,9 +358,11 @@ class FareScreen extends StatelessWidget {
       children: [
         const Icon(Icons.payments_outlined, size: 20, color: kGreen),
         const SizedBox(width: 8),
-        Text(
-          S.cashOnly,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
+        Expanded(
+          child: Text(
+            app.parcelMode ? S.parcelPayNote : S.cashOnly,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
+          ),
         ),
       ],
     ),
@@ -430,7 +433,10 @@ class FareScreen extends StatelessWidget {
                       child: Center(child: CircularProgressIndicator(color: kGreen)),
                     )
                   else if (ready)
-                    PrimaryButton(S.bookButton(S.vehicleName('bike'), app.toPay), onTap: app.book)
+                    PrimaryButton(
+                      app.parcelMode ? S.sendParcelFor(app.toPay) : S.bookButton(S.vehicleName('bike'), app.toPay),
+                      onTap: app.book,
+                    )
                   else if (app.quoteError != null)
                     PrimaryButton(S.tryAgain, onTap: app.loadQuote),
                 ],
@@ -592,11 +598,15 @@ class RouteSummary extends StatelessWidget {
           if (info != null) ...[
             const SizedBox(width: 8),
             Container(
+              constraints: const BoxConstraints(maxWidth: 150),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-              child: Text(
-                info!,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kInk),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  info!,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kInk),
+                ),
               ),
             ),
           ],

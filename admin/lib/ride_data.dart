@@ -43,8 +43,25 @@ bool isStuck(Data r, DateTime now) {
 bool rideMatches(Data r, String text) {
   final q = ascii(text.trim().toLowerCase()).replaceAll('-', '');
   if (q.isEmpty) return true;
-  return const ['riderName', 'riderPhone', 'driverName', 'driverPhone', 'driverPlate', 'pickupName', 'dropName']
-      .any((k) => ascii('${r[k] ?? ''}'.toLowerCase()).replaceAll('-', '').contains(q));
+  final p = parcelOf(r);
+  return [for (final k in const ['riderName', 'riderPhone', 'driverName', 'driverPhone', 'driverPlate', 'pickupName', 'dropName']) r[k], ...?p?.values]
+      .any((v) => ascii('${v ?? ''}'.toLowerCase()).replaceAll('-', '').contains(q));
+}
+
+/// পার্সেলের তথ্য: what, kg, toName, toPhone। সাধারণ রাইডে null।
+Map<String, dynamic>? parcelOf(Data r) => r['parcel'] is Map ? Map<String, dynamic>.from(r['parcel'] as Map) : null;
+
+/// যাত্রী হাতে যত দেন (প্রোমোর ছাড় বাদে)
+int paidOf(Data r) => (r['fare'] as num? ?? 0).toInt() - (r['discount'] as num? ?? 0).toInt();
+
+/// শেষ হওয়া অর্ডারের সংখ্যা, লেনদেন আর কমিশনের যোগফল
+({int done, int money, int commission}) orderSums(Iterable<Data> all) {
+  final done = all.where((r) => r['status'] == 'done');
+  return (
+    done: done.length,
+    money: done.fold(0, (a, r) => a + paidOf(r)),
+    commission: done.fold(0, (a, r) => a + (r['commission'] as num? ?? 0).toInt()),
+  );
 }
 
 /// কয়েক দিনের রাইডের যোগফল

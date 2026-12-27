@@ -334,9 +334,64 @@ class S {
   static String get receiverAddress => _t('প্রাপকের ঠিকানা', "Receiver's address");
   static String get receiverPhone => _t('প্রাপকের ফোন', "Receiver's phone");
   static String get phoneHint => _t('০১XXXXXXXXX', '01XXXXXXXXX');
-  static String get estimatedCharge => _t('আনুমানিক চার্জ', 'Estimated charge');
-  static String get findRider => _t('রাইডার খুঁজুন', 'Find a rider');
-  static String get chargeCash => _t('আনুমানিক চার্জ · নগদ', 'Estimated charge · Cash');
+  static String get receiverName => _t('প্রাপকের নাম', "Receiver's name");
+  static String get parcelWhat => _t('কী পাঠাবেন', 'What are you sending');
+  static String get parcelWhatHint => _t('যেমন: কাগজপত্র, কাপড়', 'e.g. papers, clothes');
+  static String get parcelWeight => _t('ওজন', 'Weight');
+  static String upToKg(int n) => _t('${digits(n)} কেজি পর্যন্ত', 'Up to $n kg');
+  static String get seeCharge => _t('চার্জ দেখুন', 'See the charge');
+  static String get choosePlace => _t('জায়গা বাছতে চাপুন', 'Tap to choose a place');
+  static String get needPlaces => _t('কোথা থেকে আর কোথায়, দুটোই বাছুন', 'Choose both places');
+  static String get needWhat => _t('কী পাঠাবেন লিখুন', 'Write what you are sending');
+  static String get needName => _t('প্রাপকের নাম লিখুন', "Write the receiver's name");
+  static String get needBdPhone => _t('সঠিক বাংলাদেশি নম্বর দিন, যেমন ০১XXXXXXXXX', 'Enter a valid Bangladeshi number, e.g. 01XXXXXXXXX');
+  static String get weightExtra => _t('ওজনের জন্য বাড়তি', 'Extra for weight');
+  static String get parcelPayNote =>
+      _t('নগদ টাকা দেবেন পার্সেল দেওয়ার সময়, চালকের হাতে', 'Pay the driver in cash when you hand over the parcel');
+  static String get parcelOff => _t('পার্সেল সেবা এখন বন্ধ আছে', 'Parcel delivery is off right now');
+  static String sendParcelFor(int n) => _t('পার্সেল পাঠান · ${taka(n)}', 'Send parcel · ${taka(n)}');
+  static String get handoverPin => _t('পার্সেল দেওয়ার পিন', 'Handover PIN');
+  static String get tellParcelPin => _t('পার্সেল আর টাকা দিয়ে নম্বরটা বলুন', 'Tell it after giving the parcel and cash');
+  static String get parcelGoing => _t('পার্সেল যাচ্ছে', 'Parcel on the way');
+  static String get parcelDone => _t('পার্সেল পৌঁছে গেছে', 'Parcel delivered');
+  static String get totalChargeCash => _t('মোট চার্জ · নগদ', 'Total charge · Cash');
+  static String receiverLine(String name, String phone) => _t('প্রাপক: $name · ${digits(phone)}', 'Receiver: $name · $phone');
+  static String parcelLine(String what, int kg) => '$what · ${upToKg(kg)}';
+
+  // ---------- চালকের কাছে পার্সেল ----------
+  static String get newParcel => _t('নতুন পার্সেল', 'New parcel');
+  static String get goingToSender => _t('প্রেরকের কাছে যাচ্ছেন', 'Going to the sender');
+  static String get atSender => _t('পার্সেল বুঝে নিন', 'Collect the parcel');
+  static String get reachedSender => _t('প্রেরকের কাছে পৌঁছেছি', "I've reached the sender");
+  static String get startParcel => _t('পার্সেল নিয়েছি, রওনা দিন', 'Got the parcel, start');
+  static String get enterSenderPin => _t('টাকা আর পার্সেল নিয়ে প্রেরকের পিন দিন', "Take the cash and parcel, then enter the sender's PIN");
+  static String get parcelGiven => _t('প্রাপককে দিয়েছি', 'Given to the receiver');
+  static String get receiverWord => _t('প্রাপক', 'Receiver');
+  static String get cashFromSender => _t('প্রেরকের কাছ থেকে নেবেন', 'Collect from the sender');
+  static String get cashTaken => _t('প্রেরকের কাছ থেকে নেওয়া নগদ', 'Cash taken from the sender');
+  static String get senderMissing => _t('প্রেরককে পাওয়া যায়নি, বাতিল', "Sender not found, cancel");
+  static String get rateSender => _t('প্রেরককে রেটিং দিন', 'Rate the sender');
+  static String get parcelCancelled => _t('প্রেরক পার্সেল বাতিল করেছেন', 'The sender cancelled the parcel');
+
+  // ---------- দুই ট্যাব, সেবা আর অর্ডারের ইতিহাস ----------
+  static String get tabRide => _t('রাইড', 'Ride');
+  static String get tabServices => _t('বাজার ও সেবা', 'Bazar & services');
+  static String get groupFood => _t('খাবার ও কেনাকাটা', 'Food & shopping');
+  static String get groupSend => _t('পাঠানো', 'Sending');
+  static String get bazar => _t('বাজার', 'Bazar');
+  static String get medicine => _t('ওষুধ', 'Medicine');
+  static String get soon => _t('শিগগির', 'Soon');
+  static String get soonNote => _t('এই সেবা শিগগির আসছে', 'This service is coming soon');
+  static String get myOrders => _t('আমার অর্ডার', 'My orders');
+  static String get noOrders => _t('এখনো কোনো অর্ডার নেই', 'No orders yet');
+  static String get ordersFailed => _t('অর্ডার আনা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', "Couldn't load your orders. Check the internet and try again.");
+  static String get allWord => _t('সব', 'All');
+  static String get orderCount => _t('শেষ হয়েছে', 'Completed');
+  static String get spentTotal => _t('মোট খরচ', 'Total spent');
+  static String get statusDone => _t('শেষ হয়েছে', 'Completed');
+  static String get statusCancelled => _t('বাতিল', 'Cancelled');
+  static String get statusRunning => _t('চলছে', 'In progress');
+  static String get driverWord => _t('চালক', 'Driver');
 
   // ---------- ফুড ----------
   static String get deliveryTo => _t('ডেলিভারি: ', 'Delivery: ') + myArea;

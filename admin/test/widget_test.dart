@@ -9,6 +9,7 @@ import 'package:cholobazarbd_admin/admin_dashboard.dart';
 import 'package:cholobazarbd_admin/admin_drivers.dart';
 import 'package:cholobazarbd_admin/admin_map.dart';
 import 'package:cholobazarbd_admin/admin_money.dart';
+import 'package:cholobazarbd_admin/admin_parcel.dart';
 import 'package:cholobazarbd_admin/admin_promo.dart';
 import 'package:cholobazarbd_admin/admin_ride_page.dart';
 import 'package:cholobazarbd_admin/ride_data.dart';
@@ -289,6 +290,24 @@ void main() {
       await show(RideDetailView(ride('cancelled'), line: const [], tiles: false));
       expect(find.textContaining('পথ জমা নেই'), findsOneWidget);
 
+      final parcel = {
+        ...ride('done'),
+        'fare': 85,
+        'discount': 10,
+        'promo': 'TEN',
+        'commission': 13,
+        'parcel': {'what': 'কাপড়', 'kg': 5, 'toName': 'রহিম', 'toPhone': '01912345678'},
+      };
+      expect(rideMatches(parcel, '01912345678') && rideMatches(parcel, 'রহিম') && !rideMatches(parcel, 'করিম'), isTrue);
+      expect(orderSums([parcel, ride('cancelled'), parcel]), (done: 2, money: 150, commission: 26));
+      await show(RideRow(parcel, onTap: () {}));
+      expect(find.text('পার্সেল: কাপড়, ৫ কেজি পর্যন্ত'), findsOneWidget);
+      expect(find.text('৳৭৫'), findsOneWidget);
+      await show(RideDetailView(parcel, line: path, tiles: false));
+      expect(find.textContaining('রহিম'), findsOneWidget);
+      expect(find.text('৳১৩'), findsOneWidget);
+      await show(OrderSumsBar(orderSums([parcel])));
+
       bool? solved;
       await show(ComplaintCard(
         {'kind': 'overcharge', 'by': 'rider', 'text': 'বেশি চেয়েছে', 'status': 'new'},
@@ -307,6 +326,23 @@ void main() {
       expect(find.text('আটকে আছে'), findsOneWidget);
     });
   }
+
+  testWidgets('পার্সেলের সেটিং: ভুল সংখ্যা আটকায়, বন্ধ করা যায়', (tester) async {
+    Map<String, dynamic>? sent;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ParcelRulesForm(null, onSave: (d) async => sent = d)),
+    ));
+    await tester.enterText(find.byType(TextField).first, 'abc');
+    await tester.tap(find.text('রাখুন'));
+    await tester.pump();
+    expect(sent, isNull);
+    await tester.enterText(find.byType(TextField).first, '৩০');
+    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('রাখুন'));
+    await tester.pump();
+    expect(sent, {'on': false, 'extra5': 30, 'extra10': 50});
+    expect(find.textContaining('এখন বন্ধ'), findsOneWidget);
+  });
 
   testWidgets('অ্যাডমিন প্যানেল খোলে আর ড্যাশবোর্ড দেখায়', (tester) async {
     await tester.pumpWidget(const AdminApp());
