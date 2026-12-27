@@ -2,22 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
+import 'shop_orders.dart';
 
 // দোকানদার অ্যাকাউন্টের স্ক্রিন: ধরন বাছা, আবেদন, অপেক্ষা, দোকানের হোম আর পণ্য।
 
-const _title = TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
-const _strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk);
-const _muted = TextStyle(fontSize: 14, color: kMuted);
-const _error = TextStyle(fontSize: 15, color: kRed);
+TextStyle get _title => TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
+TextStyle get _strong => TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk);
+TextStyle get _muted => TextStyle(fontSize: 14, color: kMuted);
+TextStyle get _error => TextStyle(fontSize: 15, color: kRed);
 
-InputDecoration _box(String label, {String? hint, String? error, Color fill = Colors.white}) => InputDecoration(
+InputDecoration _box(String label, {String? hint, String? error, Color? fill}) => InputDecoration(
   labelText: label,
   hintText: hint,
   errorText: error,
   errorMaxLines: 2,
   counterText: '',
   filled: true,
-  fillColor: fill,
+  fillColor: fill ?? kCard,
   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
 );
 
@@ -36,10 +37,10 @@ class _Choice extends StatelessWidget {
     child: Semantics(
       selected: on,
       child: Material(
-        color: Colors.white,
+        color: kCard,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: on ? kGreen : kLine, width: on ? 2 : 1),
+          side: BorderSide(color: on ? kAccent : kLine, width: on ? 2 : 1),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -48,7 +49,7 @@ class _Choice extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Icon(icon, size: 28, color: kGreen),
+                Icon(icon, size: 28, color: kAccent),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -59,7 +60,7 @@ class _Choice extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (on) const Icon(Icons.check_rounded, color: kGreen),
+                if (on) Icon(Icons.check_rounded, color: kAccent),
               ],
             ),
           ),
@@ -132,6 +133,14 @@ void showMyAccount(BuildContext context, AppState app) => showAccountSheet(
         Text(S.useAs, style: _muted),
         _Choice(Icons.person_rounded, S.asCustomer, null, on: !app.shopMode, onTap: () => use(false)),
         _Choice(Icons.storefront_rounded, S.asShop, null, on: app.shopMode, onTap: () => use(true)),
+        const SizedBox(height: 14),
+        LookPicker(
+          mode: app.look.mode,
+          onChoose: (m) {
+            Navigator.pop(sheet);
+            app.setLook(m);
+          },
+        ),
       ],
     );
   },
@@ -153,8 +162,8 @@ class ShopScreen extends StatelessWidget {
       return Column(
         children: [
           Padding(padding: const EdgeInsets.fromLTRB(20, 16, 12, 0), child: _Header('', app)),
-          const Expanded(
-            child: Center(child: CircularProgressIndicator(color: kGreen)),
+          Expanded(
+            child: Center(child: CircularProgressIndicator(color: kAccent)),
           ),
         ],
       );
@@ -183,7 +192,13 @@ class ShopScreen extends StatelessWidget {
     return Column(
       children: [
         Padding(padding: const EdgeInsets.fromLTRB(20, 16, 12, 0), child: _Header(s.name, app)),
-        Expanded(child: app.shopTab == 0 ? _ShopHome(app, s) : _Items(app)),
+        Expanded(
+          child: switch (app.shopTab) {
+            0 => _ShopHome(app, s),
+            1 => _Items(app),
+            _ => ShopSales(app),
+          },
+        ),
       ],
     );
   }
@@ -207,7 +222,7 @@ class _Header extends StatelessWidget {
       ])
         IconButton(
           tooltip: tip,
-          color: kGreen,
+          color: kAccent,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: tap,
           icon: Icon(icon),
@@ -236,7 +251,7 @@ class _Message extends StatelessWidget {
                 CircleAvatar(
                   radius: 44,
                   backgroundColor: kGreenLight,
-                  child: Icon(icon, size: 44, color: kGreen),
+                  child: Icon(icon, size: 44, color: kAccent),
                 ),
                 const SizedBox(height: 18),
                 Text(title, textAlign: TextAlign.center, style: _title),
@@ -244,7 +259,7 @@ class _Message extends StatelessWidget {
                 Text(
                   text,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, height: 1.5, color: kMuted),
+                  style: TextStyle(fontSize: 16, height: 1.5, color: kMuted),
                 ),
               ],
             ),
@@ -315,7 +330,7 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
   Future<void> _photo(String doc) async {
     final camera = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: kCard,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -326,8 +341,8 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
             ])
               ListTile(
                 minTileHeight: 60,
-                leading: Icon(icon, color: kGreen),
-                title: Text(label, style: const TextStyle(fontSize: 16, color: kInk)),
+                leading: Icon(icon, color: kAccent),
+                title: Text(label, style: TextStyle(fontSize: 16, color: kInk)),
                 onTap: () => Navigator.pop(ctx, value),
               ),
           ],
@@ -393,18 +408,18 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
       constraints: const BoxConstraints(minHeight: 56),
       child: Row(
         children: [
-          Icon(icon, color: kGreen, size: 24),
+          Icon(icon, color: kAccent, size: 24),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 13, color: kMuted)),
+                Text(label, style: TextStyle(fontSize: 13, color: kMuted)),
                 Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: _strong),
               ],
             ),
           ),
-          end ?? const Icon(Icons.chevron_right_rounded, color: kMuted),
+          end ?? Icon(Icons.chevron_right_rounded, color: kMuted),
         ],
       ),
     ),
@@ -423,7 +438,7 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
               child: Image.memory(photo, width: 56, height: 44, fit: BoxFit.cover, cacheWidth: 170),
             )
           : done
-          ? const Icon(Icons.check_circle_rounded, color: kGreen)
+          ? Icon(Icons.check_circle_rounded, color: kAccent)
           : null,
     );
   }
@@ -442,12 +457,12 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
             const SizedBox(height: 12),
             if (s?.status == ShopStatus.returned) ...[
               CardBox(
-                color: const Color(0xFFFDECEA),
+                color: kRedBack,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(S.returnedTitle, style: _strong.copyWith(color: kRed)),
-                    if (s!.reason.isNotEmpty) Text(s.reason, style: const TextStyle(fontSize: 16, color: kInk)),
+                    if (s!.reason.isNotEmpty) Text(s.reason, style: TextStyle(fontSize: 16, color: kInk)),
                     Text(S.returnedHint, style: _muted),
                   ],
                 ),
@@ -469,7 +484,7 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
                           showCheckmark: false,
                           backgroundColor: kGround,
                           selectedColor: kGreenLight,
-                          side: BorderSide(color: k == app.draftKind ? kGreen : kLine),
+                          side: BorderSide(color: k == app.draftKind ? kAccent : kLine),
                           onSelected: sending ? null : (_) => setState(() => app.saveShopDraft('kind', k)),
                         ),
                     ],
@@ -481,7 +496,7 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
                     enabled: !sending,
                     maxLength: 60,
                     onChanged: (t) => app.saveShopDraft('name', t),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
                     decoration: _box(S.shopNameLabel, fill: kGround),
                   ),
                   const SizedBox(height: 6),
@@ -491,10 +506,10 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
                     app.draftPlace?.title ?? S.choosePlace,
                     _place,
                     end: placing
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 22,
                             height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 3, color: kGreen),
+                            child: CircularProgressIndicator(strokeWidth: 3, color: kAccent),
                           )
                         : null,
                   ),
@@ -526,15 +541,17 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
                   for (final d in shopDocKinds(app.draftKind)) _doc(d),
                   const SizedBox(height: 6),
                   Text(S.shopDocsPrivate, style: _muted),
+                  const SizedBox(height: 6),
+                  Text(S.shopSeenBy, style: _muted),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             if (error != null) ...[Text(error!, style: _error), const SizedBox(height: 12)],
             if (sending)
-              const SizedBox(
+              SizedBox(
                 height: 56,
-                child: Center(child: CircularProgressIndicator(color: kGreen)),
+                child: Center(child: CircularProgressIndicator(color: kAccent)),
               )
             else
               PrimaryButton(S.submitApplication, onTap: _submit),
@@ -545,7 +562,7 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
   }
 }
 
-/// নিচের ট্যাব: অর্ডার আর পণ্য
+/// নিচের ট্যাব: অর্ডার, পণ্য আর হিসাব
 class ShopTabs extends StatelessWidget {
   const ShopTabs(this.app, {super.key});
   final AppState app;
@@ -553,13 +570,21 @@ class ShopTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NavigationBar(
     height: 68,
-    backgroundColor: Colors.white,
+    backgroundColor: kCard,
     indicatorColor: kGreenLight,
     selectedIndex: app.shopTab,
     onDestinationSelected: app.openShopTab,
     destinations: [
-      NavigationDestination(icon: const Icon(Icons.receipt_long_rounded), label: S.tabOrders),
+      NavigationDestination(
+        icon: Badge(
+          isLabelVisible: app.newOrders > 0,
+          label: Text(digits(app.newOrders)),
+          child: const Icon(Icons.receipt_long_rounded),
+        ),
+        label: S.tabOrders,
+      ),
       NavigationDestination(icon: const Icon(Icons.inventory_rounded), label: S.tabItems),
+      NavigationDestination(icon: const Icon(Icons.bar_chart_rounded), label: S.tabSales),
     ],
   );
 }
@@ -582,7 +607,7 @@ class _ShopHome extends StatelessWidget {
                 children: [
                   Text(
                     s.open ? S.shopOpenNow : S.shopClosedNow,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: s.open ? kGreen : kRed),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: s.open ? kAccent : kRed),
                   ),
                   Text('${S.clock(s.opens)} – ${S.clock(s.closes)}', style: _muted),
                 ],
@@ -599,12 +624,22 @@ class _ShopHome extends StatelessWidget {
           ],
         ),
       ),
-      const SizedBox(height: 40),
-      const Icon(Icons.receipt_long_rounded, size: 48, color: kLine),
-      const SizedBox(height: 10),
-      Text(S.noShopOrders, textAlign: TextAlign.center, style: _strong),
-      const SizedBox(height: 4),
-      Text(S.shopOrdersSoon, textAlign: TextAlign.center, style: _muted),
+      const SizedBox(height: 12),
+      // নতুন অর্ডার সবার ওপরে
+      for (final fresh in [true, false])
+        for (final r in app.shopOrders ?? const <BookedRide>[])
+          if (r.order != null && (r.status == RideStatus.placed) == fresh) ...[
+            ShopOrderCard(app, r, key: ValueKey(r.id)),
+            const SizedBox(height: 12),
+          ],
+      if (app.shopOrders?.isEmpty ?? true) ...[
+        const SizedBox(height: 28),
+        Icon(Icons.receipt_long_rounded, size: 48, color: kLine),
+        const SizedBox(height: 10),
+        Text(S.noShopOrders, textAlign: TextAlign.center, style: _strong),
+        const SizedBox(height: 4),
+      ],
+      Text(s.kind == 'pharmacy' ? S.shopOrdersSoon : S.keepOpen, textAlign: TextAlign.center, style: _muted),
     ],
   );
 }
@@ -617,7 +652,7 @@ class _Items extends StatelessWidget {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: kCard,
     builder: (_) => _ItemForm(app, i),
   );
 
@@ -628,13 +663,13 @@ class _Items extends StatelessWidget {
       children: [
         Expanded(
           child: items == null
-              ? const Center(child: CircularProgressIndicator(color: kGreen))
+              ? Center(child: CircularProgressIndicator(color: kAccent))
               : ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
                     Text(
                       S.myItems,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
                     ),
                     const SizedBox(height: 10),
                     if (items.isEmpty)
@@ -646,7 +681,7 @@ class _Items extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Material(
-                          color: Colors.white,
+                          color: kCard,
                           borderRadius: BorderRadius.circular(14),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
@@ -660,7 +695,7 @@ class _Items extends StatelessWidget {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(i.name, style: _strong),
-                                        Text(taka(i.price), style: const TextStyle(fontSize: 15, color: kInk)),
+                                        Text(taka(i.price), style: TextStyle(fontSize: 15, color: kInk)),
                                       ],
                                     ),
                                   ),
@@ -685,7 +720,7 @@ class _Items extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          color: i.on ? kGreen : kRed,
+                                          color: i.on ? kAccent : kRed,
                                         ),
                                       ),
                                     ],
@@ -765,11 +800,11 @@ class _ItemFormState extends State<_ItemForm> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        content: Text(S.deleteItemAsk(old.name), style: const TextStyle(fontSize: 17, color: kInk)),
+        content: Text(S.deleteItemAsk(old.name), style: TextStyle(fontSize: 17, color: kInk)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(S.no)),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kRed),
+            style: FilledButton.styleFrom(backgroundColor: kDanger),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(S.yesDelete),
           ),
@@ -809,9 +844,9 @@ class _ItemFormState extends State<_ItemForm> {
         const SizedBox(height: 16),
         if (note != null) ...[Text(note!, style: _error), const SizedBox(height: 10)],
         if (busy)
-          const SizedBox(
+          SizedBox(
             height: 56,
-            child: Center(child: CircularProgressIndicator(color: kGreen)),
+            child: Center(child: CircularProgressIndicator(color: kAccent)),
           )
         else ...[
           PrimaryButton(S.save, onTap: _save),

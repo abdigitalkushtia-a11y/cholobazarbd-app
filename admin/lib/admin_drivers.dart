@@ -35,9 +35,9 @@ List<String> missingDocs(Map<String, dynamic> d) {
 (String, Color) driverStatusText(Map<String, dynamic> d) {
   if ('${d['bikePlate'] ?? ''}'.isEmpty) return ('কাগজ জমা দেননি', kMuted);
   return switch (d['status']) {
-    'approved' => ('অনুমোদিত', kGreen),
+    'approved' => ('অনুমোদিত', kAccent),
     'returned' => ('ফেরত দেওয়া', kRed),
-    _ => ('যাচাই করুন', const Color(0xFF8A5A00)),
+    _ => ('যাচাই করুন', kAmberInk),
   };
 }
 
@@ -70,7 +70,7 @@ class DriverList extends StatelessWidget {
             trailing: Row(
               children: [
                 Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
-                const Icon(Icons.chevron_right, color: kMuted),
+                Icon(Icons.chevron_right, color: kMuted),
               ],
             ),
           ),
@@ -89,13 +89,13 @@ class DriverDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kGround,
-      appBar: AppBar(backgroundColor: Colors.white, foregroundColor: kInk, title: const Text('চালক যাচাই')),
+      appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: const Text('চালক যাচাই')),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: doc.snapshots(),
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('পড়া যায়নি: ${snap.error}', style: const TextStyle(color: kRed)));
+          if (snap.hasError) return Center(child: Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed)));
           final data = snap.data?.data();
-          if (data == null) return const Center(child: CircularProgressIndicator(color: kGreen));
+          if (data == null) return Center(child: CircularProgressIndicator(color: kAccent));
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -137,13 +137,13 @@ class DriverFacts extends StatelessWidget {
     final reason = '${d['returnReason'] ?? ''}';
     Widget line(String a, String b) => Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: Text('$a: ${b.isEmpty ? '—' : b}', style: const TextStyle(fontSize: 15, color: kInk)),
+      child: Text('$a: ${b.isEmpty ? '—' : b}', style: TextStyle(fontSize: 15, color: kInk)),
     );
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${d['name'] ?? ''}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
+          Text('${d['name'] ?? ''}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
           Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
           line('ফোন', phoneText(d['phone'])),
           line('বাইকের নম্বর', '${d['bikePlate'] ?? ''}'),
@@ -167,7 +167,7 @@ class DriverChecklist extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'অনুমোদনের আগে মেলান',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
           ),
@@ -182,14 +182,14 @@ class DriverChecklist extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.compare_arrows, size: 20, color: kGreen),
+                  Icon(Icons.compare_arrows, size: 20, color: kAccent),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(t, style: const TextStyle(fontSize: 15, color: kInk))),
+                  Expanded(child: Text(t, style: TextStyle(fontSize: 15, color: kInk))),
                 ],
               ),
             ),
           const SizedBox(height: 8),
-          const Text('না মিললে কারণ লিখে ফেরত দিন।', style: TextStyle(fontSize: 14, color: kMuted)),
+          Text('না মিললে কারণ লিখে ফেরত দিন।', style: TextStyle(fontSize: 14, color: kMuted)),
         ],
       ),
     );
@@ -229,7 +229,7 @@ class _DriverDocsState extends State<DriverDocs> {
             top: 8,
             left: 8,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: kInk),
+              style: FilledButton.styleFrom(backgroundColor: kCard, foregroundColor: kInk),
               onPressed: () => Navigator.pop(ctx),
               icon: const Icon(Icons.close),
               label: Text(name),
@@ -248,17 +248,17 @@ class _DriverDocsState extends State<DriverDocs> {
         builder: (context, snap) {
           if (snap.hasError) {
             return Row(children: [
-              const Expanded(child: Text('ছবি আনা যায়নি', style: TextStyle(color: kRed))),
+              Expanded(child: Text('ছবি আনা যায়নি', style: TextStyle(color: kRed))),
               TextButton(onPressed: () => setState(() => _files = _load()), child: const Text('আবার চেষ্টা করুন')),
             ]);
           }
           final files = snap.data;
-          if (files == null) return const Center(child: CircularProgressIndicator(color: kGreen));
+          if (files == null) return Center(child: CircularProgressIndicator(color: kAccent));
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('কাগজপত্র', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
-              const Text('ছবিতে চাপলে বড় হবে', style: TextStyle(fontSize: 14, color: kMuted)),
+              Text('কাগজপত্র', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+              Text('ছবিতে চাপলে বড় হবে', style: TextStyle(fontSize: 14, color: kMuted)),
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, box) {
@@ -282,12 +282,12 @@ class _DriverDocsState extends State<DriverDocs> {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(color: kGreenLight, borderRadius: BorderRadius.circular(12)),
                                   child: files[e.key] == null
-                                      ? const Text('ছবি নেই', style: TextStyle(color: kMuted))
+                                      ? Text('ছবি নেই', style: TextStyle(color: kMuted))
                                       : Image.memory(files[e.key]!, fit: BoxFit.contain),
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Text(e.value, style: const TextStyle(fontSize: 14, color: kInk)),
+                              Text(e.value, style: TextStyle(fontSize: 14, color: kInk)),
                             ],
                           ),
                         ),
@@ -348,7 +348,7 @@ class _DriverActionsState extends State<DriverActions> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: danger ? kRed : kGreen),
+              style: FilledButton.styleFrom(backgroundColor: danger ? kDanger : kGreen),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(yes),
             ),
@@ -414,7 +414,7 @@ class _DriverActionsState extends State<DriverActions> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!applied)
-            const Text(
+            Text(
               'এই চালক এখনো বাইকের তথ্য আর কাগজ জমা দেননি। নতুন অ্যাপে ঢুকলে তাঁকে জমা দিতে বলবে।',
               style: TextStyle(fontSize: 15, color: kMuted),
             ),
@@ -422,7 +422,7 @@ class _DriverActionsState extends State<DriverActions> {
           if (applied && missing.isNotEmpty && (d['status'] == 'pending' || (approved && hasDocs))) ...[
             Text(
               'বাকি ছবি: ${missing.join(', ')}। কারণ লিখে ফেরত দিলে চালক নতুন অ্যাপ থেকে দিতে পারবেন।',
-              style: const TextStyle(fontSize: 15, color: kRed),
+              style: TextStyle(fontSize: 15, color: kRed),
             ),
             const SizedBox(height: 10),
           ],
@@ -438,7 +438,7 @@ class _DriverActionsState extends State<DriverActions> {
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: kRed,
-                side: const BorderSide(color: kRed),
+                side: BorderSide(color: kRed),
                 minimumSize: const Size(0, 50),
               ),
               onPressed: busy ? null : _return,
@@ -456,7 +456,7 @@ class _DriverActionsState extends State<DriverActions> {
           ],
           if (note != null) ...[
             const SizedBox(height: 10),
-            Text(note!, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
+            Text(note!, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
           ],
         ],
       ),
@@ -502,7 +502,7 @@ class _ReasonDialogState extends State<ReasonDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('না')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: kRed),
+          style: FilledButton.styleFrom(backgroundColor: kDanger),
           onPressed: () {
             final t = _text.text.trim();
             if (t.isEmpty) return setState(() => missing = true);

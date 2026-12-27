@@ -5,8 +5,8 @@ import 'app_state.dart';
 import 'shop_screens.dart';
 import 'booking_screens.dart';
 
-const _title = TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
-const _muted = TextStyle(fontSize: 14, color: kMuted);
+TextStyle get _title => TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
+TextStyle get _muted => TextStyle(fontSize: 14, color: kMuted);
 
 /// ১. হোম স্ক্রিন
 class HomeScreen extends StatefulWidget {
@@ -68,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () => showMyAccount(context, app),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Icon(Icons.person_rounded, size: 22, color: kGreen, semanticLabel: S.account),
+                  child: Icon(Icons.person_rounded, size: 22, color: kAccent, semanticLabel: S.account),
                 ),
               ),
               const SizedBox(width: 8),
@@ -79,11 +79,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.translate, size: 18, color: kGreen, semanticLabel: S.changeLanguage),
+                      Icon(Icons.translate, size: 18, color: kAccent, semanticLabel: S.changeLanguage),
                       const SizedBox(width: 6),
                       Text(
                         S.otherLanguageName,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kInk),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kInk),
                       ),
                     ],
                   ),
@@ -104,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () => app.go(Screen.orders),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Icon(Icons.receipt_long_rounded, size: 22, color: kGreen, semanticLabel: S.myOrders),
+                  child: Icon(Icons.receipt_long_rounded, size: 22, color: kAccent, semanticLabel: S.myOrders),
                 ),
               ),
               const SizedBox(width: 8),
@@ -112,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () => app.go(Screen.notices),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Icon(Icons.notifications_rounded, size: 22, color: kGreen, semanticLabel: S.newsTitle),
+                  child: Icon(Icons.notifications_rounded, size: 22, color: kAccent, semanticLabel: S.newsTitle),
                 ),
               ),
             ],
@@ -127,8 +127,8 @@ class _HomeScreenState extends State<HomeScreen> {
           snap: true,
           builder: (context, scroll) {
             return Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: kCard,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 boxShadow: [BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, -4))],
               ),
@@ -161,15 +161,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Row(
                           children: [
                             const SizedBox(width: 16),
-                            const Icon(Icons.search_rounded, color: kInk, size: 26),
+                            Icon(Icons.search_rounded, color: kInk, size: 26),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 S.enterDestination,
-                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: kMuted),
+                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: kMuted),
                               ),
                             ),
-                            const Icon(Icons.arrow_forward_rounded, color: kGreen),
+                            Icon(Icons.arrow_forward_rounded, color: kAccent),
                             const SizedBox(width: 16),
                           ],
                         ),
@@ -184,14 +184,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       constraints: const BoxConstraints(minHeight: 44),
                       child: Row(
                         children: [
-                          Icon(Icons.my_location, size: 18, color: app.geoProblem == null ? kGreen : kRed),
+                          Icon(Icons.my_location, size: 18, color: app.geoProblem == null ? kAccent : kRed),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               locationText(app),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 14, color: app.geoProblem == null ? kGreen : kRed),
+                              style: TextStyle(fontSize: 14, color: app.geoProblem == null ? kAccent : kRed),
                             ),
                           ),
                         ],
@@ -203,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   // সেবাসমূহ
                   Text(
                     S.services,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -211,21 +211,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       ServiceTile(
                         S.vehicleName('bike'),
                         Icons.two_wheeler,
-                        const Color(0xFFDDF1E8),
+                        tint(0xFFDDF1E8),
                         true,
                         app.openDestination,
                       ),
                       ServiceTile(
                         S.vehicleName('auto'),
                         Icons.electric_rickshaw,
-                        const Color(0xFFFFF1D6),
+                        tint(0xFFFFF1D6),
                         false,
                         () => showDemoNote(context, S.bikeOnlyNow),
                       ),
                       ServiceTile(
                         S.vehicleName('car'),
                         Icons.directions_car_rounded,
-                        const Color(0xFFE3ECFA),
+                        tint(0xFFE3ECFA),
                         false,
                         () => showDemoNote(context, S.bikeOnlyNow),
                       ),
@@ -249,10 +249,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Text(
                                   S.promoOffer(offer.percent, offer.max),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                    color: kCard,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -271,7 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: Colors.white.withValues(alpha: 0.18),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.local_offer_rounded, color: Colors.white, size: 26),
+                            child: Icon(Icons.local_offer_rounded, color: kCard, size: 26),
                           ),
                         ],
                       ),
@@ -295,7 +295,7 @@ class _FloatingPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: kCard,
       elevation: 3,
       shadowColor: const Color(0x40000000),
       borderRadius: BorderRadius.circular(14),
@@ -335,7 +335,7 @@ class ServiceTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: tint,
                   borderRadius: BorderRadius.circular(16),
-                  border: main ? Border.all(color: kGreen, width: 2) : null,
+                  border: main ? Border.all(color: kAccent, width: 2) : null,
                 ),
                 child: Icon(icon, color: kInk, size: 30),
               ),
@@ -346,7 +346,7 @@ class ServiceTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, fontWeight: main ? FontWeight.w700 : FontWeight.w600, color: kInk),
               ),
-              if (note != null) Text(note!, style: const TextStyle(fontSize: 12, color: kMuted)),
+              if (note != null) Text(note!, style: TextStyle(fontSize: 12, color: kMuted)),
             ],
           ),
         ),
@@ -366,7 +366,7 @@ class PayChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = id == 'cash' ? Icons.payments_outlined : Icons.account_balance_wallet_outlined;
     return Material(
-      color: selected ? kInk : Colors.white,
+      color: selected ? kInk : kCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: selected ? kInk : kLine),
@@ -379,14 +379,14 @@ class PayChip extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 18, color: selected ? Colors.white : kInk),
+              Icon(icon, size: 18, color: selected ? kCard : kInk),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   S.payName(id),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: selected ? Colors.white : kInk),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: selected ? kCard : kInk),
                 ),
               ),
             ],
@@ -438,8 +438,8 @@ class SearchScreen extends StatelessWidget {
         Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: kCard,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               boxShadow: [BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, -4))],
             ),
@@ -450,7 +450,7 @@ class SearchScreen extends StatelessWidget {
               children: [
                 Text(
                   app.noDriver ? S.noDriverTitle : S.searchLive,
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk, height: 1.3),
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk, height: 1.3),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -469,7 +469,7 @@ class SearchScreen extends StatelessWidget {
                 if (!app.noDriver) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
-                    child: const LinearProgressIndicator(minHeight: 5, color: kGreen, backgroundColor: kGreenLight),
+                    child: LinearProgressIndicator(minHeight: 5, color: kAccent, backgroundColor: kGreenLight),
                   ),
                   const SizedBox(height: 18),
                 ],
@@ -483,7 +483,7 @@ class SearchScreen extends StatelessWidget {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDDF1E8),
+                        color: tint(0xFFDDF1E8),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Icon(app.isParcel ? Icons.inventory_2_rounded : icon, color: kInk, size: 28),
@@ -495,15 +495,15 @@ class SearchScreen extends StatelessWidget {
                         children: [
                           Text(
                             app.isParcel ? S.parcel : v.name,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                           ),
-                          Text(app.payName, style: const TextStyle(fontSize: 13, color: kMuted)),
+                          Text(app.payName, style: TextStyle(fontSize: 13, color: kMuted)),
                         ],
                       ),
                     ),
                     Text(
                       taka(app.shownFare),
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
                     ),
                   ],
                 ),
@@ -582,12 +582,12 @@ class _PulsePainter extends CustomPainter {
       final t = (anim.value + i / 3) % 1.0;
       final radius = 20 + t * 130;
       final alpha = (1 - t) * 0.35;
-      canvas.drawCircle(center, radius, Paint()..color = kGreen.withValues(alpha: alpha * 0.5));
+      canvas.drawCircle(center, radius, Paint()..color = kAccent.withValues(alpha: alpha * 0.5));
       canvas.drawCircle(
         center,
         radius,
         Paint()
-          ..color = kGreen.withValues(alpha: alpha)
+          ..color = kAccent.withValues(alpha: alpha)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
@@ -641,10 +641,10 @@ class TrackScreen extends StatelessWidget {
                     : away == null
                     ? S.driverOnWay
                     : S.driverInMinutes(etaMinutes(away)),
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk, height: 1.3),
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk, height: 1.3),
               ),
             ),
-            const Icon(Icons.access_time_rounded, color: kGreen),
+            Icon(Icons.access_time_rounded, color: kAccent),
           ],
         ),
         const SizedBox(height: 14),
@@ -664,10 +664,10 @@ class TrackScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 28,
-                      backgroundColor: const Color(0xFFD2E2D6),
+                      backgroundColor: tint(0xFFD2E2D6),
                       child: Text(
                         app.driverName.characters.first,
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen),
+                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kAccent),
                       ),
                     ),
                     Positioned(
@@ -675,7 +675,7 @@ class TrackScreen extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: kCard,
                           borderRadius: BorderRadius.circular(10),
                           boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 4)],
                         ),
@@ -686,7 +686,7 @@ class TrackScreen extends StatelessWidget {
                             const SizedBox(width: 2),
                             Text(
                               app.driverRating,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
                             ),
                           ],
                         ),
@@ -702,14 +702,14 @@ class TrackScreen extends StatelessWidget {
                   children: [
                     Text(
                       app.driverName,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                     ),
                     const SizedBox(height: 4),
                     // বাইকের নম্বর প্লেট
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: kCard,
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: kInk, width: 1.2),
                       ),
@@ -717,7 +717,7 @@ class TrackScreen extends StatelessWidget {
                         app.driverPlate,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kInk),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kInk),
                       ),
                     ),
                   ],
@@ -727,8 +727,8 @@ class TrackScreen extends StatelessWidget {
               Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(color: const Color(0xFFDDF1E8), borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.two_wheeler, color: kInk, size: 28),
+                decoration: BoxDecoration(color: tint(0xFFDDF1E8), borderRadius: BorderRadius.circular(14)),
+                child: Icon(Icons.two_wheeler, color: kInk, size: 28),
               ),
             ],
           ),
@@ -744,9 +744,9 @@ class TrackScreen extends StatelessWidget {
                 children: [
                   Text(
                     app.isParcel ? S.handoverPin : S.ridePin,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk),
                   ),
-                  Text(app.isParcel ? S.tellParcelPin : S.tellDriverPin, style: const TextStyle(fontSize: 12, color: kMuted)),
+                  Text(app.isParcel ? S.tellParcelPin : S.tellDriverPin, style: TextStyle(fontSize: 12, color: kMuted)),
                 ],
               ),
             ),
@@ -787,7 +787,7 @@ class TrackScreen extends StatelessWidget {
             },
             child: Text(
               app.isParcel ? S.cancel : S.cancelRide,
-              style: const TextStyle(fontSize: 15, color: kRed, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 15, color: kRed, fontWeight: FontWeight.w600),
             ),
           ),
         ),
@@ -808,14 +808,14 @@ class _SheetOverMap extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) => ColoredBox(
-        color: const Color(0xFFEEF1EC),
+        color: kMapGround,
         child: Column(
           children: [
             Expanded(child: map),
             Container(
               constraints: BoxConstraints(maxHeight: box.maxHeight * 0.8),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: kCard,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 boxShadow: [BoxShadow(color: Color(0x26000000), blurRadius: 24, offset: Offset(0, -4))],
               ),
@@ -854,7 +854,7 @@ class _SoftButton extends StatelessWidget {
       child: FilledButton.tonalIcon(
         style: FilledButton.styleFrom(
           backgroundColor: kGreenLight,
-          foregroundColor: kGreen,
+          foregroundColor: kAccent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         onPressed: onTap,
@@ -889,14 +889,14 @@ class RideScreen extends StatelessWidget {
             Expanded(
               child: Text(
                 app.isParcel ? S.parcelGoing : S.rideInProgress,
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk),
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk),
               ),
             ),
             Container(
               width: 10,
               height: 10,
               decoration: BoxDecoration(
-                color: kGreen,
+                color: kAccent,
                 shape: BoxShape.circle,
                 border: Border.all(color: kGreenLight, width: 3),
               ),
@@ -915,7 +915,7 @@ class RideScreen extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Icon(Icons.access_time_rounded, color: kGreen, size: 22),
+                  Icon(Icons.access_time_rounded, color: kAccent, size: 22),
                   const SizedBox(width: 8),
                   Expanded(
                     child: FittedBox(
@@ -923,7 +923,7 @@ class RideScreen extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         live ? S.minutes(min) : S.minutesLeft,
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen, height: 1.1),
+                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kAccent, height: 1.1),
                       ),
                     ),
                   ),
@@ -934,22 +934,22 @@ class RideScreen extends StatelessWidget {
                       alignment: Alignment.centerRight,
                       child: Text(
                         live ? S.kmLeft(left == null ? r!.km : etaKm(left)) : S.distanceLeft,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kInk),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kInk),
                       ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
-              Text(live ? S.etaTo(r!.drop.title, min) : S.rideEta, style: const TextStyle(fontSize: 13, color: kMuted)),
+              Text(live ? S.etaTo(r!.drop.title, min) : S.rideEta, style: TextStyle(fontSize: 13, color: kMuted)),
               const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: LinearProgressIndicator(
                   value: live ? 1 - partLeft(r!, app.driverAt) : 0.4,
                   minHeight: 8,
-                  color: kGreen,
-                  backgroundColor: Colors.white,
+                  color: kAccent,
+                  backgroundColor: kCard,
                 ),
               ),
               const SizedBox(height: 6),
@@ -960,7 +960,7 @@ class RideScreen extends StatelessWidget {
                       live ? r!.pickup.title : S.pickupPlace,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: kMuted),
+                      style: TextStyle(fontSize: 12, color: kMuted),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -970,7 +970,7 @@ class RideScreen extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
                     ),
                   ),
                 ],
@@ -988,10 +988,10 @@ class RideScreen extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: const Color(0xFFD2E2D6),
+                backgroundColor: tint(0xFFD2E2D6),
                 child: Text(
                   app.driverName.characters.first,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kGreen),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kAccent),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1001,13 +1001,13 @@ class RideScreen extends StatelessWidget {
                   children: [
                     Text(
                       app.driverName,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                     ),
                     Text(
                       app.driverPlate,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, color: kMuted),
+                      style: TextStyle(fontSize: 13, color: kMuted),
                     ),
                   ],
                 ),
@@ -1015,7 +1015,7 @@ class RideScreen extends StatelessWidget {
               IconButton.filledTonal(
                 style: IconButton.styleFrom(
                   backgroundColor: kGreenLight,
-                  foregroundColor: kGreen,
+                  foregroundColor: kAccent,
                   minimumSize: const Size(48, 48),
                 ),
                 tooltip: S.call,
@@ -1030,19 +1030,19 @@ class RideScreen extends StatelessWidget {
         // গাড়ি, পেমেন্ট আর ভাড়া
         Row(
           children: [
-            const Icon(Icons.two_wheeler, color: kInk, size: 22),
+            Icon(Icons.two_wheeler, color: kInk, size: 22),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 app.ride?.parcel != null
                     ? S.receiverLine(app.ride!.parcel!.toName, app.ride!.parcel!.toPhone)
                     : '${app.vehicle.name} · ${app.payName}',
-                style: const TextStyle(fontSize: 15, color: kInk),
+                style: TextStyle(fontSize: 15, color: kInk),
               ),
             ),
             Text(
               taka(app.shownFare),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
             ),
           ],
         ),
@@ -1065,30 +1065,30 @@ class DoneScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
             children: [
-              const Center(
+              Center(
                 child: CircleAvatar(
                   radius: 34,
                   backgroundColor: kGreen,
-                  child: Icon(Icons.check_rounded, color: Colors.white, size: 40),
+                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 40),
                 ),
               ),
               const SizedBox(height: 10),
-              Text(app.isParcel ? S.parcelDone : S.rideFinished, textAlign: TextAlign.center, style: _title),
+              Text(app.isOrder ? S.orderArrived : app.isParcel ? S.parcelDone : S.rideFinished, textAlign: TextAlign.center, style: _title),
               const SizedBox(height: 16),
 
               // মোট ভাড়া
               CardBox(
                 child: Column(
                   children: [
-                    Text(app.isParcel ? S.totalChargeCash : S.totalFareWith(app.payName), style: _muted),
+                    Text(app.isOrder ? S.orderPaid : app.isParcel ? S.totalChargeCash : S.totalFareWith(app.payName), style: _muted),
                     Text(
                       taka(app.shownFare),
-                      style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
                     ),
                     if (app.ride case final r? when r.discount > 0)
                       Text(
                         '${S.fareWord} ${taka(r.fare)} − ${S.discountWord} ${taka(r.discount)}',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kGreen),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAccent),
                       ),
                   ],
                 ),
@@ -1105,22 +1105,22 @@ class DoneScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 26,
-                      backgroundColor: const Color(0xFFD2E2D6),
+                      backgroundColor: tint(0xFFD2E2D6),
                       child: Text(
                         app.driverName.characters.first,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kGreen),
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kAccent),
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       app.driverName,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                     ),
                     Text(app.driverPlate, style: _muted),
                     const SizedBox(height: 10),
                     Text(
                       S.rateDriver,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
                     ),
                     // ছোট ফোনে পাঁচটা তারা ছোট হয়ে এঁটে যায়
                     FittedBox(
@@ -1135,7 +1135,7 @@ class DoneScreen extends StatelessWidget {
                             onPressed: () => app.rate(i),
                             icon: Icon(
                               Icons.star_rounded,
-                              color: i <= app.rating ? const Color(0xFFE0A100) : const Color(0xFFC9D2CD),
+                              color: i <= app.rating ? const Color(0xFFE0A100) : kLine,
                             ),
                           ),
                       ],
@@ -1145,7 +1145,7 @@ class DoneScreen extends StatelessWidget {
                       height: 22,
                       child: Text(
                         S.ratingLabel(app.rating),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kGreen),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kAccent),
                       ),
                     ),
                   ],

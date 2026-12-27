@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
@@ -40,11 +41,21 @@ class DriverApp extends StatefulWidget {
   State<DriverApp> createState() => _DriverAppState();
 }
 
-class _DriverAppState extends State<DriverApp> {
+class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
   DriverState get d => widget.d;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangePlatformBrightness() => d.phoneLookChanged();
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     d.dispose();
     super.dispose();
   }
@@ -52,15 +63,15 @@ class _DriverAppState extends State<DriverApp> {
   Widget _screen() {
     switch (d.screen) {
       case DriverScreenId.language:
-        return LanguageScreen(appName: S.driverAppName, dark: true, onChoose: d.setLanguage);
+        return LanguageScreen(appName: S.driverAppName, onChoose: d.setLanguage);
       case DriverScreenId.login:
-        return LoginFlow(auth: d.auth, dark: true, onDone: d.onLogin);
+        return LoginFlow(auth: d.auth, onDone: d.onLogin);
       case DriverScreenId.apply:
         return ApplyScreen(d);
       case DriverScreenId.waiting:
         // অবস্থা জানার আগে শুধু ঘোরা চাকা, তারপর অপেক্ষার পাতা
         if (d.status == DriverStatus.loading) {
-          return const Center(child: CircularProgressIndicator(color: kGreen));
+          return Center(child: CircularProgressIndicator(color: kAccent));
         }
         return WaitingApprovalScreen(profile: d.profile, onLogout: d.logout);
       case DriverScreenId.home:
@@ -90,7 +101,7 @@ class _DriverAppState extends State<DriverApp> {
         return MaterialApp(
           title: S.driverAppName,
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(dark: true),
+          theme: buildTheme(),
           // ফোনের নিজস্ব লেখাগুলোও (যেমন কপি/পেস্ট মেনু) বেছে নেওয়া ভাষায় দেখাবে
           locale: Locale(d.bangla ? 'bn' : 'en'),
           supportedLocales: const [Locale('bn'), Locale('en')],
@@ -106,18 +117,22 @@ class _DriverAppState extends State<DriverApp> {
               final inRide = d.screen == DriverScreenId.trip || d.screen == DriverScreenId.rate;
               if (!didPop && !inRide) d.go(DriverScreenId.home);
             },
-            child: Scaffold(
-              backgroundColor: kDark,
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              // ফোনের ওপরের ঘড়ি আর ব্যাটারি যেন দুই মোডেই পড়া যায়
+              value: Look.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+              child: Scaffold(
+              backgroundColor: kGround,
               body: SafeArea(
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 430),
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      child: KeyedSubtree(key: ValueKey('${d.screen}-${d.bangla}'), child: _screen()),
+                      child: KeyedSubtree(key: ValueKey('${d.screen}-${d.bangla}-${Look.dark}'), child: _screen()),
                     ),
                   ),
                 ),
+              ),
               ),
             ),
           ),

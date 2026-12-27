@@ -10,6 +10,7 @@ import 'auth.dart';
 import 'complaint.dart';
 import 'geo.dart';
 import 'money.dart';
+import 'orders.dart';
 import 'parcel.dart';
 
 /// বাইকের ভাড়ার রেট। অ্যাডমিন প্যানেল থেকে বদলানো যায় (settings/fare)।
@@ -36,10 +37,14 @@ class FareQuote {
   int get total => base + kmPart + minPart + extra;
 }
 
-/// রাইডের অবস্থা (firestore.rules-এও একই নাম)
-enum RideStatus { searching, accepted, arrived, riding, done, cancelled }
+/// রাইডের অবস্থা (firestore.rules-এও একই নাম)।
+/// placed (দোকানের উত্তরের অপেক্ষা) আর cooking (দোকান তৈরি করছে) শুধু দোকানের অর্ডারে।
+enum RideStatus { placed, cooking, searching, accepted, arrived, riding, done, cancelled }
 
-const activeRideStatuses = ['searching', 'accepted', 'arrived', 'riding'];
+/// শেষ হওয়া রাইডের মাস, যেমন 2026-12
+String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+const activeRideStatuses = ['placed', 'cooking', 'searching', 'accepted', 'arrived', 'riding'];
 
 /// জমা দেওয়া একটা রাইড
 class BookedRide {
@@ -71,6 +76,7 @@ class BookedRide {
     this.discount = 0,
     this.commission,
     this.parcel,
+    this.order,
   });
   final String id;
   final Place pickup;
@@ -88,7 +94,7 @@ class BookedRide {
   /// যাদের জিজ্ঞেস করা হয়েছে
   final List<String> tried;
 
-  /// 'rider', 'noShow' (যাত্রী আসেননি) বা 'admin'
+  /// 'rider', 'noShow' (যাত্রী আসেননি), 'admin', 'shop' (দোকান বাদ দিয়েছে) বা 'returned' (ক্রেতাকে পাওয়া যায়নি, জিনিস দোকানে ফেরত)
   final String cancelledBy;
   final DateTime? createdAt, offerAt, arrivedAt, endedAt;
 
@@ -105,8 +111,19 @@ class BookedRide {
   /// null = সাধারণ রাইড
   final Parcel? parcel;
 
-  /// যাত্রী হাতে যত দেবেন
-  int get toPay => fare - discount;
+  /// null = দোকানের অর্ডার নয়
+  final ShopOrder? order;
+
+  /// যাত্রী হাতে যত দেবেন। দোকানের অর্ডারে জিনিসের দামসহ।
+  int get toPay => fare - discount + (order?.goods ?? 0);
+
+  /// দোকানের অর্ডার ক্রেতা এখন বাতিল করতে পারেন কি না: দোকান নেওয়ার আগে, বা ৪৫ মিনিটেও চালক না পেলে
+  bool get buyerCanCancel => switch (status) {
+    RideStatus.placed => true,
+    RideStatus.cooking || RideStatus.searching =>
+      createdAt != null && DateTime.now().difference(createdAt!) > orderPatience,
+    _ => false,
+  };
 
   factory BookedRide.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data()!;
@@ -145,6 +162,7 @@ class BookedRide {
       discount: (d['discount'] as num? ?? 0).toInt(),
       commission: (d['commission'] as num?)?.toInt(),
       parcel: Parcel.from(d['parcel']),
+      order: ShopOrder.from(d),
     );
   }
 
@@ -181,6 +199,7 @@ class BookedRide {
     discount: discount ?? this.discount,
     commission: commission ?? this.commission,
     parcel: parcel,
+    order: order,
     status: status ?? this.status,
     driverId: driverId ?? this.driverId,
     driverName: driverName ?? this.driverName,
@@ -265,7 +284,26 @@ abstract class RideStore {
     FareQuote quote, {
     Promo? promo,
     Parcel? parcel,
+    ShopOrder? order,
   });
+
+  // ---------- দোকানের অর্ডার ----------
+  Future<ShopRules> shopRules();
+
+  /// এই দোকানের চলতি সব অর্ডার, পুরোনোটা আগে
+  Stream<List<BookedRide>> shopOrders(String uid);
+
+  /// দোকান অর্ডার নিল, তৈরি শুরু
+  Future<void> shopAccept(BookedRide r);
+
+  /// তৈরি শেষ, এবার চালক খোঁজা হবে
+  Future<void> shopReady(String id);
+
+  /// দোকান বাদ দিল। [returned] = চালক ক্রেতাকে না পেয়ে জিনিস ফেরত দিয়েছেন
+  Future<void> shopCancel(String id, {bool returned = false});
+
+  /// এই দোকানের এক মাসের শেষ হওয়া অর্ডার, [month] যেমন 2026-12
+  Stream<List<BookedRide>> shopSales(String uid, String month);
 
   /// পার্সেল চালু কি না, আর ওজনের বাড়তি টাকা
   Future<ParcelRules> parcelRules();
@@ -375,6 +413,7 @@ class FirebaseRideStore implements RideStore {
     FareQuote quote, {
     Promo? promo,
     Parcel? parcel,
+    ShopOrder? order,
   }) async {
     final off = promo?.discount(quote.total) ?? 0;
     final ref = _db.collection('rides').doc();
@@ -387,7 +426,7 @@ class FirebaseRideStore implements RideStore {
           'riderPhone': rider.phone,
           'vehicle': 'bike',
           'pay': 'cash',
-          'status': 'searching',
+          'status': order == null ? 'searching' : 'placed',
           'pickup': GeoPoint(pickup.point.latitude, pickup.point.longitude),
           'pickupName': _short(pickup.title),
           'drop': GeoPoint(drop.point.latitude, drop.point.longitude),
@@ -399,6 +438,8 @@ class FirebaseRideStore implements RideStore {
           if (off > 0) 'promo': promo!.code,
           if (off > 0) 'discount': off,
           if (parcel != null) 'parcel': parcel.toMap(),
+          if (order != null) 'shopId': order.shopId,
+          if (order != null) 'order': order.toMap(),
         });
         if (off > 0) {
           tx.set(_db.doc('promoUses/${rider.uid}_${promo!.code}'), {
@@ -427,8 +468,58 @@ class FirebaseRideStore implements RideStore {
       promo: off > 0 ? promo!.code : '',
       discount: off,
       parcel: parcel,
+      order: order,
+      status: order == null ? RideStatus.searching : RideStatus.placed,
+      createdAt: DateTime.now(),
     );
   }
+
+  @override
+  Future<ShopRules> shopRules() async =>
+      ShopRules.from((await _db.doc('settings/shop').get(_server).timeout(_wait)).data());
+
+  static List<BookedRide> _oldFirst(QuerySnapshot<Map<String, dynamic>> q) {
+    final now = DateTime.now();
+    return [for (final d in q.docs) BookedRide.fromDoc(d)]
+      ..sort((a, b) => (a.createdAt ?? now).compareTo(b.createdAt ?? now));
+  }
+
+  @override
+  Stream<List<BookedRide>> shopOrders(String uid) => _db
+      .collection('rides')
+      .where('shopId', isEqualTo: uid)
+      .where('status', whereIn: activeRideStatuses)
+      .snapshots()
+      .map(_oldFirst);
+
+  @override
+  Stream<List<BookedRide>> shopSales(String uid, String month) => _db
+      .collection('rides')
+      .where('shopId', isEqualTo: uid)
+      .where('endMonth', isEqualTo: month)
+      .snapshots()
+      .map(_oldFirst);
+
+  // transaction, তাই নেট ছাড়া চাপলে সাথে সাথে "হয়নি" জানা যায়
+  Future<void> _set(String id, Map<String, Object> data) =>
+      _db.runTransaction((tx) async => tx.update(_db.doc('rides/$id'), data), timeout: _wait);
+
+  @override
+  Future<void> shopAccept(BookedRide r) async => _set(r.id, {
+    'status': 'cooking',
+    'cookingAt': FieldValue.serverTimestamp(),
+    'shopCut': (await shopRules()).cut(r.order!.goods),
+  });
+
+  @override
+  Future<void> shopReady(String id) => _set(id, {'status': 'searching', 'readyAt': FieldValue.serverTimestamp()});
+
+  @override
+  Future<void> shopCancel(String id, {bool returned = false}) => _set(id, {
+    'status': 'cancelled',
+    'cancelledAt': FieldValue.serverTimestamp(),
+    'cancelledBy': returned ? 'returned' : 'shop',
+  });
 
   @override
   Future<ParcelRules> parcelRules() async =>
@@ -527,6 +618,38 @@ class DemoRideStore implements RideStore {
   ParcelRules parcels = const ParcelRules();
   List<BookedRide> past = const [];
 
+  // দোকানের দিক
+  ShopRules shopping = const ShopRules();
+  List<BookedRide> orders = const [];
+  final _orders = StreamController<List<BookedRide>>.broadcast();
+  void putOrders(List<BookedRide> l) => _orders.add(orders = l);
+
+  void _move(String id, BookedRide Function(BookedRide) f) =>
+      putOrders([for (final r in orders) r.id == id ? f(r) : r]);
+
+  @override
+  Future<ShopRules> shopRules() async => shopping;
+
+  @override
+  Stream<List<BookedRide>> shopOrders(String uid) async* {
+    yield orders;
+    yield* _orders.stream;
+  }
+
+  @override
+  Stream<List<BookedRide>> shopSales(String uid, String month) =>
+      Stream.value([for (final r in past) if (r.order != null) r]);
+
+  @override
+  Future<void> shopAccept(BookedRide r) async => _move(r.id, (r) => r.copyWith(status: RideStatus.cooking));
+
+  @override
+  Future<void> shopReady(String id) async => _move(id, (r) => r.copyWith(status: RideStatus.searching));
+
+  @override
+  Future<void> shopCancel(String id, {bool returned = false}) async =>
+      putOrders([for (final r in orders) if (r.id != id) r]);
+
   @override
   Future<ParcelRules> parcelRules() async => parcels;
 
@@ -569,9 +692,13 @@ class DemoRideStore implements RideStore {
     FareQuote quote, {
     Promo? promo,
     Parcel? parcel,
+    ShopOrder? order,
   }) async =>
       current = BookedRide(
         parcel: parcel,
+        order: order,
+        status: order == null ? RideStatus.searching : RideStatus.placed,
+        createdAt: DateTime.now(),
         promo: promo?.code ?? '',
         discount: promo?.discount(quote.total) ?? 0,
         id: 'demo',
@@ -604,6 +731,7 @@ class DemoRideStore implements RideStore {
   @override
   Future<void> offer(String id, String to, List<String> tried) async {
     offers.add(to);
+    if (orders.any((r) => r.id == id)) return _move(id, (r) => r.copyWith(offerTo: to, tried: tried));
     change(current!.copyWith(offerTo: to, tried: tried));
   }
 

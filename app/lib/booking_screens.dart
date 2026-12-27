@@ -5,9 +5,9 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
 
-const _muted = TextStyle(fontSize: 14, color: kMuted);
-const _green = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kGreen);
-const _strong = TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk);
+TextStyle get _muted => TextStyle(fontSize: 14, color: kMuted);
+TextStyle get _green => TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kAccent);
+TextStyle get _strong => TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk);
 
 /// লোকেশনের অবস্থার লেখা
 String locationText(AppState app) {
@@ -98,14 +98,14 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Widget _row({required bool forPickup}) {
     final active = app.choosingPickup == forPickup;
-    final icon = Icon(forPickup ? Icons.trip_origin : Icons.location_on, color: forPickup ? kGreen : kRed, size: 22);
+    final icon = Icon(forPickup ? Icons.trip_origin : Icons.location_on, color: forPickup ? kAccent : kRed, size: 22);
     final place = forPickup ? app.pickup : app.drop;
     final hint = forPickup ? S.whereFrom : S.enterDestination;
     return Material(
       color: kGround,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: active ? kGreen : Colors.transparent, width: 2),
+        side: BorderSide(color: active ? kAccent : Colors.transparent, width: 2),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -131,17 +131,17 @@ class _DestinationScreenState extends State<DestinationScreen> {
                         textInputAction: TextInputAction.search,
                         onChanged: _changed,
                         onSubmitted: _search,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
                         decoration: InputDecoration.collapsed(
                           hintText: place?.title ?? hint,
-                          hintStyle: const TextStyle(fontSize: 16, color: kMuted),
+                          hintStyle: TextStyle(fontSize: 16, color: kMuted),
                         ),
                       )
                     : Text(
                         place?.title ?? hint,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, color: kInk),
+                        style: TextStyle(fontSize: 15, color: kInk),
                       ),
               ),
               const SizedBox(width: 12),
@@ -156,12 +156,12 @@ class _DestinationScreenState extends State<DestinationScreen> {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       minTileHeight: 56,
-      leading: Icon(icon, color: green ? kGreen : kMuted),
+      leading: Icon(icon, color: green ? kAccent : kMuted),
       title: Text(
         title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: green ? kGreen : kInk),
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: green ? kAccent : kInk),
       ),
       subtitle: sub.isEmpty ? null : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: _muted),
       onTap: onTap,
@@ -171,7 +171,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: kCard,
       child: Column(
         children: [
           Padding(
@@ -187,7 +187,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
               ],
             ),
           ),
-          SizedBox(height: 3, child: busy ? const LinearProgressIndicator(color: kGreen) : null),
+          SizedBox(height: 3, child: busy ? LinearProgressIndicator(color: kAccent) : null),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -201,7 +201,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
                     green: true,
                   ),
                 _tile(Icons.map_outlined, S.pickOnMap, '', () => app.go(Screen.pickOnMap), green: true),
-                const Divider(height: 8, color: kLine),
+                Divider(height: 8, color: kLine),
                 if (note != null)
                   Padding(
                     padding: const EdgeInsets.all(12),
@@ -250,7 +250,7 @@ class _PickOnMapScreenState extends State<PickOnMapScreen> {
                 child: LiveMap(tiles: app.geo.live, center: start, me: app.me, onMoved: (c) => center = c),
               ),
               // পিনের নিচের মাথাটা ঠিক ম্যাপের মাঝখানে
-              const IgnorePointer(
+              IgnorePointer(
                 child: Center(
                   child: Padding(
                     padding: EdgeInsets.only(bottom: 44),
@@ -263,25 +263,27 @@ class _PickOnMapScreenState extends State<PickOnMapScreen> {
           ),
         ),
         Container(
-          color: Colors.white,
+          color: kCard,
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
           child: Column(
             children: [
               Text(
                 app.pickingShop
                     ? S.shopPlacePick
+                    : app.pickingDelivery
+                    ? S.whereDeliver
                     : app.choosingPickup
                     ? S.whereFrom
                     : S.enterDestination,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
               ),
               Text(S.moveMapHint, style: _muted),
               const SizedBox(height: 12),
               busy
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 56,
-                      child: Center(child: CircularProgressIndicator(color: kGreen)),
+                      child: Center(child: CircularProgressIndicator(color: kAccent)),
                     )
                   : PrimaryButton(S.confirmPlace, onTap: _confirm),
             ],
@@ -313,7 +315,7 @@ class FareScreen extends StatelessWidget {
         Container(
           width: 52,
           height: 52,
-          decoration: BoxDecoration(color: const Color(0xFFDDF1E8), borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: tint(0xFFDDF1E8), borderRadius: BorderRadius.circular(14)),
           child: Icon(app.parcelMode ? Icons.inventory_2_rounded : Icons.two_wheeler, color: kInk, size: 30),
         ),
         const SizedBox(width: 12),
@@ -323,7 +325,7 @@ class FareScreen extends StatelessWidget {
             children: [
               Text(
                 app.parcelMode ? S.parcel : S.vehicleName('bike'),
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
               ),
               Text(S.tripLine(r.km, r.minutes), style: _muted),
             ],
@@ -331,11 +333,11 @@ class FareScreen extends StatelessWidget {
         ),
         Text(
           taka(q.total),
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk),
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk),
         ),
       ],
     ),
-    const Divider(height: 24, color: kLine),
+    Divider(height: 24, color: kLine),
     _part(S.baseFare, q.base),
     _part(S.kmFare(r.km, q.rates.perKm), q.kmPart),
     _part(S.minFare(r.minutes, q.rates.perMin), q.minPart),
@@ -361,12 +363,12 @@ class FareScreen extends StatelessWidget {
     const SizedBox(height: 10),
     Row(
       children: [
-        const Icon(Icons.payments_outlined, size: 20, color: kGreen),
+        Icon(Icons.payments_outlined, size: 20, color: kAccent),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             app.parcelMode ? S.parcelPayNote : S.cashOnly,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
           ),
         ),
       ],
@@ -399,7 +401,7 @@ class FareScreen extends StatelessWidget {
           ),
           Container(
             width: double.infinity,
-            color: Colors.white,
+            color: kCard,
             constraints: BoxConstraints(maxHeight: box.maxHeight * 0.82),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -414,10 +416,10 @@ class FareScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Row(
                         children: [
-                          const CircularProgressIndicator(color: kGreen),
+                          CircularProgressIndicator(color: kAccent),
                           const SizedBox(width: 16),
                           Expanded(
-                            child: Text(S.findingRoute, style: const TextStyle(fontSize: 15, color: kInk)),
+                            child: Text(S.findingRoute, style: TextStyle(fontSize: 15, color: kInk)),
                           ),
                         ],
                       ),
@@ -428,14 +430,14 @@ class FareScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 10),
                         child: Text(
                           e,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed),
                         ),
                       ),
                   const SizedBox(height: 14),
                   if (app.booking)
-                    const SizedBox(
+                    SizedBox(
                       height: 56,
-                      child: Center(child: CircularProgressIndicator(color: kGreen)),
+                      child: Center(child: CircularProgressIndicator(color: kAccent)),
                     )
                   else if (ready)
                     PrimaryButton(
@@ -492,7 +494,7 @@ class _PromoBoxState extends State<PromoBox> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.local_offer_outlined, size: 20, color: kGreen),
+              Icon(Icons.local_offer_outlined, size: 20, color: kAccent),
               const SizedBox(width: 8),
               Expanded(
                 child: promo != null
@@ -504,31 +506,31 @@ class _PromoBoxState extends State<PromoBox> {
                         autocorrect: false,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _apply(),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
                         decoration: InputDecoration.collapsed(
                           hintText: S.promoHint,
-                          hintStyle: const TextStyle(fontSize: 15, color: kMuted),
+                          hintStyle: TextStyle(fontSize: 15, color: kMuted),
                         ),
                       ),
               ),
               if (app.promoBusy)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: kGreen),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: kAccent),
                   ),
                 )
               else if (promo != null)
                 IconButton(
                   tooltip: S.promoRemove,
                   onPressed: app.booking ? null : app.removePromo,
-                  icon: const Icon(Icons.close_rounded, color: kMuted),
+                  icon: Icon(Icons.close_rounded, color: kMuted),
                 )
               else
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: kGreen, minimumSize: const Size(64, 48)),
+                  style: TextButton.styleFrom(foregroundColor: kAccent, minimumSize: const Size(64, 48)),
                   onPressed: app.booking ? null : _apply,
                   child: Text(S.promoApply, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                 ),
@@ -538,7 +540,7 @@ class _PromoBoxState extends State<PromoBox> {
         if (app.promoNote != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(app.promoNote!, style: const TextStyle(fontSize: 14, color: kRed)),
+            child: Text(app.promoNote!, style: TextStyle(fontSize: 14, color: kRed)),
           ),
       ],
     );
@@ -566,7 +568,7 @@ class RouteSummary extends StatelessWidget {
                 width: 12,
                 height: 12,
                 decoration: BoxDecoration(
-                  color: kGreen,
+                  color: kAccent,
                   shape: BoxShape.circle,
                   border: Border.all(color: kGreenLight, width: 2),
                 ),
@@ -588,14 +590,14 @@ class RouteSummary extends StatelessWidget {
                   from,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, color: kMuted),
+                  style: TextStyle(fontSize: 14, color: kMuted),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   to,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                 ),
               ],
             ),
@@ -605,12 +607,12 @@ class RouteSummary extends StatelessWidget {
             Container(
               constraints: const BoxConstraints(maxWidth: 150),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(10)),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   info!,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kInk),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kInk),
                 ),
               ),
             ),

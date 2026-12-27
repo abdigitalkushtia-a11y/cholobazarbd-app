@@ -10,23 +10,23 @@ import 'package:maplibre/maplibre.dart' show MapStyle;
 import 'geo.dart';
 import 'ui.dart';
 
-/// Barikoi ম্যাপের নকশা। অ্যাপ খোলার পর একবারই নামায়, যাতে ফ্রি সীমা কম খরচ হয়।
+/// Barikoi ম্যাপের নকশা, লাইট বা ডার্ক। অ্যাপ খোলার পর একেকটা একবারই নামায়, যাতে ফ্রি সীমা কম খরচ হয়।
 /// key না থাকলে বা না পেলে null, তখন OpenStreetMap দেখায়।
-Future<String?> _barikoiStyle() => _style ??= _loadStyle();
-Future<String?>? _style;
+Future<String?> _barikoiStyle() => _styles[Look.dark] ??= _loadStyle(Look.dark);
+final _styles = <bool, Future<String?>>{};
 
-Future<String?> _loadStyle() async {
+Future<String?> _loadStyle(bool dark) async {
   const key = String.fromEnvironment('BARIKOI_API_KEY');
   if (key.isEmpty) return null;
   try {
     final r = await http
-        .get(Uri.https('map.barikoi.com', '/styles/barikoi-light/style.json', {'key': key}))
+        .get(Uri.https('map.barikoi.com', '/styles/barikoi-${dark ? 'dark' : 'light'}/style.json', {'key': key}))
         .timeout(const Duration(seconds: 10));
     if (r.statusCode == 200) return lightStyle(utf8.decode(r.bodyBytes));
   } catch (_) {
     // সংযোগ নেই
   }
-  _style = null; // পরের বার আবার চেষ্টা
+  _styles.remove(dark); // পরের বার আবার চেষ্টা
   return null;
 }
 
@@ -130,7 +130,7 @@ class _LiveMapState extends State<LiveMap> {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
+        border: Border.all(color: kCard, width: 3),
         boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 5)],
       ),
     ),
@@ -146,7 +146,7 @@ class _LiveMapState extends State<LiveMap> {
         initialCameraFit: _fit,
         minZoom: 6,
         maxZoom: 19,
-        backgroundColor: const Color(0xFFE8EDE6),
+        backgroundColor: kMapGround,
         // দুই আঙুলে ঘোরানো বন্ধ: উত্তর দিক সব সময় ওপরে
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
         onMapReady: () => _ready = true,
@@ -161,11 +161,12 @@ class _LiveMapState extends State<LiveMap> {
             // OpenStreetMap-এর নিয়ম: কোন অ্যাপ ম্যাপ নিচ্ছে তা জানাতে হয়
             userAgentPackageName: 'com.cholobazarbd.app',
             maxNativeZoom: 19,
+            tileBuilder: Look.dark ? darkModeTileBuilder : null,
           ),
         if (widget.route.length > 1)
           PolylineLayer(
             polylines: [
-              Polyline(points: widget.route, color: kGreen, strokeWidth: 5, borderColor: Colors.white, borderStrokeWidth: 2),
+              Polyline(points: widget.route, color: kAccent, strokeWidth: 5, borderColor: Colors.white, borderStrokeWidth: 2),
             ],
           ),
         MarkerLayer(
@@ -188,7 +189,7 @@ class _LiveMapState extends State<LiveMap> {
                 width: 40,
                 height: 40,
                 alignment: Alignment.topCenter,
-                child: const Icon(Icons.location_on, color: kRed, size: 40),
+                child: Icon(Icons.location_on, color: kRed, size: 40),
               ),
             if (widget.bike != null)
               Marker(
@@ -197,9 +198,9 @@ class _LiveMapState extends State<LiveMap> {
                 height: 44,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: kGreen,
+                    color: kAccent,
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
+                    border: Border.all(color: kCard, width: 3),
                   ),
                   child: const Icon(Icons.two_wheeler, size: 24, color: Colors.white),
                 ),
@@ -212,12 +213,12 @@ class _LiveMapState extends State<LiveMap> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 0, 0, 38),
             child: ColoredBox(
-              color: const Color(0xB3FFFFFF),
+              color: kCard.withValues(alpha: 0.7),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(
                   _barikoi != null ? '© Barikoi © OpenStreetMap' : '© OpenStreetMap',
-                  style: const TextStyle(fontSize: 11, color: kInk),
+                  style: TextStyle(fontSize: 11, color: kInk),
                 ),
               ),
             ),

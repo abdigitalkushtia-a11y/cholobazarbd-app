@@ -2,8 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter_map/flutter_map.dart' show MapCamera, MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cholobazarbd_admin/colors.dart';
+import 'package:cholobazarbd_admin/admin_shop_money.dart';
 import 'package:cholobazarbd_admin/admin_complaints.dart';
 import 'package:cholobazarbd_admin/admin_dashboard.dart';
 import 'package:cholobazarbd_admin/admin_drivers.dart';
@@ -382,6 +385,83 @@ void main() {
     await tester.pump();
     expect(sent, {'on': false, 'extra5': 30, 'extra10': 50});
     expect(find.textContaining('এখন বন্ধ'), findsOneWidget);
+  });
+
+  testWidgets('দোকানের সেটিং আর হিসাব', (tester) async {
+    Map<String, dynamic>? sent;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ShopRulesForm(null, onSave: (d) async => sent = d))));
+    await tester.enterText(find.byType(TextField).last, '৬০');
+    await tester.tap(find.text('রাখুন'));
+    await tester.pump();
+    expect(sent, isNull);
+    await tester.enterText(find.byType(TextField).last, '৫');
+    await tester.tap(find.text('রাখুন'));
+    await tester.pump();
+    expect(sent, {'on': true, 'limit': 1000, 'percent': 5});
+
+    Map<String, dynamic> order(String status) => {
+      ...ride(status, fare: 45),
+      'shopId': 's',
+      'shopCut': 20,
+      'order': {'name': 'রহিম স্টোর', 'phone': '01812345678', 'goods': 400, 'items': [
+        {'id': 'a', 'name': 'চাল', 'price': 200, 'n': 2},
+      ]},
+    };
+    expect((paidOf(order('done')), serviceOf(order('done')), serviceOf(ride('done'))), (445, 'shop', 'ride'));
+    expect(rideMatches(order('done'), 'চাল'), isTrue);
+    expect(isActive(order('placed')), isTrue);
+    final sums = shopSums([order('done'), order('done'), order('cancelled')]);
+    expect(sums, (done: 2, goods: 800, cut: 40));
+    int? took;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(children: [
+            RideRow(order('riding'), onTap: () {}),
+            ShopMoneyView(
+              name: 'রহিম স্টোর',
+              sums: sums,
+              payments: [
+                Payment('p', 's', 'রহিম স্টোর', 15, DateTime(2026, 12, 20)),
+                Payment('q', 's', 'রহিম স্টোর', 5, DateTime(2026, 12, 19), undone: true),
+              ],
+              take: (n) async => took = n,
+              undo: (_) async {},
+            ),
+          ]),
+        ),
+      ),
+    ));
+    expect(find.text('৳৪৪৫'), findsOneWidget);
+    expect(find.text('জিনিস যাচ্ছে'), findsOneWidget);
+    expect(find.text('৳৮০০'), findsOneWidget);
+    expect(find.text('৳২৫'), findsOneWidget); // ৪০ − ১৫
+    await tester.tap(find.text('টাকা জমা নিন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('জমা নিলাম'));
+    await tester.pumpAndSettle();
+    expect(took, 25);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('স্ক্রিনের রং: ডার্ক বাছলে পুরো প্যানেল বদলায় আর মনে থাকে', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() {
+      look.value = LookMode.light;
+      applyLook();
+    });
+    tester.view.physicalSize = const Size(1280, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const AdminApp());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('ডার্ক'));
+    await tester.tap(find.text('ডার্ক'));
+    await tester.pumpAndSettle();
+    expect(Look.dark, isTrue);
+    expect(Theme.of(tester.element(find.text('ডার্ক'))).brightness, Brightness.dark);
+    expect((await SharedPreferences.getInstance()).getString('look'), 'dark');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('অ্যাডমিন প্যানেল খোলে আর ড্যাশবোর্ড দেখায়', (tester) async {

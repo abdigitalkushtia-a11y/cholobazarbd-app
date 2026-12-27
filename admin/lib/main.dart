@@ -10,9 +10,11 @@ import 'admin_money.dart';
 import 'admin_parcel.dart';
 import 'admin_promo.dart';
 import 'admin_rides.dart';
+import 'admin_shop_money.dart';
 import 'admin_shops.dart';
 import 'colors.dart';
 import 'firebase_setup.dart';
+import 'map_base.dart';
 
 // অ্যাডমিন প্যানেল। ধাপ ২: লগইন, টেস্ট কোড, যাত্রী-চালকের তালিকা আর চালক অনুমোদন।
 // ধাপ ৬: ড্যাশবোর্ড, লাইভ ম্যাপ, রাইডের পথ, অভিযোগ, রিপোর্ট। ধাপ ৭: টাকার হিসাব, প্রোমো, ঘোষণা।
@@ -33,33 +35,62 @@ const sections = <(String, IconData)>[
   ('রিপোর্ট', Icons.bar_chart),
 ];
 
-void main() => runApp(AdminApp(firebase: connectFirebase()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await loadLook();
+  runApp(AdminApp(firebase: connectFirebase()));
+}
 
-class AdminApp extends StatelessWidget {
+class AdminApp extends StatefulWidget {
   const AdminApp({super.key, this.firebase});
 
   /// Firebase সংযোগ পরীক্ষার ফল (পরীক্ষার সময় null)
   final Future<FirebaseStatus>? firebase;
 
   @override
+  State<AdminApp> createState() => _AdminAppState();
+}
+
+class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
+  Future<FirebaseStatus>? get firebase => widget.firebase;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    look.addListener(_repaint);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    look.removeListener(_repaint);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _repaint();
+
+  void _repaint() {
+    final before = Look.dark;
+    setState(applyLook);
+    if (before != Look.dark) reloadStyle();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Cholo Bazar BD Admin',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        fontFamily: 'HindSiliguri',
-        colorScheme: ColorScheme.fromSeed(seedColor: kGreen, primary: kGreen, surface: kGround),
-        scaffoldBackgroundColor: kGround,
-      ),
+      theme: adminTheme(),
       home: firebase == null
-          ? const AdminHome()
+          ? AdminHome()
           : FutureBuilder<FirebaseStatus>(
               future: firebase,
               builder: (context, snap) {
                 final status = snap.data;
                 if (status == null) {
-                  return const Scaffold(body: Center(child: CircularProgressIndicator(color: kGreen)));
+                  return Scaffold(body: Center(child: CircularProgressIndicator(color: kAccent)));
                 }
                 // Firebase চালু থাকলে আগে লগইন, তারপর প্যানেল
                 if (status == FirebaseStatus.connected) {
@@ -75,7 +106,9 @@ class AdminApp extends StatelessWidget {
 }
 
 class AdminHome extends StatefulWidget {
-  const AdminHome({super.key, this.firebase, this.live = false, this.onLogout});
+  // ইচ্ছা করেই const নয়: লাইট-ডার্ক বদলালে আবার আঁকতে হয়
+  // ignore: prefer_const_constructors_in_immutables
+  AdminHome({super.key, this.firebase, this.live = false, this.onLogout});
   final Future<FirebaseStatus>? firebase;
 
   /// true = Firebase-এর আসল তথ্য দেখাবে (লগইন করা অ্যাডমিন)
@@ -93,7 +126,7 @@ class _AdminHomeState extends State<AdminHome> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(12, 8, 12, 16),
           child: Text('Cholo Bazar BD Admin',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
@@ -106,7 +139,7 @@ class _AdminHomeState extends State<AdminHome> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               selected: i == selected,
               selectedTileColor: kGreenLight,
-              selectedColor: kGreen,
+              selectedColor: kAccent,
               leading: Icon(sections[i].$2),
               title: Text(sections[i].$1, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               onTap: () {
@@ -115,13 +148,41 @@ class _AdminHomeState extends State<AdminHome> {
               },
             ),
           ),
+        const Divider(height: 24),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+          child: Text('স্ক্রিনের রং', style: TextStyle(fontSize: 14, color: kMuted)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Wrap(
+            spacing: 6,
+            children: [
+              for (final (m, name) in const [
+                (LookMode.light, 'লাইট'),
+                (LookMode.dark, 'ডার্ক'),
+                (LookMode.phone, 'ফোনের মতো'),
+              ])
+                ChoiceChip(
+                  label: Text(name),
+                  selected: m == look.value,
+                  showCheckmark: false,
+                  selectedColor: kGreenLight,
+                  onSelected: (_) {
+                    if (closeDrawer) Navigator.of(context).pop();
+                    chooseLook(m);
+                  },
+                ),
+            ],
+          ),
+        ),
         if (widget.onLogout != null) ...[
-          const Divider(height: 24),
+          const SizedBox(height: 8),
           ListTile(
             minTileHeight: 48,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            leading: const Icon(Icons.logout, color: kRed),
-            title: const Text('লগআউট', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed)),
+            leading: Icon(Icons.logout, color: kRed),
+            title: Text('লগআউট', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed)),
             onTap: widget.onLogout,
           ),
         ],
@@ -134,7 +195,7 @@ class _AdminHomeState extends State<AdminHome> {
     if (!widget.live) {
       return [
         if (selected == 0) ...[FirebaseBadge(widget.firebase), const SizedBox(height: 12)],
-        const Panel(
+        Panel(
           child: Text('Firebase সংযোগ হলে এখানে তথ্য আসবে।', style: TextStyle(fontSize: 16, color: kMuted)),
         ),
       ];
@@ -153,7 +214,13 @@ class _AdminHomeState extends State<AdminHome> {
       4 => const [ShopList()],
       5 => const [RiderList()],
       6 => const [RideList()],
-      7 => const [FareRateCard(), SizedBox(height: 12), ParcelRateCard()],
+      7 => const [
+        FareRateCard(),
+        SizedBox(height: 12),
+        ParcelRateCard(),
+        SizedBox(height: 12),
+        ShopRateCard(),
+      ],
       8 => const [MoneyPage()],
       9 => const [ComplaintList()],
       10 => const [PromoPage()],
@@ -167,11 +234,11 @@ class _AdminHomeState extends State<AdminHome> {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final body = ListView(
       // অন্য অংশে গেলে আবার ওপর থেকে শুরু
-      key: ValueKey(selected),
+      key: ValueKey('$selected-${Look.dark}'),
       padding: const EdgeInsets.all(24),
       children: [
         Text(sections[selected].$1,
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk)),
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kInk)),
         const SizedBox(height: 16),
         ..._content(),
       ],
@@ -180,17 +247,17 @@ class _AdminHomeState extends State<AdminHome> {
     if (wide) {
       return Scaffold(
         body: Row(children: [
-          Container(width: 280, color: Colors.white, child: SafeArea(child: _menu())),
+          SizedBox(width: 280, child: Material(color: kCard, child: SafeArea(child: _menu()))),
           Expanded(child: SafeArea(child: body)),
         ]),
       );
     }
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: kCard,
         title: const Text('Cholo Bazar BD Admin', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
-      drawer: Drawer(backgroundColor: Colors.white, child: SafeArea(child: _menu(closeDrawer: true))),
+      drawer: Drawer(backgroundColor: kCard, child: SafeArea(child: _menu(closeDrawer: true))),
       body: body,
     );
   }
@@ -208,17 +275,17 @@ class FirebaseBadge extends StatelessWidget {
       builder: (context, snap) {
         final (text, color, bg, icon) = switch (snap.data) {
           null => ('Firebase পরীক্ষা চলছে...', kMuted, Colors.white, Icons.hourglass_top),
-          FirebaseStatus.connected => ('Firebase সংযুক্ত ✓', kGreen, kGreenLight, Icons.cloud_done_outlined),
+          FirebaseStatus.connected => ('Firebase সংযুক্ত ✓', kAccent, kGreenLight, Icons.cloud_done_outlined),
           FirebaseStatus.notConfigured => (
             'Firebase সেটিং নেই (FIREBASE_WEB_CONFIG Secret দেখুন)',
-            const Color(0xFF8A5A00),
-            const Color(0xFFFFF4D6),
+            kAmberInk,
+            kAmberBack,
             Icons.info_outline,
           ),
           FirebaseStatus.failed => (
             'Firebase সংযোগ হয়নি',
-            const Color(0xFFB3261E),
-            const Color(0xFFFDECEA),
+            kRed,
+            kRedBack,
             Icons.cloud_off_outlined,
           ),
         };

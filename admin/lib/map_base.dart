@@ -42,9 +42,15 @@ Future<void> _useKey(String key) async {
   barikoiKey.value = key;
 }
 
+/// লাইট-ডার্ক বদলালে ম্যাপের নকশাও বদলায়
+Future<void> reloadStyle() async {
+  final key = barikoiKey.value ?? '';
+  if (key.isNotEmpty) barikoiStyle.value = await fetchStyle(key) ?? barikoiStyle.value;
+}
+
 /// ভুল key হলে null
 Future<String?> fetchStyle(String key, {http.Client? client}) async {
-  final url = Uri.https('map.barikoi.com', '/styles/barikoi-light/style.json', {'key': key});
+  final url = Uri.https('map.barikoi.com', '/styles/barikoi-${Look.dark ? 'dark' : 'light'}/style.json', {'key': key});
   try {
     final r = await (client?.get(url) ?? http.get(url)).timeout(const Duration(seconds: 10));
     if (r.statusCode != 200) return null;
@@ -86,15 +92,16 @@ class _MapBaseState extends State<MapBase> {
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.cholobazarbd.admin',
               maxNativeZoom: 19,
+              tileBuilder: Look.dark ? darkModeTileBuilder : null,
             ),
           Align(
             alignment: Alignment.bottomLeft,
             child: ColoredBox(
-              color: const Color(0xB3FFFFFF),
+              color: kCard.withValues(alpha: 0.7),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Text(style != null ? '© Barikoi © OpenStreetMap' : '© OpenStreetMap',
-                    style: const TextStyle(fontSize: 11, color: kInk)),
+                    style: TextStyle(fontSize: 11, color: kInk)),
               ),
             ),
           ),
@@ -231,7 +238,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
                 onSubmitted: (_) => _search(),
                 decoration: InputDecoration(
                   hintText: 'জায়গা খুঁজুন, যেমন মজমপুর',
-                  prefixIcon: const Icon(Icons.search, color: kMuted),
+                  prefixIcon: Icon(Icons.search, color: kMuted),
                   filled: true,
                   fillColor: kGround,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -249,15 +256,15 @@ class _PlaceSearchState extends State<PlaceSearch> {
         if (note != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(note!, style: const TextStyle(fontSize: 14, color: kMuted)),
+            child: Text(note!, style: TextStyle(fontSize: 14, color: kMuted)),
           ),
         for (final p in found)
           ListTile(
             contentPadding: EdgeInsets.zero,
             minTileHeight: 48,
-            leading: const Icon(Icons.place_outlined, color: kGreen),
-            title: Text(p.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk)),
-            subtitle: p.area.isEmpty ? null : Text(p.area, style: const TextStyle(fontSize: 13, color: kMuted)),
+            leading: Icon(Icons.place_outlined, color: kAccent),
+            title: Text(p.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk)),
+            subtitle: p.area.isEmpty ? null : Text(p.area, style: TextStyle(fontSize: 13, color: kMuted)),
             onTap: () {
               setState(() => found = const []);
               widget.onPick(p);
@@ -320,10 +327,10 @@ class _BarikoiKeyCardState extends State<BarikoiKeyCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Barikoi ম্যাপ চালু করুন',
+              Text('Barikoi ম্যাপ চালু করুন',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'আপনার Barikoi API key একবার এখানে বসান। এটা শুধু অ্যাডমিন লগইনে পড়া যায়, ওয়েবসাইটের কোডে থাকে না। '
                 'না বসালে OpenStreetMap দিয়েই চলবে।',
                 style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
@@ -355,7 +362,7 @@ class _BarikoiKeyCardState extends State<BarikoiKeyCard> {
               if (note != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(note!, style: const TextStyle(fontSize: 14, color: kRed)),
+                  child: Text(note!, style: TextStyle(fontSize: 14, color: kRed)),
                 ),
             ],
           ),

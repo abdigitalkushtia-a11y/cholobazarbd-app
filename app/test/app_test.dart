@@ -66,40 +66,6 @@ void main() {
     expect(S.kmFare(3.2, 12.5), '3.2 km × ৳12.5');
   });
 
-  testWidgets('কার্টে খাবার বাড়ানো-কমানো যায়, অর্ডারে মোট ঠিক থাকে', (tester) async {
-    final app = await _start(tester, {'language': 'en'});
-    app.go(Screen.food);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(S.addToCart(foods[0].name)));
-    await tester.pump();
-    await tester.tap(find.byTooltip(S.addToCart(foods[0].name)));
-    await tester.pump();
-    expect(app.countOf(foods[0]), 2);
-    await tester.tap(find.byTooltip(S.removeFromCart(foods[0].name)));
-    await tester.pump();
-    expect(app.cartItems, 1);
-    expect(app.cartTotal, foods[0].price);
-
-    app.go(Screen.cart);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.text(S.placeOrder(foods[0].price + 30)));
-    await tester.pumpAndSettle();
-    expect(app.screen, Screen.ordered);
-    expect(app.lastOrderTotal, foods[0].price + 30);
-    expect(app.cartItems, 0);
-  });
-
-  testWidgets('কার্টের শেষ খাবার কমালে তালিকায় ফেরে', (tester) async {
-    final app = await _start(tester, {'language': 'en'});
-    app.addFood(foods[1]);
-    app.go(Screen.cart);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip(S.removeFromCart(foods[1].name)));
-    await tester.pumpAndSettle();
-    expect(app.screen, Screen.food);
-  });
-
   testWidgets('রাইড শেষে তারা দিলে শব্দ দেখায়, পার্সেল পাতা ঠিক খোলে', (tester) async {
     final app = await _start(tester, {'language': 'en'});
     app.go(Screen.done);
@@ -303,10 +269,10 @@ void main() {
       await tester.tap(find.text(S.tabServices));
       await tester.pumpAndSettle();
       expect(find.text(S.vehicleName('bike')), findsNothing);
-      await tester.tap(find.text(S.food));
+      await tester.tap(find.text(S.medicine));
       await tester.pump();
       expect(find.text(S.soonNote), findsOneWidget);
-      ScaffoldMessenger.of(tester.element(find.text(S.food))).clearSnackBars();
+      ScaffoldMessenger.of(tester.element(find.text(S.medicine))).clearSnackBars();
       await tester.pumpAndSettle();
       await tester.tap(find.text(S.parcel));
       await tester.pumpAndSettle();
@@ -850,5 +816,274 @@ void main() {
       ),
     );
     expect((await geo.route(kushtiaCenter, const LatLng(23.91, 89.137))).km, 3.2);
+  });
+
+  // ---------- দোকান থেকে অর্ডার ----------
+  Shop shopNamed(String id, String name, {bool open = true, String kind = 'food', LatLng at = const LatLng(23.905, 89.121)}) => Shop(
+    id: id,
+    name: name,
+    kind: kind,
+    phone: '01812345678',
+    place: Place(at, 'মজমপুর গেট'),
+    // সারা দিন খোলা, যাতে পরীক্ষা কখন চলল তাতে কিছু না বদলায়
+    opens: 0,
+    closes: 1439,
+    status: ShopStatus.approved,
+    open: open,
+  );
+  Future<void> small(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(640, 1136); // ছোট ফোন, ৩২০ চওড়া
+    tester.view.devicePixelRatio = 2;
+  }
+
+  for (final (bangla, dark) in [(true, false), (false, true)]) {
+    testWidgets('দোকান থেকে কেনা: তালিকা, কার্ট, অর্ডার, ধাপ, পিন, শেষ (${bangla ? 'বাংলা' : 'English, ডার্ক'})', (tester) async {
+      final rides = DemoRideStore(live: true);
+      final app = await startWith(tester, rides: rides);
+      await small(tester);
+      app.setLanguage(bangla);
+      app.setLook(dark ? LookMode.dark : LookMode.light);
+      addTearDown(() {
+        S.bangla = true;
+        Look.dark = false;
+      });
+      final store = app.shops as DemoShopStore;
+      final a = shopNamed('s1', 'রহমান রেস্টুরেন্ট অ্যান্ড কাবাব ঘর'), other = shopNamed('s2', 'নিউ হোটেল');
+      final closed = shopNamed('s3', 'আজ বন্ধ', open: false), far = shopNamed('s4', 'ঢাকার দোকান', at: const LatLng(23.8, 90.4));
+      store.market = {
+        closed: const [ShopItem(id: 'z', name: 'চা', price: 10)],
+        far: const [],
+        other: const [ShopItem(id: 'c', name: 'পরোটা', price: 15)],
+        a: const [
+          ShopItem(id: 'a', name: 'কাচ্চি বিরিয়ানি, ফুল প্লেট', price: 180),
+          ShopItem(id: 'b', name: 'বোরহানি', price: 40),
+          ShopItem(id: 'x', name: 'খাসির রেজালা', price: 250, on: false),
+        ],
+        shopNamed('g', 'মুদি', kind: 'grocery'): const [],
+      };
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await settle(tester);
+        await tester.tap(f);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      app.go(Screen.services);
+      await settle(tester);
+      await tap(find.text(S.food));
+      expect(app.screen, Screen.market);
+      expect(find.text('ঢাকার দোকান'), findsNothing); // ১০ কিমির বাইরে
+      expect(find.text('মুদি'), findsNothing);
+      expect(find.text(S.closedWord), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'হোটেল');
+      await settle(tester);
+      expect(find.text(a.name), findsNothing);
+      await tap(find.text('নিউ হোটেল'));
+      await tap(find.byTooltip(S.addToCart('পরোটা')));
+      expect(app.cartTotal, 15);
+      app.back();
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '');
+      await settle(tester);
+      await tap(find.text(a.name));
+      expect(find.text(S.itemOff), findsOneWidget);
+      expect(find.byTooltip(S.addToCart('খাসির রেজালা')), findsNothing);
+      await tap(find.byTooltip(S.addToCart('বোরহানি')));
+      expect(find.text(S.cartReplaced), findsOneWidget); // এক অর্ডারে এক দোকান
+      ScaffoldMessenger.of(tester.element(find.text('বোরহানি'))).clearSnackBars();
+      await settle(tester);
+      await tap(find.byTooltip(S.addToCart('কাচ্চি বিরিয়ানি, ফুল প্লেট')));
+      await tap(find.byTooltip(S.addToCart('কাচ্চি বিরিয়ানি, ফুল প্লেট')));
+      await tap(find.text(S.viewCart(3, 400)));
+      expect(app.screen, Screen.cart);
+      expect(find.text(taka(400 + 65)), findsOneWidget);
+
+      // অন্য জায়গায় পাঠানো
+      await tap(find.text(S.deliverHere));
+      expect(find.text(S.whereDeliver), findsOneWidget);
+      await tap(find.text(S.confirmPlace));
+      expect(app.screen, Screen.cart);
+
+      // সীমার বেশি হলে আটকায়
+      rides.shopping = const ShopRules(limit: 300);
+      await app.quoteOrder();
+      await settle(tester);
+      expect(find.text(S.overLimit(300)), findsOneWidget);
+      expect(find.text(S.placeOrder(465)), findsNothing);
+      rides.shopping = const ShopRules();
+      await app.quoteOrder();
+      await settle(tester);
+
+      // অর্ডারের মাঝে দোকান বন্ধ হলে জানায়
+      final open = {...store.market};
+      store.market = {for (final e in open.entries) e.key.id == 's1' ? shopNamed('s1', a.name, open: false) : e.key: e.value};
+      store.marketChanged();
+      await settle(tester);
+      expect(find.text(S.shopNowClosed), findsOneWidget);
+      store.market = open;
+      store.marketChanged();
+      await settle(tester);
+
+      await tap(find.text(S.placeOrder(465)));
+      expect(app.screen, Screen.order);
+      final o = rides.current!.order!;
+      expect((o.shopId, o.goods, o.count, o.items.length, rides.current!.toPay), ('s1', 400, 3, 2, 465));
+      expect(app.cart, isEmpty);
+      expect(find.text(S.orderWaiting), findsOneWidget);
+      await tester.scrollUntilVisible(find.text(S.cancelOrder), 200, scrollable: find.byType(Scrollable).last);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(find.text(S.orderWaiting), -200, scrollable: find.byType(Scrollable).last);
+      app.back();
+      expect(app.screen, Screen.order);
+      rides.change(rides.current!.copyWith(status: RideStatus.cooking));
+      await settle(tester);
+      expect(find.text(S.cancelOrder), findsNothing); // দোকান নেওয়ার পর ৪৫ মিনিট পর্যন্ত না
+      expect(find.text(S.orderPin), findsNothing);
+      rides.change(rides.current!.copyWith(status: RideStatus.searching));
+      await settle(tester);
+      expect(rides.offers, isEmpty); // চালক খোঁজে দোকানের অ্যাপ
+      rides.change(rides.current!.copyWith(
+        status: RideStatus.accepted, driverId: 'a', driverName: 'জামাল', driverPhone: '01812345678', driverPlate: 'কুষ্টিয়া-হ ১২-৩৪৫৬'));
+      await settle(tester);
+      expect(find.text('জামাল'), findsOneWidget);
+      expect(find.text(digits('4827')), findsOneWidget);
+      rides.change(rides.current!.copyWith(status: RideStatus.riding));
+      await settle(tester);
+      expect(find.text(S.orderComing), findsWidgets);
+      expect(tester.takeException(), isNull);
+      rides.change(rides.current!.copyWith(status: RideStatus.done));
+      await settle(tester);
+      expect(app.screen, Screen.done);
+      expect(find.text(S.orderArrived), findsOneWidget);
+      expect(find.text(taka(465)), findsOneWidget);
+      rides.past = [rides.current!];
+      app.go(Screen.orders);
+      await settle(tester);
+      expect(find.text('${a.name} · ${S.items(3)}'), findsOneWidget);
+      await tap(find.text(S.shopWord));
+      await tap(find.text('${a.name} · ${S.items(3)}'));
+      expect(find.text('বোরহানি × ${digits(1)}'), findsOneWidget);
+    });
+  }
+
+  testWidgets('দোকান অর্ডার বাদ দিলে হোমে কারণ দেখায়', (tester) async {
+    final rides = DemoRideStore(live: true);
+    final app = await startWith(tester, rides: rides);
+    rides.current = BookedRide(
+      id: 'o', pickup: Place(kushtiaCenter, 'দোকান'), drop: Place(kushtiaCenter, 'বাড়ি'), km: 1, minutes: 5, fare: 37,
+      status: RideStatus.placed, riderId: app.profile!.uid,
+      order: const ShopOrder(shopId: 's', name: 'দোকান', phone: '01812345678', goods: 50, items: [OrderItem(id: 'a', name: 'চাল', price: 50, n: 1)]),
+    );
+    app.go(Screen.services);
+    app.go(Screen.home);
+    await settle(tester);
+    app.enterHome();
+    await settle(tester);
+    expect(app.screen, Screen.order);
+    rides.change(rides.current!.copyWith(status: RideStatus.cancelled, cancelledBy: 'shop'));
+    await settle(tester);
+    expect(app.screen, Screen.home);
+    expect(find.text(S.orderRefused), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  for (final bangla in [true, false]) {
+    testWidgets('দোকানদার: অর্ডার নেওয়া, দুই অর্ডারে দুই চালক, ফেরত, হিসাব (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final rides = DemoRideStore(live: true)..drivers = {'d1': const LatLng(23.905, 89.12), 'd2': const LatLng(23.906, 89.12)};
+      final app = await startWith(tester, rides: rides);
+      tester.view.physicalSize = const Size(640, 4000); // ৩২০ চওড়া, লম্বা, যাতে সব কার্ড একসাথে দেখা যায়
+      tester.view.devicePixelRatio = 2;
+      S.bangla = bangla;
+      addTearDown(() => S.bangla = true);
+      final store = app.shops as DemoShopStore..shop = shopNamed('demo', 'রহিম স্টোর', kind: 'grocery');
+      await store.saveItem('demo', const ShopItem(name: 'চাল', price: 70));
+      BookedRide order(String id, {int goods = 140}) => BookedRide(
+        id: id, pickup: Place(const LatLng(23.905, 89.121), 'রহিম স্টোর'), drop: Place(kushtiaCenter, 'থানাপাড়া'), km: 1, minutes: 5, fare: 37,
+        status: RideStatus.placed, riderId: 'r', riderName: 'সালমা $id', riderPhone: '01712345678', createdAt: DateTime.now(),
+        order: ShopOrder(shopId: 'demo', name: 'রহিম স্টোর', phone: '01712345678', goods: goods, items: const [OrderItem(id: '1', name: 'চাল', price: 70, n: 2)]),
+      );
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await settle(tester);
+        await tester.tap(f);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      app.setShopMode(true);
+      await settle(tester);
+      expect(find.text(S.noShopOrders), findsOneWidget);
+      rides.putOrders([order('A'), order('B', goods: 20)]);
+      await settle(tester);
+      expect(find.text(S.newOrder), findsNWidgets(2));
+      expect(find.text(S.priceDiffers(140)), findsOneWidget); // B-তে দাম কম দেখানো
+      expect(app.newOrders, 2);
+      await tap(find.text(S.refuse).last);
+      await tap(find.text(S.yesRefuse));
+      expect(rides.orders.length, 1);
+      rides.putOrders([...rides.orders, order('C')]);
+      await settle(tester);
+      for (var i = 0; i < 2; i++) {
+        await tap(find.text(S.takeOrder).first);
+      }
+      expect(app.newOrders, 0);
+      await tap(find.text(S.readyCall).first);
+      await tap(find.text(S.readyCall).first);
+      expect(rides.offers.toSet(), {'d1', 'd2'}); // এক চালককে একসাথে দুটো নয়
+      rides.putOrders([
+        for (final r in rides.orders)
+          r.id == 'A'
+              ? r.copyWith(status: RideStatus.arrived, driverId: 'd1', driverName: 'জামাল', driverPhone: '01812345678', driverPlate: 'হ-১২')
+              : r,
+      ]);
+      await settle(tester);
+      expect(find.text(S.takeFromDriver(140)), findsOneWidget);
+      expect(app.finderOf('A'), isNull);
+      expect(app.finderOf('C'), isNotNull);
+      rides.putOrders([for (final r in rides.orders) r.id == 'A' ? r.copyWith(status: RideStatus.riding) : r]);
+      await settle(tester);
+      await tap(find.text(S.goodsReturned));
+      await tap(find.text(S.yesReturned));
+      expect(rides.orders.map((r) => r.id), ['C']);
+      rides.past = [order('D').copyWith(status: RideStatus.done, endedAt: DateTime.now())];
+      await tap(find.text(S.tabSales));
+      expect(find.text(taka(140)), findsWidgets);
+      expect(find.text('সালমা D'), findsOneWidget);
+      app.setShopMode(false);
+      await settle(tester);
+      expect((app.shopOrders, app.finderOf('C')), (null, null));
+      await tester.pump(const Duration(seconds: 30));
+    });
+  }
+
+  test('দোকানের সময়: রাত পেরোনো, আর উল্টোপাল্টা অর্ডার', () {
+    Shop s(int a, int b) => Shop(name: 'ক', kind: 'food', place: Place(kushtiaCenter, 'ক'), opens: a, closes: b, open: true);
+    DateTime at(int h) => DateTime(2026, 12, 27, h);
+    expect([for (final h in [9, 10, 21, 22]) s(600, 1320).openAt(at(h))], [false, true, true, false]);
+    expect([for (final h in [17, 18, 23, 1, 2]) s(1080, 120).openAt(at(h))], [false, true, true, true, false]);
+    final bad = ShopOrder.from({'shopId': 's', 'order': {'items': [1, {'price': 'x'}], 'goods': 5}})!;
+    expect((bad.items.length, bad.itemsTotal, bad.goods), (2, 0, 5));
+    expect(ShopOrder.from({'status': 'done'}), isNull);
+  });
+
+  testWidgets('স্ক্রিনের রং: লাইট, ডার্ক, ফোনের মতো; মনে থাকে', (tester) async {
+    addTearDown(() => Look.dark = false);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final app = await _start(tester, {'language': 'bn'});
+    expect(Look.dark, isFalse);
+    await tester.tap(find.bySemanticsLabel(S.account));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.lookDark));
+    await tester.pumpAndSettle();
+    expect((Look.dark, app.look.mode), (true, LookMode.dark));
+    expect(Theme.of(tester.element(find.text('কোথায় যাবেন আজ?'))).brightness, Brightness.dark);
+    app.setLook(LookMode.phone);
+    expect(Look.dark, isFalse);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(Look.dark, isTrue);
+    expect((await SharedPreferences.getInstance()).getString('look'), 'phone');
+    expect(tester.takeException(), isNull);
   });
 }

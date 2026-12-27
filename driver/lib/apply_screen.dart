@@ -74,7 +74,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
   Future<void> _pick(String kind) async {
     final camera = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: kDarkCard,
+      backgroundColor: kCard,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -85,8 +85,8 @@ class _ApplyScreenState extends State<ApplyScreen> {
             ])
               ListTile(
                 minTileHeight: 60,
-                leading: Icon(icon, color: kMint),
-                title: Text(label, style: const TextStyle(fontSize: 16, color: Colors.white)),
+                leading: Icon(icon, color: kAccent),
+                title: Text(label, style: TextStyle(fontSize: 16, color: kInk)),
                 onTap: () => Navigator.pop(ctx, value),
               ),
           ],
@@ -140,20 +140,20 @@ class _ApplyScreenState extends State<ApplyScreen> {
       key: key,
       controller: c,
       maxLength: max,
-      style: const TextStyle(fontSize: 17, color: Colors.white),
-      cursorColor: kMint,
+      style: TextStyle(fontSize: 17, color: kInk),
+      cursorColor: kAccent,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         counterText: '',
-        labelStyle: const TextStyle(color: kDarkMuted),
-        hintStyle: const TextStyle(color: kDarkMuted),
+        labelStyle: TextStyle(color: kMuted),
+        hintStyle: TextStyle(color: kMuted),
         filled: true,
-        fillColor: kDarkCard,
+        fillColor: kCard,
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: kMint, width: 1.5),
+          borderSide: BorderSide(color: kAccent, width: 1.5),
         ),
       ),
     ),
@@ -167,8 +167,8 @@ class _ApplyScreenState extends State<ApplyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
-            Text(value, style: const TextStyle(fontSize: 17, color: Colors.white)),
+            Text(label, style: TextStyle(fontSize: 13, color: kMuted)),
+            Text(value, style: TextStyle(fontSize: 17, color: kInk)),
           ],
         ),
       ),
@@ -178,7 +178,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
   Widget _docRow(String kind) {
     final done = _has(kind);
     final photo = _photos[kind];
-    final color = done ? kMint : const Color(0xFFFFD98A);
+    final color = done ? kAccent : kAmberInk;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: DarkCard(
@@ -193,8 +193,8 @@ class _ApplyScreenState extends State<ApplyScreen> {
                 child: photo != null
                     ? Image.memory(photo, fit: BoxFit.cover, cacheWidth: 170)
                     : ColoredBox(
-                        color: kDarkLine,
-                        child: Icon(kind == 'photo' ? Icons.person_rounded : Icons.badge_rounded, color: kMint),
+                        color: kLine,
+                        child: Icon(kind == 'photo' ? Icons.person_rounded : Icons.badge_rounded, color: kAccent),
                       ),
               ),
             ),
@@ -203,7 +203,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(docName(kind), style: const TextStyle(fontSize: 16, color: Colors.white)),
+                  Text(docName(kind), style: TextStyle(fontSize: 16, color: kInk)),
                   Text(done ? S.docGiven : S.docTake, style: TextStyle(fontSize: 14, color: color)),
                 ],
               ),
@@ -222,20 +222,20 @@ class _ApplyScreenState extends State<ApplyScreen> {
       padding: const EdgeInsets.all(20),
       children: [
         if (step == 1)
-          Text(S.applyTitle, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white))
+          Text(S.applyTitle, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk))
         else
           DarkHeader(S.applyTitle, onBack: () => sending ? null : setState(() => step = 1)),
         const SizedBox(height: 4),
-        Text(step == 1 ? S.applyStep1 : S.applyStep2, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+        Text(step == 1 ? S.applyStep1 : S.applyStep2, style: TextStyle(fontSize: 14, color: kMuted)),
         const SizedBox(height: 16),
         if (r.status == DriverStatus.returned) ...[
           DarkCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(S.returnedTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kSoftRed)),
-                if (r.reason.isNotEmpty) Text(r.reason, style: const TextStyle(fontSize: 16, color: Colors.white)),
-                Text(S.returnedHint, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+                Text(S.returnedTitle, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kRed)),
+                if (r.reason.isNotEmpty) Text(r.reason, style: TextStyle(fontSize: 16, color: kInk)),
+                Text(S.returnedHint, style: TextStyle(fontSize: 14, color: kMuted)),
               ],
             ),
           ),
@@ -249,9 +249,9 @@ class _ApplyScreenState extends State<ApplyScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_rounded, size: 18, color: Color(0xFFFFD98A)),
+                Icon(Icons.info_rounded, size: 18, color: kAmberInk),
                 const SizedBox(width: 8),
-                Expanded(child: Text(S.ownBikeOnly, style: const TextStyle(fontSize: 14, color: Color(0xFFFFD98A)))),
+                Expanded(child: Text(S.ownBikeOnly, style: TextStyle(fontSize: 14, color: kAmberInk))),
               ],
             ),
           ),
@@ -261,24 +261,24 @@ class _ApplyScreenState extends State<ApplyScreen> {
           for (final k in docKinds) _docRow(k),
           Row(
             children: [
-              const Icon(Icons.lock_rounded, size: 16, color: kDarkMuted),
+              Icon(Icons.lock_rounded, size: 16, color: kMuted),
               const SizedBox(width: 6),
-              Expanded(child: Text(S.docsPrivateNote, style: const TextStyle(fontSize: 13, color: kDarkMuted))),
+              Expanded(child: Text(S.docsPrivateNote, style: TextStyle(fontSize: 13, color: kMuted))),
             ],
           ),
           const SizedBox(height: 14),
         ],
         if (error != null) ...[
-          Text(error!, style: const TextStyle(fontSize: 15, color: kSoftRed)),
+          Text(error!, style: TextStyle(fontSize: 15, color: kRed)),
           const SizedBox(height: 12),
         ],
         if (sending)
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: kMint)),
+              SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3, color: kAccent)),
               const SizedBox(width: 12),
-              Text(S.sendingDocs(_sent.length, _photos.length), style: const TextStyle(fontSize: 15, color: kSoftWhite)),
+              Text(S.sendingDocs(_sent.length, _photos.length), style: TextStyle(fontSize: 15, color: kSoft)),
             ],
           )
         else
@@ -286,8 +286,8 @@ class _ApplyScreenState extends State<ApplyScreen> {
         const SizedBox(height: 12),
         TextButton.icon(
           onPressed: sending ? null : d.logout,
-          icon: const Icon(Icons.logout, color: kDarkMuted),
-          label: Text(S.logout, style: const TextStyle(fontSize: 16, color: kDarkMuted)),
+          icon: Icon(Icons.logout, color: kMuted),
+          label: Text(S.logout, style: TextStyle(fontSize: 16, color: kMuted)),
         ),
       ],
     );

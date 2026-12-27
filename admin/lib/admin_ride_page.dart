@@ -32,14 +32,14 @@ class _RideDetailPageState extends State<RideDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kGround,
-      appBar: AppBar(backgroundColor: Colors.white, foregroundColor: kInk, title: const Text('রাইডের বিবরণ')),
+      appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: const Text('রাইডের বিবরণ')),
       body: StreamBuilder<DocumentSnapshot<Data>>(
         stream: _ride,
         builder: (context, snap) {
-          if (snap.hasError) return const Center(child: Text('রাইডটা পড়া যায়নি', style: TextStyle(color: kRed)));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: kGreen));
+          if (snap.hasError) return Center(child: Text('রাইডটা পড়া যায়নি', style: TextStyle(color: kRed)));
+          if (!snap.hasData) return Center(child: CircularProgressIndicator(color: kAccent));
           final r = snap.data!.data();
-          if (r == null) return const Center(child: Text('রাইডটা আর নেই', style: TextStyle(color: kMuted)));
+          if (r == null) return Center(child: Text('রাইডটা আর নেই', style: TextStyle(color: kMuted)));
           return StreamBuilder<DocumentSnapshot<Data>>(
             stream: _line,
             builder: (context, line) => SingleChildScrollView(
@@ -76,20 +76,20 @@ class RideDetailView extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
+        border: Border.all(color: kCard, width: 3),
       ),
       child: Icon(icon, size: 15, color: Colors.white),
     ),
   );
 
-  Widget _fact(String a, String b, {Color color = kInk}) => Padding(
+  Widget _fact(String a, String b, {Color? color}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 130, child: Text(a, style: const TextStyle(fontSize: 15, color: kMuted))),
+        SizedBox(width: 130, child: Text(a, style: TextStyle(fontSize: 15, color: kMuted))),
         Expanded(
-          child: SelectableText(b, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color)),
+          child: SelectableText(b, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color ?? kInk)),
         ),
       ],
     ),
@@ -101,7 +101,7 @@ class RideDetailView extends StatelessWidget {
     final path = line ?? const <LatLng>[];
     final all = [?pickup, ?drop, ...path];
     final (status, color) = rideStatus(r);
-    final parcel = parcelOf(r);
+    final parcel = parcelOf(r), order = orderOf(r);
     final off = (r['discount'] as num? ?? 0).toInt();
     final pathNote = lineFailed
         ? 'পথ পড়া যায়নি'
@@ -131,7 +131,7 @@ class RideDetailView extends StatelessWidget {
                     : CameraFit.coordinates(coordinates: all, padding: const EdgeInsets.all(44), maxZoom: 17),
                 minZoom: 6,
                 maxZoom: 19,
-                backgroundColor: const Color(0xFFE8EDE6),
+                backgroundColor: kMapGround,
                 interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
               ),
               children: [
@@ -139,7 +139,7 @@ class RideDetailView extends StatelessWidget {
                 if (path.length > 1)
                   PolylineLayer(
                     polylines: [
-                      Polyline(points: path, color: kGreen, strokeWidth: 5, borderColor: Colors.white, borderStrokeWidth: 2),
+                      Polyline(points: path, color: kAccent, strokeWidth: 5, borderColor: Colors.white, borderStrokeWidth: 2),
                     ],
                   ),
                 MarkerLayer(
@@ -155,7 +155,7 @@ class RideDetailView extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           pathNote ?? 'সবুজ দাগ = যে পথে গেছেন। সবুজ গোল = ওঠার জায়গা, লাল গোল = বুক করা গন্তব্য।',
-          style: const TextStyle(fontSize: 14, color: kMuted),
+          style: TextStyle(fontSize: 14, color: kMuted),
         ),
       ],
     );
@@ -168,7 +168,7 @@ class RideDetailView extends StatelessWidget {
             children: [
               Expanded(child: Text(status, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color))),
               Text(taka(paidOf(r)),
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk)),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk)),
             ],
           ),
           const Divider(height: 24),
@@ -178,13 +178,19 @@ class RideDetailView extends StatelessWidget {
             _fact('পার্সেল', '${parcel['what']}\n${bn(parcel['kg'])} কেজি পর্যন্ত'),
             _fact('প্রাপক', '${parcel['toName']}\n${phoneText(parcel['toPhone'])}'),
           ],
-          _fact(parcel == null ? 'যাত্রী' : 'প্রেরক', '${r['riderName']}\n${phoneText(r['riderPhone'])}'),
+          if (order != null) ...[
+            _fact('দোকান', '${order['name']}\n${phoneText(order['phone'])}'),
+            _fact('জিনিস', orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])} = ${taka((i['price'] as num? ?? 0) * (i['n'] as num? ?? 0))}').join('\n')),
+          ],
+          _fact(order != null ? 'ক্রেতা' : parcel == null ? 'যাত্রী' : 'প্রেরক', '${r['riderName']}\n${phoneText(r['riderPhone'])}'),
           _fact('চালক', r['driverName'] == null
               ? 'কেউ নেননি'
               : '${r['driverName']}\n${phoneText(r['driverPhone'])}\n${r['driverPlate']}'),
           const Divider(height: 24),
           _fact('বুকিং', dayClock(timeOf(r['createdAt']))),
           for (final (key, name) in const [
+            ('cookingAt', 'দোকান নিয়েছে'),
+            ('readyAt', 'তৈরি হয়েছে'),
             ('acceptedAt', 'চালক নিয়েছেন'),
             ('arrivedAt', 'চালক পৌঁছেছেন'),
             ('startedAt', 'রাইড শুরু'),
@@ -193,9 +199,11 @@ class RideDetailView extends StatelessWidget {
           ])
             if (r[key] != null) _fact(name, clock(timeOf(r[key]))),
           const Divider(height: 24),
-          _fact('ভাড়া', taka(r['fare'] as num? ?? 0)),
+          if (order != null) _fact('জিনিসের দাম', taka(goodsOf(r))),
+          _fact(order != null ? 'ডেলিভারি চার্জ' : 'ভাড়া', taka(r['fare'] as num? ?? 0)),
           if (off > 0) _fact('ছাড় (${r['promo']})', '− ${taka(off)}'),
           if (r['commission'] != null) _fact('আপনার কমিশন', taka(r['commission'] as num)),
+          if ((r['shopCut'] as num? ?? 0) > 0) _fact('দোকানের কমিশন', taka(r['shopCut'] as num)),
           const Divider(height: 24),
           _fact('হিসাবের পথ', '${bn(r['km'])} কিমি'),
           if (path.length > 1) _fact('আসল পথ', '${bn(lineKm(path).toStringAsFixed(1))} কিমি'),
@@ -204,7 +212,7 @@ class RideDetailView extends StatelessWidget {
           if (isActive(r) && onClose != null)
             TextButton(
               onPressed: onClose,
-              child: const Text('আটকে গেলে বন্ধ করুন', style: TextStyle(color: kRed)),
+              child: Text('আটকে গেলে বন্ধ করুন', style: TextStyle(color: kRed)),
             ),
         ],
       ),

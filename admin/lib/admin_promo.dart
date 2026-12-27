@@ -93,7 +93,7 @@ mixin _FormNote<T extends StatefulWidget> on State<T> {
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text(note!, style: const TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
+          child: Text(note!, style: TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
         );
 }
 
@@ -154,9 +154,9 @@ class _NoticeFormState extends State<NoticeForm> with _FormNote {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('নতুন ঘোষণা', style: cardTitle),
+        Text('নতুন ঘোষণা', style: cardTitle),
         const SizedBox(height: 12),
-        const Text('কাদের কাছে', style: TextStyle(fontSize: 14, color: kMuted)),
+        Text('কাদের কাছে', style: TextStyle(fontSize: 14, color: kMuted)),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -179,7 +179,7 @@ class _NoticeFormState extends State<NoticeForm> with _FormNote {
         button('পাঠান', _send),
         noteText(),
         const SizedBox(height: 8),
-        const Text('অ্যাপ খুলে ঘোষণার পাতায় গেলে দেখা যাবে।', style: TextStyle(fontSize: 14, color: kMuted)),
+        Text('অ্যাপ খুলে ঘোষণার পাতায় গেলে দেখা যাবে।', style: TextStyle(fontSize: 14, color: kMuted)),
       ],
     ),
   );
@@ -257,7 +257,7 @@ class _PromoFormState extends State<PromoForm> with _FormNote {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('নতুন প্রোমো কোড', style: cardTitle),
+          Text('নতুন প্রোমো কোড', style: cardTitle),
           const SizedBox(height: 14),
           Wrap(
             spacing: 12,
@@ -275,7 +275,7 @@ class _PromoFormState extends State<PromoForm> with _FormNote {
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'একজন যাত্রী একটা কোড একবারই ব্যবহার করতে পারবেন। ছাড়ের টাকা আপনার: চালকের পাওনা থেকে ততটা কমবে।',
             style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
           ),
@@ -305,11 +305,11 @@ class _Rows extends StatelessWidget {
           Text(title, style: cardTitle),
           const SizedBox(height: 4),
           if (snap.hasError)
-            const Text('পড়া যায়নি', style: TextStyle(color: kRed))
+            Text('পড়া যায়নি', style: TextStyle(color: kRed))
           else if (!snap.hasData)
-            const Center(child: CircularProgressIndicator(color: kGreen))
+            Center(child: CircularProgressIndicator(color: kAccent))
           else if (snap.data!.docs.isEmpty)
-            const Text('এখনো কিছু নেই', style: TextStyle(fontSize: 16, color: kMuted)),
+            Text('এখনো কিছু নেই', style: TextStyle(fontSize: 16, color: kMuted)),
           for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Data>>[]) row(d),
         ],
       ),
@@ -337,7 +337,7 @@ class _NoticeListState extends State<_NoticeList> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kRed),
+            style: FilledButton.styleFrom(backgroundColor: kDanger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('হ্যাঁ, মুছুন'),
           ),
@@ -357,15 +357,15 @@ class _NoticeListState extends State<_NoticeList> {
     final n = d.data();
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text('${n['title']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk)),
+      title: Text('${n['title']}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk)),
       subtitle: Text(
         '${n['body']}\n${noticeTo[n['to']] ?? ''} · ${dayClock(timeOf(n['at']))}',
-        style: const TextStyle(fontSize: 14, height: 1.5, color: kMuted),
+        style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
       ),
       trailing: IconButton(
         tooltip: 'মুছুন',
         onPressed: () => _delete(d),
-        icon: const Icon(Icons.delete_outline, color: kRed),
+        icon: Icon(Icons.delete_outline, color: kRed),
       ),
     );
   });
@@ -397,11 +397,11 @@ class _PromoListState extends State<_PromoList> {
     final over = until.isBefore(DateTime.now()), on = p['active'] == true;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(d.id, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+      title: Text(d.id, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
       subtitle: Text(
         '${bn(p['percent'])}% ছাড়, সর্বোচ্চ ${taka(p['max'] as num)} · '
         '${over ? 'মেয়াদ শেষ' : '${bn('${until.day}/${until.month}/${until.year}')} পর্যন্ত'}',
-        style: const TextStyle(fontSize: 14, color: kMuted),
+        style: TextStyle(fontSize: 14, color: kMuted),
       ),
       trailing: over
           ? null

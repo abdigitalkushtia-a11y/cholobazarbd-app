@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
@@ -6,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_state.dart';
 import 'booking_screens.dart';
-import 'food_screens.dart';
+import 'market_screens.dart';
 import 'notices_screen.dart';
 import 'rider_screens.dart';
 import 'services_screens.dart';
@@ -47,11 +48,21 @@ class CholoBazarBDApp extends StatefulWidget {
   State<CholoBazarBDApp> createState() => _CholoBazarBDAppState();
 }
 
-class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
+class _CholoBazarBDAppState extends State<CholoBazarBDApp> with WidgetsBindingObserver {
   AppState get app => widget.app;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangePlatformBrightness() => app.phoneLookChanged();
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     app.dispose();
     super.dispose();
   }
@@ -80,12 +91,14 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
         return DoneScreen(app);
       case Screen.parcel:
         return ParcelScreen(app);
-      case Screen.food:
-        return FoodScreen(app);
+      case Screen.market:
+        return MarketScreen(app);
+      case Screen.store:
+        return StoreScreen(app);
       case Screen.cart:
         return CartScreen(app);
-      case Screen.ordered:
-        return OrderedScreen(app);
+      case Screen.order:
+        return OrderScreen(app);
       case Screen.notices:
         return NoticesScreen(app);
       case Screen.services:
@@ -124,7 +137,10 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) app.back();
             },
-            child: Scaffold(
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              // ফোনের ওপরের ঘড়ি আর ব্যাটারি যেন দুই মোডেই পড়া যায়
+              value: Look.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+              child: Scaffold(
               backgroundColor: kGround,
               bottomNavigationBar: app.screen == Screen.home || app.screen == Screen.services ? HomeTabs(app)
                   : app.screen == Screen.shop && app.shop?.status == ShopStatus.approved
@@ -137,10 +153,11 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
                     constraints: const BoxConstraints(maxWidth: 430),
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
-                      child: KeyedSubtree(key: ValueKey('${app.screen}-${app.bangla}'), child: _screen()),
+                      child: KeyedSubtree(key: ValueKey('${app.screen}-${app.bangla}-${Look.dark}'), child: _screen()),
                     ),
                   ),
                 ),
+              ),
               ),
             ),
           ),

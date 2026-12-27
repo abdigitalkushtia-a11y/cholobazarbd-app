@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin_data.dart';
 import 'admin_drivers.dart';
+import 'admin_shop_money.dart';
 import 'colors.dart';
 import 'map_base.dart';
 import 'ride_data.dart';
@@ -21,9 +22,9 @@ Map<String, String> shopDocNames(Data s) => {
 };
 
 (String, Color) shopStatusText(Data s) => switch (s['status']) {
-  'approved' => s['open'] == true ? ('চালু, এখন খোলা', kGreen) : ('চালু, এখন বন্ধ', kGreen),
+  'approved' => s['open'] == true ? ('চালু, এখন খোলা', kAccent) : ('চালু, এখন বন্ধ', kAccent),
   'returned' => ('ফেরত দেওয়া', kRed),
-  _ => ('যাচাই করুন', const Color(0xFF8A5A00)),
+  _ => ('যাচাই করুন', kAmberInk),
 };
 
 /// রাত ১২টা থেকে মিনিট → "১০:০০ AM"
@@ -101,20 +102,20 @@ class ShopRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            const CircleAvatar(backgroundColor: kGreenLight, child: Icon(Icons.storefront_outlined, color: kGreen)),
+            CircleAvatar(backgroundColor: kGreenLight, child: Icon(Icons.storefront_outlined, color: kAccent)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${s['name']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+                  Text('${s['name']}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
                   Text('${shopKindNames[s['kind']] ?? ''} · ${s['place'] ?? ''}',
-                      style: const TextStyle(fontSize: 14, color: kMuted)),
+                      style: TextStyle(fontSize: 14, color: kMuted)),
                   Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: kMuted),
+            Icon(Icons.chevron_right, color: kMuted),
           ],
         ),
       ),
@@ -129,13 +130,13 @@ class ShopDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: kGround,
-    appBar: AppBar(backgroundColor: Colors.white, foregroundColor: kInk, title: const Text('দোকান')),
+    appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: const Text('দোকান')),
     body: StreamBuilder<DocumentSnapshot<Data>>(
       stream: doc.snapshots(),
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text('পড়া যায়নি: ${snap.error}', style: const TextStyle(color: kRed)));
+        if (snap.hasError) return Center(child: Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed)));
         final s = snap.data?.data();
-        if (s == null) return const Center(child: CircularProgressIndicator(color: kGreen));
+        if (s == null) return Center(child: CircularProgressIndicator(color: kAccent));
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -157,7 +158,12 @@ class ShopDetailPage extends StatelessWidget {
                       }),
                       onReturn: (reason) => doc.update({'status': 'returned', 'returnReason': reason, 'open': false}),
                     ),
-                    if (s['status'] == 'approved') ...[const SizedBox(height: 12), _Items(doc)],
+                    if (s['status'] == 'approved') ...[
+                      const SizedBox(height: 12),
+                      ShopMoney(doc.id, '${s['name']}'),
+                      const SizedBox(height: 12),
+                      _Items(doc),
+                    ],
                   ],
                 ),
               ),
@@ -183,13 +189,13 @@ class ShopFacts extends StatelessWidget {
     final at = s['at'], reason = '${s['returnReason'] ?? ''}';
     Widget line(String a, String b) => Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: Text('$a: ${b.isEmpty ? '—' : b}', style: const TextStyle(fontSize: 15, color: kInk)),
+      child: Text('$a: ${b.isEmpty ? '—' : b}', style: TextStyle(fontSize: 15, color: kInk)),
     );
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${s['name']}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
+          Text('${s['name']}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
           Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
           line('ধরন', shopKindNames[s['kind']] ?? ''),
           line('মালিক', '${s['ownerName'] ?? ''}'),
@@ -210,7 +216,7 @@ class ShopFacts extends StatelessWidget {
                     initialZoom: 16,
                     minZoom: 6,
                     maxZoom: 19,
-                    backgroundColor: const Color(0xFFE8EDE6),
+                    backgroundColor: kMapGround,
                     interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
                   ),
                   children: [
@@ -221,7 +227,7 @@ class ShopFacts extends StatelessWidget {
                         width: 44,
                         height: 44,
                         alignment: Alignment.topCenter,
-                        child: const Icon(Icons.location_on, color: kRed, size: 44),
+                        child: Icon(Icons.location_on, color: kRed, size: 44),
                       ),
                     ]),
                   ],
@@ -282,7 +288,7 @@ class _ShopActionsState extends State<ShopActions> {
   Widget build(BuildContext context) {
     final status = widget.s['status'];
     if (status == 'returned' && note == null) {
-      return const Panel(
+      return Panel(
         child: Text('দোকানদার ঠিক করে আবার জমা দিলে এখানে অনুমোদনের বাটন আসবে।',
             style: TextStyle(fontSize: 15, color: kMuted)),
       );
@@ -292,7 +298,7 @@ class _ShopActionsState extends State<ShopActions> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (status == 'pending') ...[
-            const Text(
+            Text(
               'মেলান: দোকানের ছবিতে সাইনবোর্ডের নাম, লাইসেন্\u200Cসের নাম আর ওপরের নাম এক কি না, লাইসেন্\u200Cসের মেয়াদ আছে কি না।',
               style: TextStyle(fontSize: 15, color: kInk),
             ),
@@ -308,7 +314,7 @@ class _ShopActionsState extends State<ShopActions> {
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: kRed,
-                side: const BorderSide(color: kRed),
+                side: BorderSide(color: kRed),
                 minimumSize: const Size(0, 50),
               ),
               onPressed: busy ? null : _return,
@@ -317,7 +323,7 @@ class _ShopActionsState extends State<ShopActions> {
             ),
           if (note != null) ...[
             const SizedBox(height: 10),
-            Text(note!, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
+            Text(note!, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
           ],
         ],
       ),
@@ -341,9 +347,9 @@ class _Items extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            Expanded(child: Text('${i['name']}', style: const TextStyle(fontSize: 16, color: kInk))),
-            if (i['on'] != true) const Text('শেষ   ', style: TextStyle(fontWeight: FontWeight.w700, color: kRed)),
-            Text(taka(i['price'] as num? ?? 0), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+            Expanded(child: Text('${i['name']}', style: TextStyle(fontSize: 16, color: kInk))),
+            if (i['on'] != true) Text('শেষ   ', style: TextStyle(fontWeight: FontWeight.w700, color: kRed)),
+            Text(taka(i['price'] as num? ?? 0), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
           ],
         ),
       );

@@ -42,7 +42,7 @@ class _Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator(color: kGreen)));
+      Scaffold(body: Center(child: CircularProgressIndicator(color: kAccent)));
 }
 
 /// মাঝখানে সাদা কার্ডে বসানো ছোট পাতা
@@ -60,7 +60,7 @@ class _CardPage extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 420),
             child: Container(
               padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -130,10 +130,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return _CardPage(children: [
-      const Text('Cholo Bazar BD Admin',
-          textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kGreen)),
+      Text('Cholo Bazar BD Admin',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kAccent)),
       const SizedBox(height: 6),
-      const Text('অ্যাডমিন লগইন', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: kMuted)),
+      Text('অ্যাডমিন লগইন', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: kMuted)),
       const SizedBox(height: 24),
       TextField(
         controller: _email,
@@ -172,7 +172,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       ),
       if (error != null) ...[
         const SizedBox(height: 12),
-        Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: kRed, fontWeight: FontWeight.w600)),
+        Text(error!, textAlign: TextAlign.center, style: TextStyle(color: kRed, fontWeight: FontWeight.w600)),
       ],
     ]);
   }
@@ -186,15 +186,15 @@ class _NotAdmin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _CardPage(children: [
-      const Icon(Icons.lock_outline, size: 48, color: kRed),
+      Icon(Icons.lock_outline, size: 48, color: kRed),
       const SizedBox(height: 12),
-      const Text('এই অ্যাকাউন্টে অ্যাডমিনের অনুমতি নেই',
+      Text('এই অ্যাকাউন্টে অ্যাডমিনের অনুমতি নেই',
           textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kInk)),
       const SizedBox(height: 8),
       Text(
         '${user.email ?? ''}\n\nআপনি যদি মালিক হন: GitHub-এর Actions থেকে "Set admin" চালিয়ে এই ইমেইলটা দিন, তারপর নিচের বাটন চাপুন।',
         textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 15, height: 1.5, color: kMuted),
+        style: TextStyle(fontSize: 15, height: 1.5, color: kMuted),
       ),
       const SizedBox(height: 20),
       FilledButton(

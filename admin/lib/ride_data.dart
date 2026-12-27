@@ -29,14 +29,16 @@ DateTime dayStart(DateTime d, [int back = 0]) => DateTime(d.year, d.month, d.day
 
 LatLng? pointOf(Object? g) => g is GeoPoint ? LatLng(g.latitude, g.longitude) : null;
 
-const activeStatuses = ['searching', 'accepted', 'arrived', 'riding'];
+// placed আর cooking শুধু দোকানের অর্ডারে: দোকানের উত্তরের অপেক্ষা, আর তৈরি হচ্ছে
+const activeStatuses = ['placed', 'cooking', 'searching', 'accepted', 'arrived', 'riding'];
 bool isActive(Data r) => activeStatuses.contains(r['status']);
 
-/// অস্বাভাবিক দেরি: ১০ মিনিটের বেশি চালক খোঁজা, বা ৩ ঘণ্টার বেশি শেষ না হওয়া
+/// অস্বাভাবিক দেরি: ১০ মিনিটের বেশি চালক খোঁজা বা দোকানের উত্তর নেই, বা ৩ ঘণ্টার বেশি শেষ না হওয়া
 bool isStuck(Data r, DateTime now) {
-  final made = timeOf(r['createdAt']);
+  // দোকানের অর্ডারে চালক খোঁজা শুরু হয় তৈরি হওয়ার পর
+  final made = r['status'] == 'searching' ? timeOf(r['readyAt']) ?? timeOf(r['createdAt']) : timeOf(r['createdAt']);
   if (made == null || !isActive(r)) return false;
-  return now.difference(made) > (r['status'] == 'searching' ? const Duration(minutes: 10) : const Duration(hours: 3));
+  return now.difference(made) > (r['status'] == 'searching' || r['status'] == 'placed' ? const Duration(minutes: 10) : const Duration(hours: 3));
 }
 
 /// নাম, ফোন, বাইকের নম্বর বা জায়গার নামে খোঁজা
@@ -44,15 +46,42 @@ bool rideMatches(Data r, String text) {
   final q = ascii(text.trim().toLowerCase()).replaceAll('-', '');
   if (q.isEmpty) return true;
   final p = parcelOf(r);
-  return [for (final k in const ['riderName', 'riderPhone', 'driverName', 'driverPhone', 'driverPlate', 'pickupName', 'dropName']) r[k], ...?p?.values]
+  return [for (final k in const ['riderName', 'riderPhone', 'driverName', 'driverPhone', 'driverPlate', 'pickupName', 'dropName']) r[k],
+    ...?p?.values,
+    for (final i in orderItems(r)) i['name'],
+  ]
       .any((v) => ascii('${v ?? ''}'.toLowerCase()).replaceAll('-', '').contains(q));
 }
 
 /// পার্সেলের তথ্য: what, kg, toName, toPhone। সাধারণ রাইডে null।
 Map<String, dynamic>? parcelOf(Data r) => r['parcel'] is Map ? Map<String, dynamic>.from(r['parcel'] as Map) : null;
 
-/// যাত্রী হাতে যত দেন (প্রোমোর ছাড় বাদে)
-int paidOf(Data r) => (r['fare'] as num? ?? 0).toInt() - (r['discount'] as num? ?? 0).toInt();
+/// দোকানের অর্ডার: name, phone, items, goods। অন্য রাইডে null।
+Data? orderOf(Data r) => r['shopId'] != null && r['order'] is Map ? Data.from(r['order'] as Map) : null;
+
+List<Data> orderItems(Data r) {
+  final items = orderOf(r)?['items'];
+  return [for (final i in (items is List ? items : const [])) if (i is Map) Data.from(i)];
+}
+
+/// জিনিসের দাম, দোকানের অর্ডার না হলে ০
+int goodsOf(Data r) => (orderOf(r)?['goods'] as num? ?? 0).toInt();
+
+/// যাত্রী হাতে যত দেন (প্রোমোর ছাড় বাদে, দোকানের অর্ডারে জিনিসের দামসহ)
+int paidOf(Data r) => (r['fare'] as num? ?? 0).toInt() - (r['discount'] as num? ?? 0).toInt() + goodsOf(r);
+
+/// একটা দোকানের শেষ হওয়া অর্ডার, বিক্রি আর কমিশন
+({int done, int goods, int cut}) shopSums(Iterable<Data> all) {
+  final done = all.where((r) => r['status'] == 'done');
+  return (
+    done: done.length,
+    goods: done.fold(0, (a, r) => a + goodsOf(r)),
+    cut: done.fold(0, (a, r) => a + (r['shopCut'] as num? ?? 0).toInt()),
+  );
+}
+
+/// 'shop', 'parcel' বা 'ride'
+String serviceOf(Data r) => orderOf(r) != null ? 'shop' : (parcelOf(r) != null ? 'parcel' : 'ride');
 
 /// শেষ হওয়া অর্ডারের সংখ্যা, লেনদেন আর কমিশনের যোগফল
 ({int done, int money, int commission}) orderSums(Iterable<Data> all) {

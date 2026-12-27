@@ -19,7 +19,7 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
     child: Material(
-      color: Colors.white,
+      color: kCard,
       borderRadius: BorderRadius.circular(16),
       child: Padding(padding: const EdgeInsets.all(20), child: child),
     ),
@@ -95,24 +95,24 @@ class _TestCodeCardState extends State<TestCodeCard> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('টেস্ট লগইন কোড',
+              Text('টেস্ট লগইন কোড',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'SMS চালু না হওয়া পর্যন্ত যাত্রী আর চালক ফোন নম্বরের পর এই কোড দিয়ে ঢুকবেন। '
                 'শুধু যাদের দিয়ে টেস্ট করাবেন, তাদেরই কোডটা দিন।',
                 style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
               ),
               const SizedBox(height: 14),
               if (snap.hasError)
-                Text('পড়া যায়নি: ${snap.error}', style: const TextStyle(color: kRed))
+                Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed))
               else
                 Text(
                   current == null ? 'এখনো কোনো কোড নেই, তাই কেউ ঢুকতে পারবে না' : 'এখনকার কোড: $current',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: current == null ? kRed : kGreen,
+                    color: current == null ? kRed : kAccent,
                     letterSpacing: current == null ? 0 : 1.5,
                   ),
                 ),
@@ -154,7 +154,7 @@ class _TestCodeCardState extends State<TestCodeCard> {
               ),
               if (note != null) ...[
                 const SizedBox(height: 10),
-                Text(note!, style: const TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
+                Text(note!, style: TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
               ],
             ],
           );
@@ -180,16 +180,16 @@ class PersonRow extends StatelessWidget {
           CircleAvatar(
             backgroundColor: kGreenLight,
             child: Text(name.isEmpty ? '?' : name.characters.first,
-                style: const TextStyle(color: kGreen, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: kAccent, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+                Text(name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
                 Text('${phoneText(data['phone'])}   ${dateText(data['createdAt'])}',
-                    style: const TextStyle(fontSize: 14, color: kMuted)),
+                    style: TextStyle(fontSize: 14, color: kMuted)),
               ],
             ),
           ),
@@ -213,8 +213,8 @@ class LiveList extends StatelessWidget {
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: query.snapshots(),
         builder: (context, snap) {
-          if (snap.hasError) return Text('পড়া যায়নি: ${snap.error}', style: const TextStyle(color: kRed));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: kGreen));
+          if (snap.hasError) return Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed));
+          if (!snap.hasData) return Center(child: CircularProgressIndicator(color: kAccent));
           final docs = [...snap.data!.docs];
           // নতুনরা ওপরে
           docs.sort((a, b) {
@@ -222,11 +222,11 @@ class LiveList extends StatelessWidget {
             if (ta is Timestamp && tb is Timestamp) return tb.compareTo(ta);
             return 0;
           });
-          if (docs.isEmpty) return Text(empty, style: const TextStyle(fontSize: 16, color: kMuted));
+          if (docs.isEmpty) return Text(empty, style: TextStyle(fontSize: 16, color: kMuted));
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('মোট ${docs.length}$unit', style: const TextStyle(fontSize: 14, color: kMuted)),
+              Text('মোট ${docs.length}$unit', style: TextStyle(fontSize: 14, color: kMuted)),
               const SizedBox(height: 4),
               for (final d in docs) row(d),
             ],

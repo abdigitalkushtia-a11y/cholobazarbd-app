@@ -17,7 +17,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
 
   Widget _note(String text) => Padding(
     padding: const EdgeInsets.all(24),
-    child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: kMuted)),
+    child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: kMuted)),
   );
 
   @override
@@ -34,7 +34,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
               Expanded(
                 child: Text(
                   S.newsTitle,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk),
                 ),
               ),
             ],
@@ -43,7 +43,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
           if (snap.hasError)
             _note(S.newsFailed)
           else if (!snap.hasData)
-            const Center(child: CircularProgressIndicator(color: kGreen))
+            Center(child: CircularProgressIndicator(color: kAccent))
           else if (snap.data!.isEmpty)
             _note(S.noNoticesYet),
           for (final n in snap.data ?? const <Notice>[]) ...[
@@ -54,20 +54,20 @@ class _NoticesScreenState extends State<NoticesScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.campaign_rounded, color: kGreen, size: 22),
+                      Icon(Icons.campaign_rounded, color: kAccent, size: 22),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           n.shownTitle,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(n.shownBody, style: const TextStyle(fontSize: 15, color: kInk, height: 1.5)),
+                  Text(n.shownBody, style: TextStyle(fontSize: 15, color: kInk, height: 1.5)),
                   const SizedBox(height: 4),
-                  Text(S.dayTime(n.at ?? DateTime.now()), style: const TextStyle(fontSize: 13, color: kMuted)),
+                  Text(S.dayTime(n.at ?? DateTime.now()), style: TextStyle(fontSize: 13, color: kMuted)),
                 ],
               ),
             ),

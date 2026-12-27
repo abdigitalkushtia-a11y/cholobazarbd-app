@@ -7,16 +7,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'driver_state.dart';
 
-// চালকের গাঢ় থিমের রং
-const kSoftWhite = Color(0xFFD3DDD9);
-const kDarkMuted = Color(0xFFA9B8B2);
-const kMint = Color(0xFF7FD3B5);
-const kDarkLine = Color(0xFF2A4A40);
+// চালকের অ্যাপের বাড়তি রং
+Color get kSoft => Look.dark ? const Color(0xFFD3DDD9) : const Color(0xFF3D4F48);
 const kGo = Color(0xFF1E8F6E);
 const kAmber = Color(0xFFE0A100);
-const kSoftRed = Color(0xFFF09595);
 
-/// গাঢ় কার্ড
+/// কার্ড
 class DarkCard extends StatelessWidget {
   const DarkCard({super.key, required this.child, this.padding = 14, this.onTap});
   final Widget child;
@@ -26,7 +22,7 @@ class DarkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: kDarkCard,
+      color: kCard,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -66,8 +62,8 @@ class MapsButton extends StatelessWidget {
       width: double.infinity,
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
-          foregroundColor: kMint,
-          side: const BorderSide(color: kDarkLine, width: 1.5),
+          foregroundColor: kAccent,
+          side: BorderSide(color: kLine, width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         onPressed: () => openMapsTo(context, place, at: at),
@@ -90,15 +86,15 @@ class DarkHeader extends StatelessWidget {
       children: [
         IconButton(
           tooltip: S.back,
-          style: IconButton.styleFrom(backgroundColor: kDarkCard, minimumSize: const Size(44, 44)),
+          style: IconButton.styleFrom(backgroundColor: kCard, minimumSize: const Size(44, 44)),
           onPressed: onBack,
-          icon: const Icon(Icons.arrow_back_rounded, color: kSoftWhite),
+          icon: Icon(Icons.arrow_back_rounded, color: kSoft),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: Colors.white),
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: kInk),
           ),
         ),
       ],
@@ -116,10 +112,10 @@ class Initial extends StatelessWidget {
   Widget build(BuildContext context) {
     return CircleAvatar(
       radius: radius,
-      backgroundColor: kDarkLine,
+      backgroundColor: kLine,
       child: Text(
         letter,
-        style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700, color: kMint),
+        style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700, color: kAccent),
       ),
     );
   }
@@ -143,19 +139,19 @@ class DriverHomeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(S.driverAppName, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                  Text(S.driverAppName, style: TextStyle(fontSize: 13, color: kMuted)),
                   Text(
                     d.displayName,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk),
                   ),
                 ],
               ),
             ),
             IconButton(
               tooltip: S.changeLanguage,
-              style: IconButton.styleFrom(backgroundColor: kDarkCard, minimumSize: const Size(44, 44)),
+              style: IconButton.styleFrom(backgroundColor: kCard, minimumSize: const Size(44, 44)),
               onPressed: () => d.go(DriverScreenId.language),
-              icon: const Icon(Icons.translate, color: kSoftWhite),
+              icon: Icon(Icons.translate, color: kSoft),
             ),
           ],
         ),
@@ -176,13 +172,13 @@ class DriverHomeScreen extends StatelessWidget {
                           : d.online
                           ? S.online
                           : S.offline,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: d.online ? kMint : kSoftWhite),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: d.online ? kAccent : kSoft),
                     ),
                     Text(
                       d.live
                           ? (d.online ? S.liveOnlineHint : S.liveOfflineHint)
                           : (d.online ? S.onlineHint : S.offlineHint),
-                      style: const TextStyle(fontSize: 13, color: kDarkMuted),
+                      style: TextStyle(fontSize: 13, color: kMuted),
                     ),
                   ],
                 ),
@@ -202,9 +198,9 @@ class DriverHomeScreen extends StatelessWidget {
             onTap: d.fixOnline,
             child: Row(
               children: [
-                const Icon(Icons.error_outline_rounded, color: kSoftRed),
+                Icon(Icons.error_outline_rounded, color: kRed),
                 const SizedBox(width: 10),
-                Expanded(child: Text(d.onlineNote!, style: const TextStyle(fontSize: 15, color: kSoftRed))),
+                Expanded(child: Text(d.onlineNote!, style: TextStyle(fontSize: 15, color: kRed))),
               ],
             ),
           ),
@@ -217,7 +213,7 @@ class DriverHomeScreen extends StatelessWidget {
             onTap: () => d.go(DriverScreenId.commission),
             child: Row(
               children: [
-                const Icon(Icons.lock_rounded, color: kSoftRed),
+                Icon(Icons.lock_rounded, color: kRed),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -225,9 +221,9 @@ class DriverHomeScreen extends StatelessWidget {
                     children: [
                       Text(
                         S.blockedTitle,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kSoftRed),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kRed),
                       ),
-                      Text(S.blockedText, style: const TextStyle(fontSize: 14, color: kSoftWhite)),
+                      Text(S.blockedText, style: TextStyle(fontSize: 14, color: kSoft)),
                     ],
                   ),
                 ),
@@ -272,7 +268,7 @@ class DriverHomeScreen extends StatelessWidget {
               borderRadius: const BorderRadius.all(Radius.circular(16)),
               child: d.live
                   ? LiveMap(tiles: d.geo.live, center: d.me, me: d.online ? d.me : null)
-                  : const DemoMap(dark: true),
+                  : const DemoMap(),
             ),
           ),
           const SizedBox(height: 12),
@@ -290,12 +286,12 @@ class DriverHomeScreen extends StatelessWidget {
                       ? S.missedNote
                       : S.waitingNote,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 15, color: kSoftWhite),
+                  style: TextStyle(fontSize: 15, color: kSoft),
                 ),
                 if (!d.live) ...[
                   const SizedBox(height: 12),
                   FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: kDarkLine, minimumSize: const Size(0, 44)),
+                    style: FilledButton.styleFrom(backgroundColor: kGo, minimumSize: const Size(0, 44)),
                     onPressed: d.showNewRequest,
                     child: Text(S.showRequestDemo),
                   ),
@@ -322,10 +318,10 @@ class _Stat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+          Text(label, style: TextStyle(fontSize: 13, color: kMuted)),
           Text(
             value,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk),
           ),
         ],
       ),
@@ -352,15 +348,15 @@ class CommissionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   d.commissionDue < 0 ? S.commissionCredit : S.commissionDue,
-                  style: const TextStyle(fontSize: 13, color: kDarkMuted),
+                  style: TextStyle(fontSize: 13, color: kMuted),
                 ),
               ),
-              Text(S.limitOf(d.commissionLimit), style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+              Text(S.limitOf(d.commissionLimit), style: TextStyle(fontSize: 13, color: kMuted)),
             ],
           ),
           Text(
             taka(d.commissionDue.abs()),
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
           ),
           const SizedBox(height: 6),
           ClipRRect(
@@ -368,8 +364,8 @@ class CommissionCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: part,
               minHeight: 6,
-              color: part > 0.8 ? const Color(0xFFE57368) : kAmber,
-              backgroundColor: kDark,
+              color: part > 0.8 ? kRed : kAmber,
+              backgroundColor: kGround,
             ),
           ),
         ],
@@ -394,13 +390,13 @@ class _MenuTile extends StatelessWidget {
           onTap: onTap,
           child: Column(
             children: [
-              Icon(icon, color: kMint, size: 24),
+              Icon(icon, color: kAccent, size: 24),
               const SizedBox(height: 4),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kSoftWhite),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kSoft),
               ),
             ],
           ),
@@ -447,19 +443,19 @@ class _RequestCardState extends State<_RequestCard> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
-    final ring = left <= 5 ? const Color(0xFFE57368) : kMint;
+    final ring = left <= 5 ? kRed : kAccent;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: kDarkCard,
+        color: kCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kGo, width: 1.5),
       ),
       child: Column(
         children: [
           Text(
-            d.parcel == null ? S.newRequest : S.newParcel,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+            d.order != null ? S.newOrder : d.parcel == null ? S.newRequest : S.newParcel,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
           ),
           const SizedBox(height: 12),
 
@@ -473,7 +469,7 @@ class _RequestCardState extends State<_RequestCard> {
                   value: left / requestSeconds,
                   strokeWidth: 7,
                   color: ring,
-                  backgroundColor: kDark,
+                  backgroundColor: kGround,
                 ),
                 Center(
                   child: Text(
@@ -485,46 +481,55 @@ class _RequestCardState extends State<_RequestCard> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(S.secondsLeft, style: const TextStyle(fontSize: 12, color: kDarkMuted)),
+          Text(S.secondsLeft, style: TextStyle(fontSize: 12, color: kMuted)),
           const SizedBox(height: 12),
 
           // কোথা থেকে কোথায়
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: kDark, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: kGround, borderRadius: BorderRadius.circular(12)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceLine(kMint, d.pickupName, round: true),
+                PlaceLine(kAccent, d.pickupName, round: true),
                 const SizedBox(height: 6),
-                PlaceLine(Colors.white, d.dropName, round: false),
+                PlaceLine(kInk, d.dropName, round: false),
                 if (d.parcel case final p?) ...[
                   const SizedBox(height: 8),
                   Text(
                     S.parcelLine(p.what, p.kg),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAmber),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAmberInk),
+                  ),
+                ],
+                if (d.order case final o?) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    o.items.map((i) => '${i.name} × ${digits(i.n)}').join(', '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAmberInk),
                   ),
                 ],
                 const SizedBox(height: 8),
                 Text(
                   d.live ? S.requestInfo(etaKm(d.metersToGo), d.offer?.km ?? 0) : S.requestDistance,
-                  style: const TextStyle(fontSize: 12, color: kDarkMuted),
+                  style: TextStyle(fontSize: 12, color: kMuted),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 10),
-          Row(
+          if (d.order != null) _OrderMoney(d) else Row(
             children: [
               Expanded(
-                child: Text(S.fareCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+                child: Text(S.fareCash, style: TextStyle(fontSize: 14, color: kMuted)),
               ),
               Text(
                 taka(d.fare),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk),
               ),
             ],
           ),
@@ -537,7 +542,7 @@ class _RequestCardState extends State<_RequestCard> {
                   height: 56,
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: kDarkLine, width: 1.5),
+                      side: BorderSide(color: kLine, width: 1.5),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
@@ -546,7 +551,7 @@ class _RequestCardState extends State<_RequestCard> {
                       S.reject,
                       maxLines: 1,
                       softWrap: false,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kSoftRed),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kRed),
                     ),
                   ),
                 ),
@@ -590,7 +595,7 @@ class PlaceLine extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk),
           ),
         ),
       ],
@@ -634,6 +639,9 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     return problem == null;
   }
 
+  /// ক্রেতার পিন দিয়ে দোকানের অর্ডার শেষ
+  Future<void> _deliver() => _act(widget.d.endRide(toAsciiDigits(pin.text.trim())));
+
   Future<void> _start() async {
     if (!await _act(widget.d.startRide(toAsciiDigits(pin.text.trim()))) || !mounted) return;
     pin.clear();
@@ -653,7 +661,14 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     final riding = step == TripStep.riding;
 
     final parcel = d.parcel;
-    final title = switch (step) {
+    final order = d.order;
+    final title = order != null
+        ? switch (step) {
+            TripStep.toPickup => S.goingToShop,
+            TripStep.waiting => S.takeFromShop,
+            TripStep.riding => S.goodsGoing,
+          }
+        : switch (step) {
       TripStep.toPickup => parcel == null ? S.goingToPassenger : S.goingToSender,
       TripStep.waiting => parcel == null ? S.waitingForPassenger : S.atSender,
       TripStep.riding => parcel == null ? S.rideInProgress : S.parcelGoing,
@@ -681,7 +696,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                             drop: riding ? d.trip?.drop.point : null,
                             bike: d.me,
                           )
-                        : DemoMap(dark: true, showRoute: true, bike: riding ? const Offset(0.4, 0.4) : null),
+                        : DemoMap(showRoute: true, bike: riding ? const Offset(0.4, 0.4) : null),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -690,19 +705,21 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                     Expanded(
                       child: Text(
                         title,
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk),
                       ),
                     ),
                     if (riding)
                       Container(
                         width: 10,
                         height: 10,
-                        decoration: const BoxDecoration(color: kMint, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: kAccent, shape: BoxShape.circle),
                       ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (!riding) ...[
+                if (order != null) ...[_OrderCard(order, d, atShop: !riding), const SizedBox(height: 12)],
+                // দোকানের অর্ডারে ক্রেতাকে লাগে পৌঁছানোর সময়
+                if (order != null ? riding : !riding) ...[
                   _PassengerCard(
                     d,
                     onCall: () => d.live
@@ -716,8 +733,10 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 const Spacer(),
                 const SizedBox(height: 16),
                 switch (step) {
-                  TripStep.toPickup => PrimaryButton(parcel == null ? S.arrivedAtPickup : S.reachedSender, color: kGo, onTap: () => _act(d.arriveAtPickup())),
+                  TripStep.toPickup => PrimaryButton(order != null ? S.reachedShop : parcel == null ? S.arrivedAtPickup : S.reachedSender, color: kGo, onTap: () => _act(d.arriveAtPickup())),
+                  TripStep.waiting when order != null => PrimaryButton(S.gotGoods, color: kGo, onTap: () => _act(d.takeGoods())),
                   TripStep.waiting => PrimaryButton(parcel == null ? S.startWithPin : S.startParcel, color: kGo, onTap: _start),
+                  TripStep.riding when order != null => PrimaryButton(S.goodsGiven, color: kGo, onTap: _deliver),
                   TripStep.riding => PrimaryButton(parcel == null ? S.endRide : S.parcelGiven, color: kGo, onTap: () => _act(d.endRide())),
                 },
               ],
@@ -728,6 +747,38 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
     );
   }
 
+  List<Widget> _pinBox(String label) => [
+      Text(
+        label,
+        style: TextStyle(fontWeight: FontWeight.w600, color: kInk),
+      ),
+      const SizedBox(height: 6),
+      TextField(
+        controller: pin,
+        // ভুল পিনের বার্তা যেন নিচের বাটন ঢেকে না রাখে
+        onChanged: (_) => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+        keyboardType: TextInputType.number,
+        maxLength: 4,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w700, color: kInk),
+        decoration: InputDecoration(
+          hintText: S.pinHint,
+          hintStyle: TextStyle(fontSize: 16, letterSpacing: 0, color: kMuted),
+          filled: true,
+          fillColor: kCard,
+          counterText: '',
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: kLine, width: 1.5),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: kAccent, width: 2),
+          ),
+        ),
+      ),
+  ];
+
   List<Widget> _stepBody(DriverState d, TripStep step) {
     switch (step) {
       case TripStep.toPickup:
@@ -736,9 +787,9 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceLine(kMint, d.pickupName, round: true),
+                PlaceLine(kAccent, d.pickupName, round: true),
                 const SizedBox(height: 4),
-                Text(d.live ? S.awayInfo(S.minutes(etaMinutes(d.metersToGo)), etaKm(d.metersToGo)) : S.pickupInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                Text(d.live ? S.awayInfo(S.minutes(etaMinutes(d.metersToGo)), etaKm(d.metersToGo)) : S.pickupInfo, style: TextStyle(fontSize: 13, color: kMuted)),
               ],
             ),
           ),
@@ -755,54 +806,26 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                if (d.order == null) Row(
                   children: [
-                    const Icon(Icons.notifications_active_rounded, color: kMint, size: 18),
+                    Icon(Icons.notifications_active_rounded, color: kAccent, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(S.passengerNotified, style: const TextStyle(fontSize: 13, color: kSoftWhite)),
+                      child: Text(S.passengerNotified, style: TextStyle(fontSize: 13, color: kSoft)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
                   S.waitedFor(_clock(waited)),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
                 ),
-                if (!canCancel) Text(S.noShowIn(_clock(left)), style: const TextStyle(fontSize: 12, color: kDarkMuted)),
+                if (!canCancel) Text(d.order != null ? S.shopWaitIn(_clock(left)) : S.noShowIn(_clock(left)), style: TextStyle(fontSize: 12, color: kMuted)),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            d.parcel == null ? S.enterPin : S.enterSenderPin,
-            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: pin,
-            // ভুল পিনের বার্তা যেন নিচের বাটন ঢেকে না রাখে
-            onChanged: (_) => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-            keyboardType: TextInputType.number,
-            maxLength: 4,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 26, letterSpacing: 14, fontWeight: FontWeight.w700, color: Colors.white),
-            decoration: InputDecoration(
-              hintText: S.pinHint,
-              hintStyle: const TextStyle(fontSize: 16, letterSpacing: 0, color: kDarkMuted),
-              filled: true,
-              fillColor: kDarkCard,
-              counterText: '',
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: kDarkLine, width: 1.5),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: kMint, width: 2),
-              ),
-            ),
-          ),
+          if (d.order == null) ..._pinBox(d.parcel == null ? S.enterPin : S.enterSenderPin),
           const SizedBox(height: 10),
           if (canCancel)
             SizedBox(
@@ -814,15 +837,15 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 ),
                 onPressed: () => _act(d.cancelNoShow()),
                 child: Text(
-                  d.parcel == null ? S.noShowCancel : S.senderMissing,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kSoftRed),
+                  d.order != null ? S.shopNotReady : d.parcel == null ? S.noShowCancel : S.senderMissing,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kRed),
                 ),
               ),
             )
           else if (!d.live)
             TextButton(
               onPressed: d.skipWaitDemo,
-              child: Text(S.skipWaitDemo, style: const TextStyle(color: kDarkMuted)),
+              child: Text(S.skipWaitDemo, style: TextStyle(color: kMuted)),
             ),
         ];
 
@@ -836,10 +859,10 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   children: [
                     Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(
                       d.live ? S.minutes(etaMinutes(d.metersToGo)) : S.minutesLeft,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kMint),
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kAccent),
                     ))),
                     const SizedBox(width: 8),
-                    Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(d.live ? S.kmLeft(etaKm(d.metersToGo)) : S.distanceLeft, style: const TextStyle(fontSize: 13, color: kSoftWhite)))),
+                    Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(d.live ? S.kmLeft(etaKm(d.metersToGo)) : S.distanceLeft, style: TextStyle(fontSize: 13, color: kSoft)))),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -849,27 +872,27 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                     value: d.live && d.trip != null ? 1 - partLeft(d.trip!, d.me) : 0.4,
                     minHeight: 7,
                     color: kGo,
-                    backgroundColor: kDark,
+                    backgroundColor: kGround,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(d.live ? S.destinationIs(d.dropName) : S.destinationInfo, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                Text(d.live ? S.destinationIs(d.dropName) : S.destinationInfo, style: TextStyle(fontSize: 13, color: kMuted)),
               ],
             ),
           ),
           const SizedBox(height: 10),
-          // পার্সেলের টাকা শুরুতেই নেওয়া হয়ে গেছে
-          if (d.parcel == null) DarkCard(
+          // পার্সেলের টাকা শুরুতেই নেওয়া হয়ে গেছে, দোকানের অর্ডারেরটা ওপরের কার্ডে
+          if (d.parcel == null && d.order == null) DarkCard(
             child: Column(
               children: [
                 Row(
                   children: [
                     Expanded(
-                      child: Text(S.collectCash, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+                      child: Text(S.collectCash, style: TextStyle(fontSize: 14, color: kMuted)),
                     ),
                     Text(
                       taka(d.cash),
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk),
                     ),
                   ],
                 ),
@@ -879,9 +902,94 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           ),
           const SizedBox(height: 12),
           MapsButton(d.dropName, at: d.trip?.drop.point),
+          if (d.order != null) ...[
+            const SizedBox(height: 14),
+            ..._pinBox(S.enterBuyerPin),
+            const SizedBox(height: 10),
+            Text(S.buyerMissing, style: TextStyle(fontSize: 13, color: kMuted)),
+          ],
         ];
     }
   }
+}
+
+/// দোকানের অর্ডারের টাকা: দোকানে কত দেবেন, ক্রেতার কাছ থেকে কত নেবেন, নিজের চার্জ কত
+class _OrderMoney extends StatelessWidget {
+  const _OrderMoney(this.d);
+  final DriverState d;
+
+  Widget _row(String label, int n, {bool big = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: kMuted))),
+        const SizedBox(width: 8),
+        Text(
+          taka(n),
+          style: TextStyle(fontSize: big ? 22 : 16, fontWeight: FontWeight.w700, color: kInk),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      _row(S.payShop, d.order!.goods),
+      _row(S.takeFromBuyer, d.cash, big: true),
+      _row(S.deliveryCharge, d.fare),
+    ],
+  );
+}
+
+/// দোকান, জিনিসের তালিকা আর টাকা
+class _OrderCard extends StatelessWidget {
+  const _OrderCard(this.o, this.d, {required this.atShop});
+  final ShopOrder o;
+  final DriverState d;
+  final bool atShop;
+
+  @override
+  Widget build(BuildContext context) => DarkCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.storefront_rounded, color: kAmber, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(o.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+            ),
+            IconButton.filled(
+              tooltip: S.callShop,
+              style: IconButton.styleFrom(
+                backgroundColor: kLine,
+                foregroundColor: kAccent,
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: () => openPhone(context, o.phone),
+              icon: const Icon(Icons.call_rounded),
+            ),
+          ],
+        ),
+        if (atShop)
+          for (final i in o.items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(child: Text(i.name, style: TextStyle(fontSize: 15, color: kSoft))),
+                  const SizedBox(width: 8),
+                  Text('× ${digits(i.n)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk)),
+                ],
+              ),
+            ),
+        Divider(height: 18, color: kLine),
+        _OrderMoney(d),
+      ],
+    ),
+  );
 }
 
 /// পার্সেল: কী জিনিস, কার কাছে যাবে। শুরুর আগে প্রেরকের কাছ থেকে কত নেবেন, পরে প্রাপককে কল।
@@ -906,9 +1014,9 @@ class _ParcelCard extends StatelessWidget {
                 children: [
                   Text(
                     S.parcelLine(p.what, p.kg),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                   ),
-                  Text(S.receiverLine(p.toName, p.toPhone), style: const TextStyle(fontSize: 14, color: kSoftWhite)),
+                  Text(S.receiverLine(p.toName, p.toPhone), style: TextStyle(fontSize: 14, color: kSoft)),
                 ],
               ),
             ),
@@ -916,8 +1024,8 @@ class _ParcelCard extends StatelessWidget {
               IconButton.filled(
                 tooltip: S.call,
                 style: IconButton.styleFrom(
-                  backgroundColor: kDarkLine,
-                  foregroundColor: kMint,
+                  backgroundColor: kLine,
+                  foregroundColor: kAccent,
                   minimumSize: const Size(48, 48),
                 ),
                 onPressed: () => openPhone(context, p.toPhone),
@@ -926,13 +1034,13 @@ class _ParcelCard extends StatelessWidget {
           ],
         ),
         if (!call) ...[
-          const Divider(height: 20, color: kDarkLine),
+          Divider(height: 20, color: kLine),
           Row(
             children: [
-              Expanded(child: Text(S.cashFromSender, style: const TextStyle(fontSize: 14, color: kDarkMuted))),
+              Expanded(child: Text(S.cashFromSender, style: TextStyle(fontSize: 14, color: kMuted))),
               Text(
                 taka(d.cash),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk),
               ),
             ],
           ),
@@ -953,7 +1061,7 @@ class _PromoNote extends StatelessWidget {
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(S.promoForDriver(d.discount, d.cash), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: kAmber)),
+          child: Text(S.promoForDriver(d.discount, d.cash), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: kAmberInk)),
         );
 }
 
@@ -977,13 +1085,13 @@ class _PassengerCard extends StatelessWidget {
               children: [
                 Text(
                   d.passengerName,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                 ),
                 Row(
                   children: [
                     const Icon(Icons.star_rounded, size: 14, color: kAmber),
                     const SizedBox(width: 3),
-                    Text(d.passengerRating, style: const TextStyle(fontSize: 13, color: kDarkMuted)),
+                    Text(d.passengerRating, style: TextStyle(fontSize: 13, color: kMuted)),
                   ],
                 ),
               ],
@@ -992,8 +1100,8 @@ class _PassengerCard extends StatelessWidget {
           IconButton.filled(
             tooltip: S.call,
             style: IconButton.styleFrom(
-              backgroundColor: kDarkLine,
-              foregroundColor: kMint,
+              backgroundColor: kLine,
+              foregroundColor: kAccent,
               minimumSize: const Size(48, 48),
             ),
             onPressed: onCall,
@@ -1035,23 +1143,23 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
       padding: const EdgeInsets.all(20),
       children: [
         const SizedBox(height: 12),
-        const Center(child: Icon(Icons.check_circle_rounded, color: kMint, size: 64)),
+        Center(child: Icon(Icons.check_circle_rounded, color: kAccent, size: 64)),
         const SizedBox(height: 8),
         Text(
-          d.parcel == null ? S.rideDone : S.parcelDone,
+          d.order != null ? S.goodsGiven : d.parcel == null ? S.rideDone : S.parcelDone,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk),
         ),
         const SizedBox(height: 18),
         DarkCard(
           padding: 18,
           child: Column(
             children: [
-              Text(d.parcel == null ? S.takeCash : S.cashTaken, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+              Text(d.order != null ? S.takeFromBuyer : d.parcel == null ? S.takeCash : S.cashTaken, style: TextStyle(fontSize: 14, color: kMuted)),
               const SizedBox(height: 4),
               Text(
                 taka(d.cash),
-                style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: Colors.white),
+                style: TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: kInk),
               ),
               _PromoNote(d),
               if (d.trip?.commission case final n?) ...[
@@ -1059,7 +1167,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
                 Text(
                   S.commissionAdded(n),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 14, color: kDarkMuted),
+                  style: TextStyle(fontSize: 14, color: kMuted),
                 ),
               ],
             ],
@@ -1074,13 +1182,14 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
               const SizedBox(height: 6),
               Text(
                 d.passengerName,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
               ),
               const SizedBox(height: 10),
-              Text(d.parcel == null ? S.ratePassenger : S.rateSender, style: const TextStyle(fontSize: 15, color: kSoftWhite)),
+              Text(d.order != null ? S.rateBuyer : d.parcel == null ? S.ratePassenger : S.rateSender, style: TextStyle(fontSize: 15, color: kSoft)),
               const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              // ছোট ফোনে পাঁচ তারা না আঁটলে একটু ছোট হয়
+              FittedBox(fit: BoxFit.scaleDown, child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 1; i <= 5; i++)
                     IconButton(
@@ -1089,15 +1198,15 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
                       onPressed: () => setState(() => stars = i),
                       icon: Icon(
                         i <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                        color: i <= stars ? kAmber : kDarkMuted,
+                        color: i <= stars ? kAmber : kMuted,
                       ),
                     ),
                 ],
-              ),
+              )),
               Text(
                 S.ratePassengerHint,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: kDarkMuted),
+                style: TextStyle(fontSize: 12, color: kMuted),
               ),
             ],
           ),
@@ -1107,7 +1216,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
         const SizedBox(height: 4),
         ComplaintButton(
           byDriver: true,
-          color: kDarkMuted,
+          color: kMuted,
           send: (kind, text) async {
             final r = d.trip;
             if (r != null) await d.service.complain(r, kind, text);

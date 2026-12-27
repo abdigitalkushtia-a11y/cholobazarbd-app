@@ -28,12 +28,12 @@ class _ParcelRateCardState extends State<ParcelRateCard> {
       if (snap.hasError) {
         return Panel(
           child: Row(children: [
-            const Expanded(child: Text('পার্সেলের সেটিং পড়া যায়নি', style: TextStyle(color: kRed))),
+            Expanded(child: Text('পার্সেলের সেটিং পড়া যায়নি', style: TextStyle(color: kRed))),
             TextButton(onPressed: () => setState(() => _saved = _load()), child: const Text('আবার চেষ্টা করুন')),
           ]),
         );
       }
-      if (!snap.hasData) return const Panel(child: Center(child: CircularProgressIndicator(color: kGreen)));
+      if (!snap.hasData) return Panel(child: Center(child: CircularProgressIndicator(color: kAccent)));
       return ParcelRulesForm(snap.data!.data(), onSave: _doc.set);
     },
   );
@@ -111,10 +111,10 @@ class _ParcelRulesFormState extends State<ParcelRulesForm> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text('পার্সেল', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
             ),
-            Text(on ? 'চালু' : 'বন্ধ', style: TextStyle(fontWeight: FontWeight.w700, color: on ? kGreen : kRed)),
+            Text(on ? 'চালু' : 'বন্ধ', style: TextStyle(fontWeight: FontWeight.w700, color: on ? kAccent : kRed)),
             const SizedBox(width: 8),
             Switch(
               value: on,
@@ -126,7 +126,7 @@ class _ParcelRulesFormState extends State<ParcelRulesForm> {
             ),
           ],
         ),
-        const Text('চার্জ = বাইকের ভাড়া + ওজনের বাড়তি টাকা। ১ কেজি পর্যন্ত বাড়তি নেই।',
+        Text('চার্জ = বাইকের ভাড়া + ওজনের বাড়তি টাকা। ১ কেজি পর্যন্ত বাড়তি নেই।',
             style: TextStyle(fontSize: 14, color: kMuted)),
         const SizedBox(height: 16),
         Wrap(spacing: 12, runSpacing: 12, children: [
@@ -141,7 +141,7 @@ class _ParcelRulesFormState extends State<ParcelRulesForm> {
         ),
         if (note != null) ...[
           const SizedBox(height: 10),
-          Text(note!, style: const TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
+          Text(note!, style: TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
         ],
       ],
     ),

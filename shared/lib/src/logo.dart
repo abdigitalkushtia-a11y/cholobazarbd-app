@@ -76,9 +76,8 @@ class _MarkPainter extends CustomPainter {
 
 /// লোগো চিহ্ন + "Cholo Bazar BD" লেখা পাশাপাশি
 class CholoBazarBDWordmark extends StatelessWidget {
-  const CholoBazarBDWordmark({super.key, this.size = 32, this.dark = false});
+  const CholoBazarBDWordmark({super.key, this.size = 32});
   final double size;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +97,7 @@ class CholoBazarBDWordmark extends StatelessWidget {
               fontWeight: FontWeight.w700,
               height: 1.1,
               letterSpacing: -0.3,
-              color: dark ? Colors.white : kInk,
+              color: kInk,
             ),
           ),
         ),

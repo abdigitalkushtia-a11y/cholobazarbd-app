@@ -36,6 +36,7 @@ class DriverState extends ChangeNotifier {
       online = hasRequest = false;
       earnings = ridesToday = commissionDue = 0;
     }
+    look.apply();
     final saved = _prefs.getString(_langKey);
     if (saved == null) {
       // প্রথমবার: ভাষা বাছাইয়ের স্ক্রিন দেখাও
@@ -205,6 +206,19 @@ class DriverState extends ChangeNotifier {
 
   bool get bangla => S.bangla;
 
+  /// লাইট, ডার্ক বা ফোনের মতো। না বাছলে আগের মতোই ডার্ক।
+  late final look = LookStore(_prefs, LookMode.dark);
+  void setLook(LookMode m) {
+    look.choose(m);
+    notifyListeners();
+  }
+
+  /// ফোনের নিজের সেটিং বদলেছে
+  void phoneLookChanged() {
+    look.apply();
+    notifyListeners();
+  }
+
   void setLanguage(bool bangla) {
     S.bangla = bangla;
     _prefs.setString(_langKey, bangla ? 'bn' : 'en');
@@ -363,7 +377,11 @@ class DriverState extends ChangeNotifier {
   int get discount => live ? _shown?.discount ?? 0 : 0;
 
   /// যাত্রীর কাছ থেকে হাতে যত নিতে হবে
-  int get cash => fare - discount;
+  int get cash => fare - discount + (order?.goods ?? 0);
+
+  /// দোকানের অর্ডার হলে কোন দোকান, কী জিনিস
+  ShopOrder? get order => live ? _shown?.order : null;
+
   /// পার্সেল হলে জিনিস আর প্রাপক, সাধারণ রাইডে null
   Parcel? get parcel => live ? _shown?.parcel : null;
   String get passengerName => live ? _shown?.riderName ?? '' : S.passengerName;
@@ -464,7 +482,7 @@ class DriverState extends ChangeNotifier {
     if (trip?.id != r.id) return;
     trip = r;
     switch (r.status) {
-      case RideStatus.searching:
+      case RideStatus.placed || RideStatus.cooking || RideStatus.searching:
         return;
       case RideStatus.accepted:
         tripStep = TripStep.toPickup;
@@ -488,6 +506,8 @@ class DriverState extends ChangeNotifier {
         homeNote = switch (r.cancelledBy) {
           'noShow' => null,
           'admin' => S.closedByAdmin,
+          'returned' => S.goodsReturnedDriver,
+          _ when r.order != null => S.orderCancelledDriver,
           _ => r.parcel == null ? S.riderCancelled : S.parcelCancelled,
         };
         _forgetTrip();
@@ -626,6 +646,9 @@ class DriverState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// দোকানে টাকা দিয়ে জিনিস নিয়েছেন। এখানে পিন লাগে না, লাগে ক্রেতার হাতে দেওয়ার সময়।
+  Future<String?> takeGoods() => _do(() => service.start(trip!.id, ''), S.actionFailed);
+
   /// যাত্রীর পিন না মিললে রাইড শুরু হয় না
   Future<String?> startRide(String pin) async {
     if (live) {
@@ -648,14 +671,17 @@ class DriverState extends ChangeNotifier {
   }
 
   /// রাইড শেষ: যাত্রীকে রেটিং দেওয়ার পাতায় যাও
-  Future<String?> endRide() async {
+  /// [pin] শুধু দোকানের অর্ডারে লাগে: ক্রেতা জিনিস হাতে পেয়ে বলেন
+  Future<String?> endRide([String pin = '']) async {
     if (live) {
+      final forShop = order != null;
+      if (forShop && pin.length != 4) return S.pinWrong;
       final id = trip!.id;
       return _do(() async {
         // শেষ অংশটা রাইড শেষ হওয়ার আগেই রাখতে হয়, পরে আর লেখা যায় না
         await _saveTrack(id).timeout(const Duration(seconds: 5), onTimeout: () {});
-        await service.end(id);
-      }, S.actionFailed);
+        await service.end(id, pin: forShop ? pin : null);
+      }, forShop ? S.pinWrong : S.actionFailed);
     }
     go(DriverScreenId.rate);
     return null;

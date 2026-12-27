@@ -2,29 +2,50 @@ import 'package:flutter/material.dart';
 
 import 'strings.dart';
 
-/// রং
+/// লাইট, না ডার্ক। বদলালে পুরো স্ক্রিন নতুন করে আঁকতে হয় (main.dart-এ key দিয়ে করা)।
+class Look {
+  static bool dark = false;
+}
+
+Color _pick(int light, int dark) => Color(Look.dark ? dark : light);
+
+/// রং। kGreen আর kDanger শুধু সাদা লেখার বাটনের ভরাট, দুই মোডেই এক। লেখা বা আইকনে kAccent আর kRed।
 const kGreen = Color(0xFF0B7A5E);
-const kGreenLight = Color(0xFFE6F3EE);
-const kInk = Color(0xFF1D2B26);
-const kMuted = Color(0xFF5B6B65);
-const kGround = Color(0xFFF4F6F3);
-const kLine = Color(0xFFD5DED8);
-const kDark = Color(0xFF0F1F1A);
-const kDarkCard = Color(0xFF1A2E28);
-const kRed = Color(0xFFB3261E);
+const kDanger = Color(0xFFB3261E);
+Color get kAccent => _pick(0xFF0B7A5E, 0xFF7FD3B5);
+Color get kRed => _pick(0xFFB3261E, 0xFFF09595);
+Color get kGreenLight => _pick(0xFFE6F3EE, 0xFF23423A);
+Color get kInk => _pick(0xFF1D2B26, 0xFFF1F6F3);
+Color get kMuted => _pick(0xFF5B6B65, 0xFFA9B8B2);
+Color get kGround => _pick(0xFFF4F6F3, 0xFF0F1F1A);
+Color get kCard => _pick(0xFFFFFFFF, 0xFF1A2E28);
+Color get kLine => _pick(0xFFD5DED8, 0xFF2F4B42);
+Color get kMapGround => _pick(0xFFE8EDE6, 0xFF17302A);
+Color get kAmberInk => _pick(0xFF8A5A00, 0xFFFFD98A);
+Color get kAmberBack => _pick(0xFFFFF4D6, 0xFF3A3315);
+Color get kRedBack => _pick(0xFFFDECEA, 0xFF40211E);
+
+/// ছোট আইকনের রঙিন পেছন: ডার্কে একই রঙের হালকা আভা
+Color tint(int light) => Look.dark ? Color.alphaBlend(Color(light).withValues(alpha: 0.16), kCard) : Color(light);
 
 /// ফন্টটা shared অংশে রাখা, তাই নামের আগে package-এর ঠিকানা লাগে
 const kFont = 'packages/cholobazarbd_shared/HindSiliguri';
 
-/// [dark] = চালকের অ্যাপের গাঢ় থিম
-ThemeData buildTheme({bool dark = false}) {
-  return ThemeData(
-    useMaterial3: true,
-    fontFamily: kFont,
-    colorScheme: ColorScheme.fromSeed(seedColor: kGreen, primary: kGreen, surface: kGround),
-    scaffoldBackgroundColor: dark ? kDark : kGround,
-  );
-}
+ThemeData buildTheme() => ThemeData(
+  useMaterial3: true,
+  fontFamily: kFont,
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: kGreen,
+    brightness: Look.dark ? Brightness.dark : Brightness.light,
+    primary: kAccent,
+    surface: Look.dark ? kCard : kGround,
+  ),
+  scaffoldBackgroundColor: kGround,
+  // সবুজ ভরাট বাটনে দুই মোডেই সাদা লেখা
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(backgroundColor: kGreen, foregroundColor: Colors.white),
+  ),
+);
 
 /// নিচে ছোট একটা বার্তা দেখায় (ডেমোতে যেসব কাজ আসলে হয় না, তার জন্য)
 void showDemoNote(BuildContext context, String text) {
@@ -64,9 +85,11 @@ class PrimaryButton extends StatelessWidget {
 
 /// সাদা কার্ড
 class CardBox extends StatelessWidget {
-  const CardBox({super.key, required this.child, this.color = Colors.white, this.padding = 16});
+  const CardBox({super.key, required this.child, this.color, this.padding = 16});
   final Widget child;
-  final Color color;
+
+  /// না দিলে কার্ডের রং
+  final Color? color;
   final double padding;
 
   @override
@@ -74,7 +97,7 @@ class CardBox extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(padding),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: color ?? kCard, borderRadius: BorderRadius.circular(16)),
       child: child,
     );
   }
@@ -90,9 +113,9 @@ class BottomSheetBox extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: children),
     );
@@ -107,11 +130,11 @@ class BackCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: kCard,
       shape: const CircleBorder(),
       child: IconButton(
         tooltip: S.back,
-        icon: const Icon(Icons.arrow_back, color: kInk),
+        icon: Icon(Icons.arrow_back, color: kInk),
         onPressed: onTap,
       ),
     );
@@ -121,11 +144,10 @@ class BackCircle extends StatelessWidget {
 /// আঁকা ম্যাপ। ডেমোতে আসল ম্যাপের বদলে এটা দেখানো হয়।
 class DemoMap extends StatelessWidget {
   const DemoMap(
-      {super.key, this.showRoute = false, this.bike, this.label, this.dark = false, this.nearbyBikes = false});
+      {super.key, this.showRoute = false, this.bike, this.label, this.nearbyBikes = false});
   final bool showRoute;
   final Offset? bike; // 0–1 অনুপাতে বাইকের অবস্থান
   final String? label;
-  final bool dark;
 
   /// হোমে আশেপাশের কয়েকটা বাইক দেখানো
   final bool nearbyBikes;
@@ -136,7 +158,7 @@ class DemoMap extends StatelessWidget {
       children: [
         Positioned.fill(
           child: CustomPaint(
-            painter: _MapPainter(showRoute, bike, dark, nearbyBikes, [S.mapRiver, S.mapArea1, S.mapArea2, S.mapArea3]),
+            painter: _MapPainter(showRoute, bike, Look.dark, nearbyBikes, [S.mapRiver, S.mapArea1, S.mapArea2, S.mapArea3]),
           ),
         ),
         if (label != null)
@@ -146,7 +168,7 @@ class DemoMap extends StatelessWidget {
             bottom: 28,
             child: CardBox(
               padding: 12,
-              child: Text(label!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk)),
+              child: Text(label!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kInk)),
             ),
           ),
       ],
@@ -309,7 +331,7 @@ class _MapPainter extends CustomPainter {
       me,
       9,
       Paint()
-        ..color = dark ? kDark : Colors.white
+        ..color = dark ? kGround : Colors.white
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3,
     );

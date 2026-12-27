@@ -42,9 +42,9 @@ Future<void> saveComplaint(
 
 /// "অভিযোগ জানান" বাটন, চাপলে নিচ থেকে ফর্ম ওঠে
 class ComplaintButton extends StatefulWidget {
-  const ComplaintButton({super.key, required this.byDriver, required this.send, this.color = kMuted});
+  const ComplaintButton({super.key, required this.byDriver, required this.send, this.color});
   final bool byDriver;
-  final Color color;
+  final Color? color;
   final Future<void> Function(String kind, String text) send;
 
   @override
@@ -59,7 +59,7 @@ class _ComplaintButtonState extends State<ComplaintButton> {
     final note = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: kCard,
       builder: (_) => _ComplaintSheet(byDriver: widget.byDriver, send: widget.send),
     );
     if (note != null && mounted) setState(() => sent = note);
@@ -72,11 +72,11 @@ class _ComplaintButtonState extends State<ComplaintButton> {
           child: Text(
             sent!,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: widget.color),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: (widget.color ?? kMuted)),
           ),
         )
       : TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: widget.color, minimumSize: const Size(0, 48)),
+          style: TextButton.styleFrom(foregroundColor: (widget.color ?? kMuted), minimumSize: const Size(0, 48)),
           onPressed: _open,
           icon: const Icon(Icons.flag_outlined, size: 20),
           label: Text(S.complain, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
@@ -137,7 +137,7 @@ class _ComplaintSheetState extends State<_ComplaintSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(S.complaintTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
+            Text(S.complaintTitle, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -148,13 +148,13 @@ class _ComplaintSheetState extends State<_ComplaintSheet> {
                     label: Text(S.complaintKind(k)),
                     selected: k == kind,
                     showCheckmark: false,
-                    backgroundColor: Colors.white,
+                    backgroundColor: kCard,
                     selectedColor: kGreenLight,
                     labelStyle: TextStyle(
                       fontFamily: kFont,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: k == kind ? kGreen : kInk,
+                      color: k == kind ? kAccent : kInk,
                     ),
                     onSelected: (_) => setState(() {
                       kind = k;
@@ -169,24 +169,24 @@ class _ComplaintSheetState extends State<_ComplaintSheet> {
               maxLength: 500,
               minLines: 2,
               maxLines: 4,
-              style: const TextStyle(fontSize: 16, color: kInk),
+              style: TextStyle(fontSize: 16, color: kInk),
               decoration: InputDecoration(
                 hintText: S.complaintHint,
-                hintStyle: const TextStyle(fontSize: 15, color: kMuted),
-                counterStyle: const TextStyle(color: kMuted),
+                hintStyle: TextStyle(fontSize: 15, color: kMuted),
+                counterStyle: TextStyle(color: kMuted),
                 filled: true,
-                fillColor: const Color(0xFFF4F6F3),
+                fillColor: kGround,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
             ),
             if (problem != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(problem!, style: const TextStyle(fontSize: 14, color: kRed)),
+                child: Text(problem!, style: TextStyle(fontSize: 14, color: kRed)),
               ),
             const SizedBox(height: 4),
             busy
-                ? const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(color: kGreen)))
+                ? Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(color: kAccent)))
                 : PrimaryButton(S.complaintSend, onTap: _send),
           ],
         ),

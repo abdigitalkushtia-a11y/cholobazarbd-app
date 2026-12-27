@@ -103,8 +103,8 @@ class _LiveMapPageState extends State<LiveMapPage> {
   @override
   Widget build(BuildContext context) {
     final spots = _spots;
-    if (failed) return const Panel(child: Text('ম্যাপের তথ্য পড়া যায়নি। পাতাটা আবার খুলুন।', style: TextStyle(color: kRed)));
-    if (spots == null) return const Center(child: CircularProgressIndicator(color: kGreen));
+    if (failed) return Panel(child: Text('ম্যাপের তথ্য পড়া যায়নি। পাতাটা আবার খুলুন।', style: TextStyle(color: kRed)));
+    if (spots == null) return Center(child: CircularProgressIndicator(color: kAccent));
     final byDriver = {
       for (final d in _rides)
         if ('${d.data()['driverId'] ?? ''}'.isNotEmpty) '${d.data()['driverId']}': d,
@@ -159,7 +159,7 @@ class _LiveMapViewState extends State<LiveMapView> {
   Widget _button(String tip, VoidCallback onTap, {required IconData icon, String? text}) => Tooltip(
     message: tip,
     child: Material(
-      color: Colors.white,
+      color: kCard,
       elevation: 2,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
@@ -172,10 +172,10 @@ class _LiveMapViewState extends State<LiveMapView> {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 22, color: kGreen),
+              Icon(icon, size: 22, color: kAccent),
               if (text != null) ...[
                 const SizedBox(width: 6),
-                Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kInk)),
+                Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kInk)),
               ],
             ],
           ),
@@ -200,7 +200,7 @@ class _LiveMapViewState extends State<LiveMapView> {
     if (d.ride != null) return ('রাইডে', kBusy);
     // ৩ মিনিট খবর নেই: নেট বা ফোন বন্ধ, যাত্রীর অ্যাপও তখন তাকে বাদ দেয়
     if (DateTime.now().difference(d.seen) > const Duration(minutes: 3)) return ('সাড়া নেই', kMuted);
-    return ('খালি', kGreen);
+    return ('খালি', kAccent);
   }
 
   Widget _row(DriverSpot d) {
@@ -211,10 +211,10 @@ class _LiveMapViewState extends State<LiveMapView> {
       minTileHeight: 56,
       onTap: () => _map.move(d.at, 16),
       title: Text(d.name.isEmpty ? 'চালক' : d.name,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
       subtitle: Text(
         r == null ? ago(d.seen) : 'যাত্রী: ${r['riderName']} · ${r['pickupName']} → ${r['dropName']}\n${ago(d.seen)}',
-        style: const TextStyle(fontSize: 14, color: kMuted),
+        style: TextStyle(fontSize: 14, color: kMuted),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -224,7 +224,7 @@ class _LiveMapViewState extends State<LiveMapView> {
             IconButton(
               tooltip: 'রাইডটা খুলুন',
               onPressed: () => widget.onRide?.call(d.id),
-              icon: const Icon(Icons.route_outlined, color: kGreen),
+              icon: Icon(Icons.route_outlined, color: kAccent),
             ),
         ],
       ),
@@ -246,7 +246,7 @@ class _LiveMapViewState extends State<LiveMapView> {
             initialZoom: cityZoom,
             minZoom: _minZoom,
             maxZoom: _maxZoom,
-            backgroundColor: const Color(0xFFE8EDE6),
+            backgroundColor: kMapGround,
             interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
           ),
           children: [
@@ -259,7 +259,7 @@ class _LiveMapViewState extends State<LiveMapView> {
                     width: 40,
                     height: 40,
                     alignment: Alignment.topCenter,
-                    child: const IgnorePointer(child: Icon(Icons.location_on, color: kRed, size: 40)),
+                    child: IgnorePointer(child: Icon(Icons.location_on, color: kRed, size: 40)),
                   ),
                 for (final d in drivers)
                   Marker(
@@ -274,12 +274,12 @@ class _LiveMapViewState extends State<LiveMapView> {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+                            decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(6)),
                             child: Text(
                               d.ride == null ? d.name : '${d.name} + ${d.ride!['riderName']}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kInk),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -289,7 +289,7 @@ class _LiveMapViewState extends State<LiveMapView> {
                             decoration: BoxDecoration(
                               color: _state(d).$2,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 3),
+                              border: Border.all(color: kCard, width: 3),
                             ),
                             child: const Icon(Icons.two_wheeler, size: 18, color: Colors.white),
                           ),
@@ -325,10 +325,10 @@ class _LiveMapViewState extends State<LiveMapView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('অনলাইন চালক: ${bn(drivers.length)} জন',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
-          const Text('সবুজ = খালি, কমলা = রাইডে, ধূসর = সাড়া নেই', style: TextStyle(fontSize: 13, color: kMuted)),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+          Text('সবুজ = খালি, কমলা = রাইডে, ধূসর = সাড়া নেই', style: TextStyle(fontSize: 13, color: kMuted)),
           const SizedBox(height: 8),
-          if (drivers.isEmpty) const Text('এখন কেউ অনলাইনে নেই', style: TextStyle(fontSize: 16, color: kMuted)),
+          if (drivers.isEmpty) Text('এখন কেউ অনলাইনে নেই', style: TextStyle(fontSize: 16, color: kMuted)),
           for (final d in drivers) _row(d),
         ],
       ),

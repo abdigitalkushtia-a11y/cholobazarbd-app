@@ -251,7 +251,7 @@ class S {
   static String get actionFailed => _t('হয়নি। ইন্টারনেট দেখে আবার চাপুন।', "That didn't work. Check the internet and try again.");
   static String get requestGone => _t('রিকোয়েস্টটা আর নেই', 'That request is no longer available');
   static String get riderCancelled => _t('যাত্রী রাইড বাতিল করেছেন', 'The passenger cancelled the ride');
-  static String get pinWrong => _t('পিন মেলেনি। যাত্রীর কাছ থেকে ৪ অঙ্কের পিনটা আবার শুনে নিন।', "PIN doesn't match. Ask the passenger for the 4-digit PIN again.");
+  static String get pinWrong => _t('পিন মেলেনি। ৪ অঙ্কের পিনটা আবার শুনে নিন।', "PIN doesn't match. Ask for the 4-digit PIN again.");
   static String get tooEarlyNoShow => _t('এখনো ৫ মিনিট হয়নি, একটু পরে আবার চাপুন', "It hasn't been 5 minutes yet. Try again shortly.");
   static String requestInfo(num away, num km) =>
       _t('আপনার থেকে ${digits(plain(away))} কিমি দূরে · রাইড ${digits(plain(km))} কিমি', '${plain(away)} km from you · Ride ${plain(km)} km');
@@ -393,8 +393,113 @@ class S {
   static String get statusRunning => _t('চলছে', 'In progress');
   static String get driverWord => _t('চালক', 'Driver');
 
-  // ---------- ফুড ----------
-  static String get deliveryTo => _t('ডেলিভারি: ', 'Delivery: ') + myArea;
+  // ---------- দোকান থেকে কেনা ----------
+  static String get searchShop => _t('দোকান খুঁজুন', 'Search shops');
+  static String get foodShops => _t('খাবারের দোকান', 'Food shops');
+  static String get groceryShops => _t('মুদি দোকান', 'Grocery shops');
+  static String get noShops => _t('কাছে এখনো কোনো দোকান নেই', 'No shops nearby yet');
+  static String get noShopFound => _t('এই নামে কোনো দোকান পাওয়া যায়নি', 'No shop found with this name');
+  static String get shopsFailed => _t('দোকানের তালিকা আনা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', "Couldn't load the shops. Check the internet and try again.");
+  static String get openWord => _t('খোলা', 'Open');
+  static String get closedWord => _t('বন্ধ', 'Closed');
+  static String opensAtTime(int minutes) => _t('${clock(minutes)}-এ খুলবে', 'Opens at ${clock(minutes)}');
+  static String kmAway(double km) => _t('${digits(km)} কিমি', '$km km');
+  static String get storeEmpty => _t('এই দোকানে এখনো কোনো পণ্য নেই', 'This shop has no products yet');
+  static String get shopNowClosed => _t('দোকান এখন বন্ধ', 'The shop is closed now');
+  static String get cartReplaced =>
+      _t('এক অর্ডারে এক দোকান, তাই আগের দোকানের কার্ট খালি করা হলো', 'One shop per order, so the other cart was cleared');
+  static String get cartFull => _t('এক অর্ডারে এর বেশি নেওয়া যায় না', "You can't add more to one order");
+  static String get whereDeliver => _t('কোথায় পৌঁছে দেবে?', 'Where should we deliver?');
+  static String get deliverHere => _t('পৌঁছে দেবে', 'Deliver to');
+  static String get needDelivery => _t('কোথায় পৌঁছাবে সেটা ম্যাপে দেখিয়ে দিন', 'Set the delivery place on the map');
+  static String get shopTooFar => _t('দোকান থেকে জায়গাটা বেশি দূরে', 'This place is too far from the shop');
+  static String get ordersOff => _t('দোকান থেকে অর্ডার এখন বন্ধ আছে', 'Ordering is off right now');
+  static String overLimit(int n) => _t(
+    'এক অর্ডারে জিনিসের দাম সর্বোচ্চ ${taka(n)} হতে পারে',
+    'You can order goods for up to ${taka(n)} at a time',
+  );
+  static String get goodsPrice => _t('জিনিসের দাম', 'Goods');
+  static String get payOnHand => _t('নগদ টাকা দেবেন জিনিস হাতে পেয়ে', 'Pay in cash when you get the goods');
+  static String get orderDenied =>
+      _t('দোকান এর মধ্যে বন্ধ হয়েছে বা চার্জ বদলেছে। দেখে আবার চাপুন।', 'The shop has closed or the charge has changed. Check and try again.');
+
+  // ---------- অর্ডারের অবস্থা ----------
+  static String get orderWaiting => _t('দোকানের উত্তরের অপেক্ষা', 'Waiting for the shop');
+  static String get orderWaitingHint => _t('দোকান অর্ডারটা দেখে নেবে', 'The shop will check your order');
+  static String get orderCooking => _t('দোকান তৈরি করছে', 'The shop is getting it ready');
+  static String get orderSearching => _t('চালক খোঁজা হচ্ছে', 'Looking for a driver');
+  static String get orderToShop => _t('চালক দোকানে যাচ্ছেন', 'The driver is going to the shop');
+  static String get orderAtShop => _t('চালক দোকানে আছেন', 'The driver is at the shop');
+  static String get orderComing => _t('চালক জিনিস নিয়ে আসছেন', 'The driver is on the way to you');
+  static String get stepTaken => _t('দোকান অর্ডার নিয়েছে', 'Shop accepted');
+  static String get stepReady => _t('তৈরি হয়েছে', 'Ready');
+  static String get stepComing => _t('চালক জিনিস নিয়ে আসছেন', 'Driver on the way');
+  static String get stepGot => _t('হাতে পেয়েছেন', 'Received');
+  static String get orderPin => _t('হাতে পাওয়ার পিন', 'Delivery PIN');
+  static String get tellOrderPin => _t('জিনিস হাতে পেয়ে তবেই বলুন', 'Tell it only after you get the goods');
+  static String get orderLateNote =>
+      _t('দোকান নেওয়ার পর ৪৫ মিনিটেও চালক না এলে এখানে বাতিল করা যাবে', 'If no driver comes within 45 minutes, you can cancel here');
+  static String get cancelOrder => _t('অর্ডার বাতিল করুন', 'Cancel the order');
+  static String get orderArrived => _t('অর্ডার পৌঁছে গেছে', 'Order delivered');
+  static String get orderPaid => _t('মোট দিয়েছেন · নগদ', 'Total paid · Cash');
+  static String get orderRefused => _t('দোকান অর্ডারটা নিতে পারেনি', "The shop couldn't take the order");
+  static String get orderReturned =>
+      _t('আপনাকে পাওয়া যায়নি, তাই জিনিস দোকানে ফেরত গেছে', "You couldn't be reached, so the goods went back to the shop");
+  static String get orderNotReady =>
+      _t('দোকান জিনিস দিতে পারেনি, তাই অর্ডার বাতিল হয়েছে', "The shop couldn't hand over the goods, so the order was cancelled");
+  static String get callShop => _t('দোকানে কল', 'Call the shop');
+  static String get shopWord => _t('দোকান', 'Shop');
+  static String get itemsWord => _t('জিনিস', 'Items');
+
+  // ---------- দোকানদারের কাছে অর্ডার ----------
+  static String get newOrder => _t('নতুন অর্ডার', 'New order');
+  static String get takeOrder => _t('গ্রহণ করুন', 'Accept');
+  static String get refuse => _t('বাদ', 'Refuse');
+  static String get refuseAsk => _t('অর্ডারটা বাদ দেবেন?', 'Refuse this order?');
+  static String get yesRefuse => _t('হ্যাঁ, বাদ দিন', 'Yes, refuse');
+  static String get preparing => _t('তৈরি হচ্ছে', 'Getting ready');
+  static String get readyCall => _t('তৈরি, চালক ডাকুন', 'Ready, call a driver');
+  static String takeFromDriver(int n) =>
+      _t('চালকের কাছ থেকে ${taka(n)} নগদ নিয়ে জিনিস দিন', 'Take ${taka(n)} cash from the driver, then hand over the goods');
+  static String get goodsReturned => _t('চালক জিনিস ফেরত এনেছেন', 'The driver brought the goods back');
+  static String returnedAsk(int n) => _t(
+    'ক্রেতাকে না পাওয়ায় জিনিস ফেরত এলে চালককে ${taka(n)} ফেরত দিন। দিয়েছেন?',
+    'If the goods came back because the customer was not found, give ${taka(n)} back to the driver. Done?',
+  );
+  static String get yesReturned => _t('হ্যাঁ, দিয়েছি', 'Yes, I did');
+  static String priceDiffers(int n) => _t(
+    'আপনার এখনকার দামে মোট ${taka(n)}। নেওয়ার আগে ক্রেতাকে কল করে মিলিয়ে নিন।',
+    'At your current prices this is ${taka(n)}. Call the customer before accepting.',
+  );
+  static String get keepOpen =>
+      _t('অর্ডার পেতে দোকান খোলা রেখে অ্যাপটাও খুলে রাখুন', 'Keep the shop on and this app open to get orders');
+  static String get tabSales => _t('হিসাব', 'Accounts');
+  static String get salesTitle => _t('এই মাসের বিক্রি', 'Sales this month');
+  static String get noSales => _t('এই মাসে এখনো কোনো বিক্রি নেই', 'No sales this month yet');
+
+  // ---------- চালকের কাছে দোকানের অর্ডার ----------
+  static String get goingToShop => _t('দোকানে যাচ্ছেন', 'Going to the shop');
+  static String get takeFromShop => _t('দোকান থেকে জিনিস নিন', 'Collect from the shop');
+  static String get reachedShop => _t('দোকানে পৌঁছেছি', "I've reached the shop");
+  static String get gotGoods => _t('টাকা দিয়ে জিনিস নিয়েছি', 'Paid and got the goods');
+  static String get goodsGoing => _t('জিনিস নিয়ে যাচ্ছেন', 'Taking it to the customer');
+  static String get payShop => _t('দোকানে দেবেন', 'Pay the shop');
+  static String get takeFromBuyer => _t('ক্রেতার কাছ থেকে নেবেন', 'Collect from the customer');
+  static String get enterBuyerPin => _t('টাকা নিয়ে ক্রেতার পিন দিন', "Take the cash, then enter the customer's PIN");
+  static String get goodsGiven => _t('জিনিস দিয়েছি', 'Goods delivered');
+  static String get buyerMissing => _t(
+    'ক্রেতাকে না পেলে কল করুন। তবু না পেলে জিনিস দোকানে ফেরত দিয়ে টাকা ফেরত নিন, দোকান অর্ডারটা বন্ধ করবে।',
+    "If you can't find the customer, call them. If that fails, return the goods to the shop, take your money back, and the shop will close the order.",
+  );
+  static String get shopNotReady => _t('দোকান জিনিস দিতে পারেনি, বাতিল', "Shop couldn't give the goods, cancel");
+  static String shopWaitIn(String time) => _t(
+    'আরো ${digits(time)} পর "দোকান জিনিস দিতে পারেনি" দিয়ে বাতিল করা যাবে',
+    'You can cancel as "shop couldn\'t give the goods" in $time',
+  );
+  static String get orderCancelledDriver => _t('অর্ডারটা বাতিল হয়েছে', 'The order was cancelled');
+  static String get goodsReturnedDriver => _t('জিনিস দোকানে ফেরত দেওয়া হয়েছে', 'The goods were returned to the shop');
+  static String get rateBuyer => _t('ক্রেতাকে রেটিং দিন', 'Rate the customer');
+
   static String addToCart(String item) => _t('$item কার্টে যোগ করুন', 'Add $item to cart');
   static String items(int n) => _t('${digits(n)}টি আইটেম', '${digits(n)} ${n == 1 ? 'item' : 'items'}');
   static String viewCart(int n, int total) =>
@@ -404,20 +509,7 @@ class S {
   static String get total => _t('মোট', 'Total');
   static String payment(String method) => _t('পেমেন্ট: $method', 'Payment: $method');
   static String placeOrder(int total) => _t('অর্ডার করুন · ${taka(total)}', 'Place order · ${taka(total)}');
-  static String get orderPlaced => _t('অর্ডার গ্রহণ হয়েছে', 'Order placed');
-  static String get orderEta => _t('আনুমানিক ৩০ মিনিটে পৌঁছাবে', 'Arriving in about 30 min');
-  static String get stepAccepted => _t('রেস্টুরেন্ট অর্ডার নিয়েছে', 'Restaurant accepted the order');
-  static String get stepCooking => _t('খাবার তৈরি হচ্ছে', 'Food is being prepared');
-  static String get stepOnTheWay => _t('রাইডার খাবার নিয়ে আসছেন', 'Rider is on the way');
-  static String get stepDelivered => _t('পৌঁছে গেছে', 'Delivered');
   static String removeFromCart(String item) => _t('$item একটা কমান', 'Remove one $item');
-  static String get deliveryAddress => _t('ডেলিভারি ঠিকানা', 'Delivery address');
-  static String get foodWord => _t('খাবার', 'Food');
-  static String get arrivingIn => _t('আনুমানিক পৌঁছাবে', 'Arriving in about');
-  static String get thirtyMin => _t('৩০ মিনিট', '30 min');
-  static String orderInfo(int total, String pay) =>
-      _t('অর্ডার নং ১০২৪ · ${taka(total)} $pay', 'Order no. 1024 · ${taka(total)} $pay');
-  static List<String> get stepTimes => [_t('২:১০', '2:10'), _t('২:১২', '2:12'), '', ''];
 
   // ---------- চালক মোড ----------
   static String get driverMode => _t('চালক মোড', 'Driver mode');
@@ -584,6 +676,12 @@ class S {
   static String get shopGrocery => _t('মুদি দোকান', 'Grocery');
   static String get shopPharmacy => _t('ফার্মেসি', 'Pharmacy');
   static String get docShop => _t('দোকানের ছবি', 'Shop photo');
+  // ---------- লাইট / ডার্ক ----------
+  static String get lookTitle => _t('স্ক্রিনের রং', 'Appearance');
+  static String get lookLight => _t('লাইট', 'Light');
+  static String get lookDark => _t('ডার্ক', 'Dark');
+  static String get lookPhone => _t('ফোনের মতো', 'Same as phone');
+
   static String get docTrade => _t('ট্রেড লাইসেন্\u200Cস', 'Trade licence');
   static String get docDrug => _t('ড্রাগ লাইসেন্\u200Cস', 'Drug licence');
   static String get shopApplyTitle => _t('দোকানের আবেদন', 'Shop application');
@@ -599,6 +697,10 @@ class S {
       _t('খোলা আর বন্ধের সময় আলাদা দিন', 'Opening and closing times must be different');
   static String get shopDocsMissing => _t('সবগুলো ছবি দিতে হবে', 'All the photos are needed');
   static String get shopDocsPrivate => _t('লাইসেন্\u200Cসের ছবি শুধু অ্যাডমিন দেখবেন', 'Only the admin can see the licence photos');
+  static String get shopSeenBy => _t(
+    'অনুমোদনের পর দোকানের নাম, জায়গা, আপনার নাম আর ফোন নম্বর ক্রেতারা দেখতে পারবেন',
+    'After approval, customers can see the shop name, place, your name and phone number',
+  );
   static String get shopBdOnly =>
       _t('দোকান খুলতে বাংলাদেশি নম্বরের অ্যাকাউন্ট লাগবে', 'You need an account with a Bangladeshi number to open a shop');
   static String get shopWaitingTitle => _t('আবেদন জমা হয়েছে', 'Application sent');
@@ -611,8 +713,8 @@ class S {
   static String get shopClosedNow => _t('দোকান বন্ধ', 'Shop is closed');
   static String get noShopOrders => _t('এখনো কোনো অর্ডার নেই', 'No orders yet');
   static String get shopOrdersSoon => _t(
-    'ক্রেতার অর্ডার নেওয়া শিগগির চালু হবে। এখন পণ্য আর দাম বসিয়ে রাখুন।',
-    'Customer orders are coming soon. For now, add your products and prices.',
+    'ওষুধের অর্ডার নেওয়া শিগগির চালু হবে। এখন পণ্য আর দাম বসিয়ে রাখুন।',
+    'Medicine orders are coming soon. For now, add your products and prices.',
   );
   static String get myItems => _t('আমার পণ্য', 'My products');
   static String get noItems => _t('এখনো কোনো পণ্য নেই', 'No products yet');

@@ -342,6 +342,76 @@ void main() {
     });
   }
 
+  for (final (bangla, light) in [(true, false), (false, true)]) {
+    testWidgets('দোকানের অর্ডার: দোকানে টাকা, জিনিস নেওয়া, ক্রেতার পিন (${bangla ? 'বাংলা' : 'English, লাইট'})', (tester) async {
+      final (d, service) = await live(tester);
+      tester.view.physicalSize = const Size(640, 1136); // ৩২০ চওড়া
+      tester.view.devicePixelRatio = 2;
+      S.bangla = bangla;
+      d.setLook(light ? LookMode.light : LookMode.dark);
+      addTearDown(() => S.bangla = true);
+      await d.toggleOnline();
+      await settle(tester);
+      service.offerStream.add(BookedRide(
+        id: 'o1',
+        pickup: booked.pickup,
+        drop: booked.drop,
+        km: booked.km,
+        minutes: booked.minutes,
+        fare: 45,
+        riderId: 'r',
+        riderName: 'সালমা',
+        riderPhone: '01712345678',
+        order: const ShopOrder(
+          shopId: 's',
+          name: 'রহিম স্টোর',
+          phone: '01912345678',
+          goods: 400,
+          items: [OrderItem(id: 'a', name: 'চাল মিনিকেট, ৫ কেজি', price: 200, n: 2)],
+        ),
+      ));
+      await settle(tester);
+      expect(find.text(S.newOrder), findsOneWidget);
+      expect((d.fare, d.cash), (45, 445));
+      expect(find.text(taka(445)), findsOneWidget);
+      Future<void> tap(String text) async {
+        await tester.ensureVisible(find.text(text));
+        await tester.pump();
+        await tester.tap(find.text(text));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      await tap(S.accept);
+      expect(find.text(S.goingToShop), findsOneWidget);
+      await tap(S.reachedShop);
+      expect(find.byType(TextField), findsNothing); // দোকানে পিন লাগে না
+      expect(find.text(taka(400)), findsOneWidget);
+      await tap(S.gotGoods);
+      expect(find.text(S.goodsGoing), findsOneWidget);
+      expect(find.text('সালমা'), findsOneWidget);
+      await tap(S.goodsGiven);
+      expect(service.ride!.status, RideStatus.riding); // পিন ছাড়া শেষ হয় না
+      await tester.enterText(find.byType(TextField), '0000');
+      await settle(tester);
+      await tap(S.goodsGiven);
+      expect(service.ride!.status, RideStatus.riding);
+      await tester.enterText(find.byType(TextField), '4729');
+      await settle(tester); // ভুল পিনের বার্তা সরে যাক
+      await tap(S.goodsGiven);
+      expect(service.ride!.status, RideStatus.done);
+      expect(find.text(taka(445)), findsOneWidget);
+      expect(await d.finishWithRating(5), isNull);
+      await settle(tester);
+      expect(d.commissionDue, 7); // কমিশন শুধু ডেলিভারি চার্জে: ৪৫-এর ১৫%
+      d.go(DriverScreenId.history);
+      await settle(tester);
+      expect(find.textContaining(S.shopWord), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
   for (final bangla in [true, false]) {
     testWidgets('পার্সেল: রিকোয়েস্ট, টাকা নেওয়া, প্রাপককে দেওয়া (${bangla ? 'বাংলা' : 'English'})', (tester) async {
       final (d, service) = await live(tester);

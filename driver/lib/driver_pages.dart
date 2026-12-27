@@ -27,11 +27,11 @@ class _Page extends StatelessWidget {
 
 /// আসল অ্যাপে এখনো রাইড নেই, তাই নমুনা সংখ্যার বদলে সেটাই বলা
 Widget _empty(DriverState d, String title, String text) => _Page(d, title, [
-  DarkCard(padding: 20, child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, color: kSoftWhite))),
+  DarkCard(padding: 20, child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: kSoft))),
 ]);
 
-const _label = TextStyle(fontSize: 13, color: kDarkMuted);
-const _section = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white);
+TextStyle get _label => TextStyle(fontSize: 13, color: kMuted);
+TextStyle get _section => TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk);
 
 /// নমুনা রাইডের ভাড়া আর যাত্রীর রেটিং (ইতিহাস আর কমিশনের পাতায়)
 const _tripFares = [95, 120, 70, 85, 110];
@@ -99,8 +99,8 @@ class _EarningsPageState extends State<EarningsPage> {
                   height: 44,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: period == i ? kGo : kDarkCard,
-                      foregroundColor: period == i ? Colors.white : kSoftWhite,
+                      backgroundColor: period == i ? kGo : kCard,
+                      foregroundColor: period == i ? Colors.white : kSoft,
                       padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -123,7 +123,7 @@ class _EarningsPageState extends State<EarningsPage> {
             Text(S.yourIncome, style: _label),
             Text(
               taka(fare - commission),
-              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: kMint),
+              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: kAccent),
             ),
             const SizedBox(height: 12),
             _Row(S.totalFare, taka(fare)),
@@ -151,18 +151,18 @@ class _EarningsPageState extends State<EarningsPage> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Text(digits(week[i]), style: TextStyle(fontSize: 10, color: i == 6 ? kMint : kDarkMuted)),
+                          Text(digits(week[i]), style: TextStyle(fontSize: 10, color: i == 6 ? kAccent : kMuted)),
                           const SizedBox(height: 3),
                           Container(
                             height: 80 * week[i] / top,
                             margin: const EdgeInsets.symmetric(horizontal: 5),
                             decoration: BoxDecoration(
-                              color: i == 6 ? kMint : kDarkLine,
+                              color: i == 6 ? kAccent : kLine,
                               borderRadius: BorderRadius.circular(6),
                             ),
                           ),
                           const SizedBox(height: 5),
-                          Text(S.weekDays[d.live ? (day(6 - i).weekday + 1) % 7 : i], style: const TextStyle(fontSize: 11, color: kDarkMuted)),
+                          Text(S.weekDays[d.live ? (day(6 - i).weekday + 1) % 7 : i], style: TextStyle(fontSize: 11, color: kMuted)),
                         ],
                       ),
                     ),
@@ -188,11 +188,11 @@ class _Row extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 14, color: kSoftWhite)),
+            child: Text(label, style: TextStyle(fontSize: 14, color: kSoft)),
           ),
           Text(
             value,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk),
           ),
         ],
       ),
@@ -212,7 +212,7 @@ class HistoryPage extends StatelessWidget {
     final rows = d.live
         ? [
             for (final r in d.trips)
-              ('${r.parcel == null ? '' : '${S.parcel}: ${r.parcel!.what} · '}${S.dayTime(r.endedAt ?? DateTime.now())}', r.pickup.title, r.drop.title, r.fare, r.driverStars ?? 0),
+              ('${r.order != null ? '${S.shopWord} · ' : r.parcel == null ? '' : '${S.parcel}: ${r.parcel!.what} · '}${S.dayTime(r.endedAt ?? DateTime.now())}', r.pickup.title, r.drop.title, r.fare, r.driverStars ?? 0),
           ]
         : [for (final (i, (time, from, to)) in trips.indexed) (time, from, to, _tripFares[i], _tripStars[i])];
     return _Page(d, S.historyTitle, [
@@ -226,14 +226,14 @@ class HistoryPage extends StatelessWidget {
                   Expanded(child: Text(time, style: _label)),
                   Text(
                     taka(fare),
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              PlaceLine(kMint, from, round: true),
+              PlaceLine(kAccent, from, round: true),
               const SizedBox(height: 4),
-              PlaceLine(Colors.white, to, round: false),
+              PlaceLine(kInk, to, round: false),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -249,7 +249,7 @@ class HistoryPage extends StatelessWidget {
                     Icon(
                       s <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
                       size: 16,
-                      color: s <= stars ? kAmber : kDarkMuted,
+                      color: s <= stars ? kAmber : kMuted,
                     ),
                 ],
               ),
@@ -281,18 +281,18 @@ class ProfilePage extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               d.displayName,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk),
             ),
             const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: kDarkLine, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: kLine, borderRadius: BorderRadius.circular(12)),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.verified_rounded, size: 16, color: kMint),
+                  Icon(Icons.verified_rounded, size: 16, color: kAccent),
                   const SizedBox(width: 4),
-                  Text(S.approvedByAdmin, style: const TextStyle(fontSize: 13, color: kMint)),
+                  Text(S.approvedByAdmin, style: TextStyle(fontSize: 13, color: kAccent)),
                 ],
               ),
             ),
@@ -313,17 +313,17 @@ class ProfilePage extends StatelessWidget {
       DarkCard(
         child: Row(
           children: [
-            const Icon(Icons.two_wheeler, color: kMint, size: 30),
+            Icon(Icons.two_wheeler, color: kAccent, size: 30),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(S.bikeWord, style: _label),
-                  Text(d.live ? d.record.model : S.bikeModel, style: const TextStyle(fontSize: 15, color: Colors.white)),
+                  Text(d.live ? d.record.model : S.bikeModel, style: TextStyle(fontSize: 15, color: kInk)),
                   Text(
                     d.live ? d.record.plate : S.bikePlate,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk),
                   ),
                 ],
               ),
@@ -340,14 +340,14 @@ class ProfilePage extends StatelessWidget {
         DarkCard(
           child: Row(
             children: [
-              const Icon(Icons.description_rounded, color: kDarkMuted, size: 22),
+              Icon(Icons.description_rounded, color: kMuted, size: 22),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(doc, style: const TextStyle(fontSize: 15, color: Colors.white)),
+                child: Text(doc, style: TextStyle(fontSize: 15, color: kInk)),
               ),
-              const Icon(Icons.check_circle_rounded, color: kMint, size: 18),
+              Icon(Icons.check_circle_rounded, color: kAccent, size: 18),
               const SizedBox(width: 4),
-              Text(S.docApproved, style: const TextStyle(fontSize: 13, color: kMint)),
+              Text(S.docApproved, style: TextStyle(fontSize: 13, color: kAccent)),
             ],
           ),
         ),
@@ -355,12 +355,14 @@ class ProfilePage extends StatelessWidget {
       ],
       Text(S.docsPrivateNote, style: _label),
       const SizedBox(height: 16),
+      LookPicker(mode: d.look.mode, onChoose: d.setLook),
+      const SizedBox(height: 16),
       SizedBox(
         height: 48,
         child: OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: kSoftWhite,
-            side: const BorderSide(color: kDarkLine, width: 1.5),
+            foregroundColor: kSoft,
+            side: BorderSide(color: kLine, width: 1.5),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: () => d.go(DriverScreenId.language),
@@ -373,8 +375,8 @@ class ProfilePage extends StatelessWidget {
         height: 48,
         child: OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFFFF8A80),
-            side: const BorderSide(color: kDarkLine, width: 1.5),
+            foregroundColor: kRed,
+            side: BorderSide(color: kLine, width: 1.5),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: d.logout,
@@ -397,12 +399,12 @@ class _Fact extends StatelessWidget {
       children: [
         Text(
           value,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
         ),
         Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: kDarkMuted),
+          style: TextStyle(fontSize: 12, color: kMuted),
         ),
       ],
     );
@@ -432,11 +434,11 @@ class CommissionPage extends StatelessWidget {
       const SizedBox(height: 6),
       Text(
         d.blocked ? '${S.blockedTitle}: ${S.blockedText}' : S.beforeLimit(left),
-        style: d.blocked ? const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kSoftRed) : _label,
+        style: d.blocked ? TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kRed) : _label,
       ),
       const SizedBox(height: 14),
       DarkCard(
-        child: Text(S.commissionExplain, style: const TextStyle(fontSize: 14, color: kSoftWhite, height: 1.5)),
+        child: Text(S.commissionExplain, style: TextStyle(fontSize: 14, color: kSoft, height: 1.5)),
       ),
       const SizedBox(height: 18),
 
@@ -445,10 +447,10 @@ class CommissionPage extends StatelessWidget {
       DarkCard(
         child: Row(
           children: [
-            const Icon(Icons.storefront_rounded, color: kMint),
+            Icon(Icons.storefront_rounded, color: kAccent),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(S.payAtOffice, style: const TextStyle(fontSize: 15, color: Colors.white)),
+              child: Text(S.payAtOffice, style: TextStyle(fontSize: 15, color: kInk)),
             ),
           ],
         ),
@@ -457,10 +459,10 @@ class CommissionPage extends StatelessWidget {
       DarkCard(
         child: Row(
           children: [
-            const Icon(Icons.phone_android_rounded, color: kDarkMuted),
+            Icon(Icons.phone_android_rounded, color: kMuted),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(S.payBkashSoon, style: const TextStyle(fontSize: 14, color: kDarkMuted)),
+              child: Text(S.payBkashSoon, style: TextStyle(fontSize: 14, color: kMuted)),
             ),
           ],
         ),
@@ -486,7 +488,7 @@ class CommissionPage extends StatelessWidget {
                         to,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white),
+                        style: TextStyle(color: kInk),
                       ),
                       Text('$time · ${S.fareToCommission(fare)}', style: _label),
                     ],
@@ -494,7 +496,7 @@ class CommissionPage extends StatelessWidget {
                 ),
                 Text(
                   '+ ${taka(commission)}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kAmber),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kAmberInk),
                 ),
               ],
             ),
@@ -526,7 +528,7 @@ class _NoticesPageState extends State<NoticesPage> {
         if (snap.hasError) return _empty(d, S.noticesTitle, S.newsFailed);
         final all = snap.data;
         if (all == null) {
-          return _Page(d, S.noticesTitle, const [Center(child: CircularProgressIndicator(color: kMint))]);
+          return _Page(d, S.noticesTitle, [Center(child: CircularProgressIndicator(color: kAccent))]);
         }
         if (all.isEmpty) return _empty(d, S.noticesTitle, S.noNoticesYet);
         return _list([for (final n in all) (S.dayTime(n.at ?? DateTime.now()), n.shownTitle, n.shownBody)]);
@@ -543,18 +545,18 @@ class _NoticesPageState extends State<NoticesPage> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.campaign_rounded, color: kMint, size: 20),
+                  Icon(Icons.campaign_rounded, color: kAccent, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kInk),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text(body, style: const TextStyle(fontSize: 14, color: kSoftWhite, height: 1.5)),
+              Text(body, style: TextStyle(fontSize: 14, color: kSoft, height: 1.5)),
               const SizedBox(height: 4),
               Text(date, style: _label),
             ],

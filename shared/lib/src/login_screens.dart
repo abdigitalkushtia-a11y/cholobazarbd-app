@@ -10,16 +10,15 @@ import 'ui.dart';
 
 /// লগইনের তিন ধাপ: ফোন নম্বর → টেস্ট কোড → নাম (নতুন হলে)।
 /// Sign in আর Sign up একই পথে: পুরোনো নম্বর হলে নাম না চেয়ে সোজা ঢুকে যায়।
-/// যাত্রী আর চালক দুই অ্যাপই এটা ব্যবহার করে, [dark] = চালকের গাঢ় থিম।
+/// যাত্রী আর চালক দুই অ্যাপই এটা ব্যবহার করে।
 class LoginFlow extends StatefulWidget {
-  const LoginFlow({super.key, required this.auth, required this.onDone, this.onCreated, this.dark = false, this.anyCountry = false});
+  const LoginFlow({super.key, required this.auth, required this.onDone, this.onCreated, this.anyCountry = false});
 
   final AuthService auth;
   final ValueChanged<Profile> onDone;
 
   /// নতুন অ্যাকাউন্ট খোলা হলে। না দিলে [onDone]-ই চলে।
   final ValueChanged<Profile>? onCreated;
-  final bool dark;
 
   /// সব দেশের নম্বর চলবে কি না (যাত্রীর অ্যাপ)। না হলে শুধু বাংলাদেশ।
   final bool anyCountry;
@@ -41,10 +40,10 @@ class _LoginFlowState extends State<LoginFlow> {
   String? error;
   bool busy = false;
 
-  bool get dark => widget.dark;
-  Color get ink => dark ? Colors.white : kInk;
-  Color get muted => dark ? const Color(0xFFA9B8B2) : kMuted;
-  Color get fieldBg => dark ? kDarkCard : Colors.white;
+
+  Color get ink => kInk;
+  Color get muted => kMuted;
+  Color get fieldBg => kCard;
 
   @override
   void initState() {
@@ -100,7 +99,7 @@ class _LoginFlowState extends State<LoginFlow> {
   }
 
   Future<void> _chooseCountry() async {
-    final c = await pickCountry(context, country, dark: dark);
+    final c = await pickCountry(context, country);
     if (c != null && mounted) {
       setState(() {
         country = c;
@@ -200,7 +199,7 @@ class _LoginFlowState extends State<LoginFlow> {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: kGreen, width: 2),
+          borderSide: BorderSide(color: kAccent, width: 2),
         ),
       ),
     );
@@ -208,9 +207,9 @@ class _LoginFlowState extends State<LoginFlow> {
 
   Widget _button(String label, VoidCallback onTap) {
     if (!busy) return PrimaryButton(label, onTap: onTap);
-    return const SizedBox(
+    return SizedBox(
       height: 56,
-      child: Center(child: CircularProgressIndicator(color: kGreen)),
+      child: Center(child: CircularProgressIndicator(color: kAccent)),
     );
   }
 
@@ -288,7 +287,7 @@ class _LoginFlowState extends State<LoginFlow> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Center(child: CholoBazarBDWordmark(size: 30, dark: dark)),
+            Center(child: CholoBazarBDWordmark(size: 30)),
             const SizedBox(height: 32),
             Text(title, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: ink)),
             const SizedBox(height: 6),
@@ -301,7 +300,7 @@ class _LoginFlowState extends State<LoginFlow> {
                 error!,
                 key: const Key('loginError'),
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: dark ? const Color(0xFFFF8A80) : kRed),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed),
               ),
             ],
             const SizedBox(height: 28),
@@ -309,12 +308,12 @@ class _LoginFlowState extends State<LoginFlow> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: dark ? const Color(0xFF3A3315) : const Color(0xFFFFF4D6),
+                  color: kAmberBack,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   S.testModeNote,
-                  style: TextStyle(fontSize: 13, color: dark ? const Color(0xFFFFD98A) : const Color(0xFF8A5A00)),
+                  style: TextStyle(fontSize: 13, color: kAmberInk),
                 ),
               ),
             ),
@@ -333,7 +332,7 @@ class WaitingApprovalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const muted = Color(0xFFA9B8B2);
+    final muted = kMuted;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -343,28 +342,28 @@ class WaitingApprovalScreen extends StatelessWidget {
             Container(
               width: 96,
               height: 96,
-              decoration: const BoxDecoration(color: kDarkCard, shape: BoxShape.circle),
-              child: const Icon(Icons.hourglass_top_rounded, size: 48, color: Color(0xFFFFD98A)),
+              decoration: BoxDecoration(color: kCard, shape: BoxShape.circle),
+              child: Icon(Icons.hourglass_top_rounded, size: 48, color: kAmberInk),
             ),
             const SizedBox(height: 20),
             Text(
               S.waitingTitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk),
             ),
             const SizedBox(height: 10),
-            Text(S.waitingBody, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, height: 1.5, color: muted)),
+            Text(S.waitingBody, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.5, color: muted)),
             if (profile != null) ...[
               const SizedBox(height: 20),
               CardBox(
-                color: kDarkCard,
+                color: kCard,
                 child: Column(
                   children: [
                     Text(
                       profile!.name,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
                     ),
-                    Text(digits(profile!.phoneShown), style: const TextStyle(fontSize: 15, color: muted)),
+                    Text(digits(profile!.phoneShown), style: TextStyle(fontSize: 15, color: muted)),
                   ],
                 ),
               ),
@@ -372,8 +371,8 @@ class WaitingApprovalScreen extends StatelessWidget {
             const SizedBox(height: 24),
             TextButton.icon(
               onPressed: onLogout,
-              icon: const Icon(Icons.logout, color: muted),
-              label: Text(S.logout, style: const TextStyle(fontSize: 16, color: muted)),
+              icon: Icon(Icons.logout, color: muted),
+              label: Text(S.logout, style: TextStyle(fontSize: 16, color: muted)),
             ),
           ],
         ),
@@ -395,7 +394,7 @@ void showAccountSheet(
     // ছোট ফোনে সব না আঁটলে টেনে দেখা যায়
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
+    backgroundColor: kCard,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
@@ -404,14 +403,14 @@ void showAccountSheet(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(S.account, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
+            Text(S.account, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
             const SizedBox(height: 14),
             if (profile != null)
               CardBox(
                 color: kGreenLight,
                 child: Row(
                   children: [
-                    const Icon(Icons.person_rounded, color: kGreen, size: 32),
+                    Icon(Icons.person_rounded, color: kAccent, size: 32),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -419,9 +418,9 @@ void showAccountSheet(
                         children: [
                           Text(
                             profile.name,
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                           ),
-                          Text(digits(profile.phoneShown), style: const TextStyle(fontSize: 15, color: kMuted)),
+                          Text(digits(profile.phoneShown), style: TextStyle(fontSize: 15, color: kMuted)),
                         ],
                       ),
                     ),
@@ -432,7 +431,7 @@ void showAccountSheet(
             const SizedBox(height: 16),
             PrimaryButton(
               S.logout,
-              color: kRed,
+              color: kDanger,
               onTap: () {
                 Navigator.of(ctx).pop();
                 onLogout();

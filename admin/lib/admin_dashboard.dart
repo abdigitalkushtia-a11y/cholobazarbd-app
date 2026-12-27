@@ -20,7 +20,7 @@ class NumberCard extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 170,
     child: Material(
-      color: Colors.white,
+      color: kCard,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -30,9 +30,9 @@ class NumberCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(fontSize: 14, color: kMuted)),
+              Text(label, style: TextStyle(fontSize: 14, color: kMuted)),
               FittedBox(
-                child: Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: kInk)),
+                child: Text(value, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: kInk)),
               ),
             ],
           ),
@@ -155,7 +155,7 @@ class DashboardView extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       minTileHeight: 52,
       onTap: () => open(section),
-      title: Text(label, style: const TextStyle(fontSize: 16, color: kInk)),
+      title: Text(label, style: TextStyle(fontSize: 16, color: kInk)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -163,7 +163,7 @@ class DashboardView extends StatelessWidget {
             n == null ? '—' : waiting ? '${bn(n)}$unit' : 'নেই',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: waiting ? kRed : kMuted),
           ),
-          const Icon(Icons.chevron_right, color: kMuted),
+          Icon(Icons.chevron_right, color: kMuted),
         ],
       ),
     );
@@ -191,7 +191,7 @@ class DashboardView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('আপনার অপেক্ষায়', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+              Text('আপনার অপেক্ষায়', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               _todo('নতুন চালকের আবেদন', d.pending, 'টা', 'চালক অনুমোদন'),
               _todo('নতুন দোকানের আবেদন', d.shops, 'টা', 'দোকান'),
               _todo('নতুন অভিযোগ', d.complaints, 'টা', 'অভিযোগ'),
@@ -254,9 +254,9 @@ class _ReportPageState extends State<ReportPage> {
           future: _rides,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator(color: kGreen));
+              return Center(child: CircularProgressIndicator(color: kAccent));
             }
-            if (snap.hasError) return const Panel(child: Text('রিপোর্ট আনা যায়নি', style: TextStyle(color: kRed)));
+            if (snap.hasError) return Panel(child: Text('রিপোর্ট আনা যায়নি', style: TextStyle(color: kRed)));
             return ReportView(snap.data!, days: days, full: snap.data!.length < most);
           },
         ),
@@ -283,7 +283,7 @@ class ReportView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!full)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text('রাইড অনেক বেশি, তাই শুধু শেষ ৫,০০০টার হিসাব দেখানো হচ্ছে', style: TextStyle(color: kRed)),
           ),
@@ -301,7 +301,7 @@ class ReportView extends StatelessWidget {
         Panel(
           child: Text(
             s.best == null ? 'এই সময়ে কোনো রাইড শেষ হয়নি' : 'সেরা চালক: ${s.best!.$1} · ${bn(s.best!.$2)}টা রাইড',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
           ),
         ),
         if (days > 1) ...[
@@ -310,7 +310,7 @@ class ReportView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('কোন দিন কত রাইড শেষ হয়েছে',
+                Text('কোন দিন কত রাইড শেষ হয়েছে',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -325,13 +325,13 @@ class ReportView extends StatelessWidget {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                if (days <= 7) Text(bn(n), style: const TextStyle(fontSize: 13, color: kInk)),
+                                if (days <= 7) Text(bn(n), style: TextStyle(fontSize: 13, color: kInk)),
                                 Container(
                                   height: 135.0 * n / top + 1,
                                   margin: const EdgeInsets.symmetric(horizontal: 2),
                                   constraints: const BoxConstraints(maxWidth: 48),
-                                  decoration: const BoxDecoration(
-                                    color: kGreen,
+                                  decoration: BoxDecoration(
+                                    color: kAccent,
                                     borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
                                   ),
                                 ),
@@ -345,7 +345,7 @@ class ReportView extends StatelessWidget {
                                           : (days - 1 - i) % 7 == 0
                                           ? bn('${day.day}/${day.month}')
                                           : '',
-                                      style: const TextStyle(fontSize: 12, color: kMuted),
+                                      style: TextStyle(fontSize: 12, color: kMuted),
                                     ),
                                   ),
                                 ),

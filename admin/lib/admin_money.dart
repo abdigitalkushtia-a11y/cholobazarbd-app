@@ -32,7 +32,7 @@ InputDecoration boxDecoration(String label, {String? prefix, String? suffix, Str
   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
 );
 
-const cardTitle = TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk);
+TextStyle get cardTitle => TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk);
 
 /// একজন চালকের পাওনা। ঋণাত্মক = প্রোমোর ছাড়ের জন্য চালকই পাবেন।
 class DriverDue {
@@ -151,10 +151,10 @@ class _MoneyPageState extends State<MoneyPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (failed) return const Panel(child: Text('হিসাব আনা যায়নি, পাতাটা আবার খুলুন', style: TextStyle(color: kRed)));
+    if (failed) return Panel(child: Text('হিসাব আনা যায়নি, পাতাটা আবার খুলুন', style: TextStyle(color: kRed)));
     final dues = _dues, payments = _payments, percent = _percent, limit = _limit;
     if (dues == null || payments == null || percent == null || limit == null) {
-      return const Panel(child: Center(child: CircularProgressIndicator(color: kGreen)));
+      return Panel(child: Center(child: CircularProgressIndicator(color: kAccent)));
     }
     return MoneyView(
       commission: _commission,
@@ -224,7 +224,7 @@ class MoneyView extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kRed),
+            style: FilledButton.styleFrom(backgroundColor: kDanger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('হ্যাঁ, বাতিল'),
           ),
@@ -248,26 +248,26 @@ class MoneyView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(d.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
-              Text(phoneText(d.phone), style: const TextStyle(fontSize: 14, color: kMuted)),
+              Text(d.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+              Text(phoneText(d.phone), style: TextStyle(fontSize: 14, color: kMuted)),
               if (d.due >= limit)
-                const Text('আটকে আছে', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kRed)),
+                Text('আটকে আছে', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kRed)),
             ],
           ),
         ),
         if (d.due < 0)
           Text('চালক পাবেন ${taka(-d.due)}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kGreen))
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kAccent))
         else
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(taka(d.due), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+              Text(taka(d.due), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               const SizedBox(width: 12),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: kGreen,
-                  side: const BorderSide(color: kGreen),
+                  foregroundColor: kAccent,
+                  side: BorderSide(color: kAccent),
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: () => _takeFrom(context, d),
@@ -303,9 +303,9 @@ class MoneyView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('চালকের পাওনা', style: cardTitle),
+              Text('চালকের পাওনা', style: cardTitle),
               const SizedBox(height: 4),
-              if (list.isEmpty) const Text('এখন কারো কাছে পাওনা নেই', style: TextStyle(fontSize: 16, color: kMuted)),
+              if (list.isEmpty) Text('এখন কারো কাছে পাওনা নেই', style: TextStyle(fontSize: 16, color: kMuted)),
               for (final d in list) _due(context, d),
             ],
           ),
@@ -316,7 +316,7 @@ class MoneyView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('এই মাসের জমা', style: cardTitle),
+                Text('এই মাসের জমা', style: cardTitle),
                 const SizedBox(height: 4),
                 for (final p in payments.take(50))
                   ListTile(
@@ -330,9 +330,9 @@ class MoneyView extends StatelessWidget {
                         decoration: p.undone ? TextDecoration.lineThrough : null,
                       ),
                     ),
-                    subtitle: Text(dayClock(p.at), style: const TextStyle(fontSize: 14, color: kMuted)),
+                    subtitle: Text(dayClock(p.at), style: TextStyle(fontSize: 14, color: kMuted)),
                     trailing: p.undone
-                        ? const Text('বাতিল', style: TextStyle(color: kMuted))
+                        ? Text('বাতিল', style: TextStyle(color: kMuted))
                         : TextButton(
                             style: TextButton.styleFrom(foregroundColor: kRed, minimumSize: const Size(0, 44)),
                             onPressed: () => _undoIt(context, p),
@@ -410,7 +410,7 @@ class _CommissionRulesCardState extends State<CommissionRulesCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('কমিশনের নিয়ম', style: cardTitle),
+          Text('কমিশনের নিয়ম', style: cardTitle),
           const SizedBox(height: 14),
           Wrap(
             spacing: 12,
@@ -424,7 +424,7 @@ class _CommissionRulesCardState extends State<CommissionRulesCard> {
           if (p != null)
             Text(
               'উদাহরণ: ${taka(100)} ভাড়ায় কমিশন ${taka(p)}। পাওনা সীমায় পৌঁছালে চালক নতুন রাইড পাবেন না।',
-              style: const TextStyle(fontSize: 14, height: 1.5, color: kMuted),
+              style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
             ),
           const SizedBox(height: 12),
           FilledButton(
@@ -434,7 +434,7 @@ class _CommissionRulesCardState extends State<CommissionRulesCard> {
           ),
           if (note != null) ...[
             const SizedBox(height: 10),
-            Text(note!, style: const TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
+            Text(note!, style: TextStyle(fontWeight: FontWeight.w600, color: kMuted)),
           ],
         ],
       ),
@@ -470,7 +470,7 @@ class _AmountDialogState extends State<AmountDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${d.name} · পাওনা ${taka(d.due)}', style: const TextStyle(fontSize: 16, color: kInk)),
+          Text('${d.name} · পাওনা ${taka(d.due)}', style: TextStyle(fontSize: 16, color: kInk)),
           const SizedBox(height: 12),
           TextField(
             controller: _text,

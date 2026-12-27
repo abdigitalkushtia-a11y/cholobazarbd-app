@@ -3,13 +3,14 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
 import 'booking_screens.dart';
+import 'market_screens.dart';
 import 'rider_screens.dart';
 
-const _title = TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
-const _group = TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk);
-const _muted = TextStyle(fontSize: 14, color: kMuted);
-const _strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk);
-const _error = TextStyle(fontSize: 14, color: kRed);
+TextStyle get _title => TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
+TextStyle get _group => TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk);
+TextStyle get _muted => TextStyle(fontSize: 14, color: kMuted);
+TextStyle get _strong => TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk);
+TextStyle get _error => TextStyle(fontSize: 14, color: kRed);
 
 /// নিচের দুই ট্যাব: রাইড, আর বাজার ও সেবা
 class HomeTabs extends StatelessWidget {
@@ -24,16 +25,16 @@ class HomeTabs extends StatelessWidget {
           fontFamily: kFont,
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: s.contains(WidgetState.selected) ? kGreen : kMuted,
+          color: s.contains(WidgetState.selected) ? kAccent : kMuted,
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(size: 26, color: s.contains(WidgetState.selected) ? kGreen : kMuted),
+        (s) => IconThemeData(size: 26, color: s.contains(WidgetState.selected) ? kAccent : kMuted),
       ),
     ),
     child: NavigationBar(
       height: 68,
-      backgroundColor: Colors.white,
+      backgroundColor: kCard,
       indicatorColor: kGreenLight,
       selectedIndex: app.screen == Screen.services ? 1 : 0,
       onDestinationSelected: (i) => app.go(i == 0 ? Screen.home : Screen.services),
@@ -63,7 +64,7 @@ class ServicesScreen extends StatelessWidget {
               tooltip: S.myOrders,
               style: IconButton.styleFrom(
                 backgroundColor: kGreenLight,
-                foregroundColor: kGreen,
+                foregroundColor: kAccent,
                 minimumSize: const Size(48, 48),
               ),
               onPressed: () => app.go(Screen.orders),
@@ -80,7 +81,7 @@ class ServicesScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  ServiceTile(S.parcel, Icons.inventory_2_rounded, const Color(0xFFEDE6F8), true, app.openParcel),
+                  ServiceTile(S.parcel, Icons.inventory_2_rounded, tint(0xFFEDE6F8), true, app.openParcel),
                   const Spacer(flex: 2),
                 ],
               ),
@@ -96,9 +97,9 @@ class ServicesScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Row(
                 children: [
-                  ServiceTile(S.bazar, Icons.shopping_basket_rounded, const Color(0xFFDDF1E8), false, soon, note: S.soon),
-                  ServiceTile(S.food, Icons.restaurant_rounded, const Color(0xFFFDE5E1), false, soon, note: S.soon),
-                  ServiceTile(S.medicine, Icons.medication_rounded, const Color(0xFFE3ECFA), false, soon, note: S.soon),
+                  ServiceTile(S.bazar, Icons.shopping_basket_rounded, tint(0xFFDDF1E8), true, () => app.openMarket('grocery')),
+                  ServiceTile(S.food, Icons.restaurant_rounded, tint(0xFFFDE5E1), true, () => app.openMarket('food')),
+                  ServiceTile(S.medicine, Icons.medication_rounded, tint(0xFFE3ECFA), false, soon, note: S.soon),
                 ],
               ),
             ],
@@ -157,17 +158,17 @@ class _ParcelScreenState extends State<ParcelScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 13, color: kMuted)),
+                Text(label, style: TextStyle(fontSize: 13, color: kMuted)),
                 Text(
                   place?.title ?? S.choosePlace,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: place == null ? const TextStyle(fontSize: 16, color: kGreen) : _strong,
+                  style: place == null ? TextStyle(fontSize: 16, color: kAccent) : _strong,
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: kMuted),
+          Icon(Icons.chevron_right_rounded, color: kMuted),
         ],
       ),
     ),
@@ -184,7 +185,7 @@ class _ParcelScreenState extends State<ParcelScreen> {
         keyboardType: phone ? TextInputType.phone : TextInputType.text,
         textInputAction: TextInputAction.next,
         onChanged: (s) => setState(() => save(s)),
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
@@ -219,8 +220,8 @@ class _ParcelScreenState extends State<ParcelScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _place(Icons.trip_origin, kGreen, S.from, app.pickup, true),
-                    const Divider(height: 12, color: kLine),
+                    _place(Icons.trip_origin, kAccent, S.from, app.pickup, true),
+                    Divider(height: 12, color: kLine),
                     _place(Icons.location_on, kRed, S.to, app.drop, false),
                     if (checked && (app.pickup == null || app.drop == null)) Text(S.needPlaces, style: _error),
                   ],
@@ -250,9 +251,9 @@ class _ParcelScreenState extends State<ParcelScreen> {
                               fontFamily: kFont,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: kg == app.parcelKg ? kGreen : kInk,
+                              color: kg == app.parcelKg ? kAccent : kInk,
                             ),
-                            side: BorderSide(color: kg == app.parcelKg ? kGreen : kLine),
+                            side: BorderSide(color: kg == app.parcelKg ? kAccent : kLine),
                             onSelected: (_) => setState(() => app.parcelKg = kg),
                           ),
                       ],
@@ -285,7 +286,7 @@ class _ParcelScreenState extends State<ParcelScreen> {
   }
 }
 
-/// আমার অর্ডার: নিজের সব রাইড আর পার্সেল
+/// আমার অর্ডার: নিজের সব রাইড, পার্সেল আর দোকানের অর্ডার
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen(this.app, {super.key});
   final AppState app;
@@ -298,8 +299,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
   List<BookedRide>? all;
   bool failed = false;
 
-  /// null = সব, true = শুধু পার্সেল, false = শুধু রাইড
-  bool? parcels;
+  /// null = সব
+  _Kind? only;
 
   @override
   void initState() {
@@ -325,13 +326,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: _muted),
-        Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
+        Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
       ],
     ),
   );
 
   List<Widget> _list(List<BookedRide> all) {
-    final shown = [for (final r in all) if (parcels == null || (r.parcel != null) == parcels) r];
+    final shown = [for (final r in all) if (only == null || _kindOf(r) == only) r];
     final done = shown.where((r) => r.status == RideStatus.done);
     return [
       CardBox(
@@ -346,14 +347,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
       Wrap(
         spacing: 8,
         children: [
-          for (final (v, name) in [(null, S.allWord), (false, S.tabRide), (true, S.parcel)])
+          for (final (v, name) in [
+            (null, S.allWord),
+            (_Kind.ride, S.tabRide),
+            (_Kind.parcel, S.parcel),
+            (_Kind.shop, S.shopWord),
+          ])
             ChoiceChip(
               label: Text(name),
-              selected: v == parcels,
+              selected: v == only,
               showCheckmark: false,
-              backgroundColor: Colors.white,
+              backgroundColor: kCard,
               selectedColor: kGreenLight,
-              onSelected: (_) => setState(() => parcels = v),
+              onSelected: (_) => setState(() => only = v),
             ),
         ],
       ),
@@ -385,7 +391,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           const SizedBox(height: 12),
           PrimaryButton(S.tryAgain, onTap: _load),
         ] else if (all == null)
-          const Center(child: CircularProgressIndicator(color: kGreen))
+          Center(child: CircularProgressIndicator(color: kAccent))
         else
           ..._list(all!),
       ],
@@ -393,8 +399,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 }
 
+enum _Kind { ride, parcel, shop }
+
+_Kind _kindOf(BookedRide r) => r.order != null
+    ? _Kind.shop
+    : r.parcel != null
+    ? _Kind.parcel
+    : _Kind.ride;
+
 (String, Color) _status(BookedRide r) => switch (r.status) {
-  RideStatus.done => (S.statusDone, kGreen),
+  RideStatus.done => (S.statusDone, kAccent),
   RideStatus.cancelled => (S.statusCancelled, kRed),
   _ => (S.statusRunning, kInk),
 };
@@ -408,7 +422,7 @@ class _OrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (status, color) = _status(r);
     return Material(
-      color: Colors.white,
+      color: kCard,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -416,21 +430,33 @@ class _OrderCard extends StatelessWidget {
           context: context,
           isScrollControlled: true,
           useSafeArea: true,
-          backgroundColor: Colors.white,
+          backgroundColor: kCard,
           builder: (_) => _OrderDetail(r),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              Icon(r.parcel == null ? Icons.two_wheeler : Icons.inventory_2_rounded, color: kInk, size: 28),
+              Icon(
+                switch (_kindOf(r)) {
+                  _Kind.ride => Icons.two_wheeler,
+                  _Kind.parcel => Icons.inventory_2_rounded,
+                  _Kind.shop => Icons.storefront_rounded,
+                },
+                color: kInk,
+                size: 28,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      r.parcel == null ? r.drop.title : '${r.parcel!.what} → ${r.parcel!.toName}',
+                      r.order != null
+                          ? '${r.order!.name} · ${S.items(r.order!.count)}'
+                          : r.parcel == null
+                          ? r.drop.title
+                          : '${r.parcel!.what} → ${r.parcel!.toName}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: _strong,
@@ -468,7 +494,7 @@ class _OrderDetail extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           flex: 3,
-          child: Text(b, textAlign: TextAlign.end, style: strong ? _strong : const TextStyle(fontSize: 15, color: kInk)),
+          child: Text(b, textAlign: TextAlign.end, style: strong ? _strong : TextStyle(fontSize: 15, color: kInk)),
         ),
       ],
     ),
@@ -477,7 +503,7 @@ class _OrderDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (status, color) = _status(r);
-    final p = r.parcel;
+    final p = r.parcel, o = r.order;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       child: Column(
@@ -486,7 +512,7 @@ class _OrderDetail extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(p == null ? S.tabRide : S.parcel, style: _title)),
+              Expanded(child: Text(o != null ? o.name : p == null ? S.tabRide : S.parcel, style: _title)),
               Text(status, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
             ],
           ),
@@ -499,7 +525,8 @@ class _OrderDetail extends StatelessWidget {
             _row(S.receiverWord, '${p.toName}\n${digits(p.toPhone)}'),
           ],
           if (r.driverName.isNotEmpty) _row(S.driverWord, '${r.driverName}\n${r.driverPlate}'),
-          const Divider(height: 20, color: kLine),
+          Divider(height: 20, color: kLine),
+          if (o != null) ...[OrderLines(o.items), MoneyRow(S.deliveryCharge, r.fare)],
           if (r.discount > 0) ...[
             _row(S.fareWord, taka(r.fare)),
             _row('${S.discountWord} (${r.promo})', '− ${taka(r.discount)}'),

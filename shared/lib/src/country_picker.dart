@@ -5,19 +5,18 @@ import 'strings.dart';
 import 'ui.dart';
 
 /// নিচ থেকে ওঠা দেশের তালিকা, খোঁজার ঘরসহ। না বাছলে null।
-Future<Country?> pickCountry(BuildContext context, Country current, {bool dark = false}) => showModalBottomSheet<Country>(
+Future<Country?> pickCountry(BuildContext context, Country current) => showModalBottomSheet<Country>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  backgroundColor: dark ? kDarkCard : Colors.white,
+  backgroundColor: kCard,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-  builder: (_) => _CountryList(current, dark),
+  builder: (_) => _CountryList(current),
 );
 
 class _CountryList extends StatefulWidget {
-  const _CountryList(this.current, this.dark);
+  const _CountryList(this.current);
   final Country current;
-  final bool dark;
 
   @override
   State<_CountryList> createState() => _CountryListState();
@@ -28,8 +27,8 @@ class _CountryListState extends State<_CountryList> {
 
   @override
   Widget build(BuildContext context) {
-    final ink = widget.dark ? Colors.white : kInk;
-    final muted = widget.dark ? const Color(0xFFA9B8B2) : kMuted;
+    final ink = kInk;
+    final muted = kMuted;
     final media = MediaQuery.of(context);
     return Padding(
       // কিবোর্ড উঠলে তালিকা যেন ঢাকা না পড়ে
@@ -54,7 +53,7 @@ class _CountryListState extends State<_CountryList> {
                   hintStyle: TextStyle(color: muted),
                   prefixIcon: Icon(Icons.search_rounded, color: muted),
                   filled: true,
-                  fillColor: widget.dark ? const Color(0xFF0F1F1A) : const Color(0xFFF4F6F3),
+                  fillColor: kGround,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                 ),
               ),
@@ -88,7 +87,7 @@ class _CountryListState extends State<_CountryList> {
                                 SizedBox(
                                   width: 30,
                                   child: c.iso == widget.current.iso
-                                      ? const Icon(Icons.check_rounded, color: kGreen)
+                                      ? Icon(Icons.check_rounded, color: kAccent)
                                       : null,
                                 ),
                               ],

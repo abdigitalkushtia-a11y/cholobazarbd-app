@@ -5,6 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
+import 'driver_search.dart';
+import 'shop_bell.dart';
+
 /// অ্যাপের সব স্ক্রিন
 enum Screen {
   language,
@@ -18,9 +21,10 @@ enum Screen {
   ride,
   done,
   parcel,
-  food,
+  market,
+  store,
   cart,
-  ordered,
+  order,
   notices,
   services,
   orders,
@@ -39,32 +43,15 @@ class Vehicle {
   String get eta => S.vehicleEta(etaMinutes, seats);
 }
 
-class FoodItem {
-  const FoodItem(this.nameBn, this.nameEn, this.shopBn, this.shopEn, this.price, this.tint);
-  final String nameBn;
-  final String nameEn;
-  final String shopBn;
-  final String shopEn;
-  final int price;
-  final int tint;
-
-  String get name => S.bangla ? nameBn : nameEn;
-  String get shop => S.bangla ? shopBn : shopEn;
-}
-
 const vehicles = [Vehicle('bike', 95, 3, 1), Vehicle('auto', 120, 5, 3), Vehicle('car', 220, 8, 4)];
 
 const payMethodIds = ['cash', 'bkash', 'nagad'];
 
-const foods = [
-  FoodItem('কাচ্চি বিরিয়ানি', 'Kacchi Biryani', '[রেস্টুরেন্ট ১]', '[Restaurant 1]', 280, 0xFFF6D9B8),
-  FoodItem('চিকেন বার্গার', 'Chicken Burger', '[রেস্টুরেন্ট ২]', '[Restaurant 2]', 180, 0xFFD6E6F2),
-  FoodItem('তিলের খাজা (২৫০ গ্রাম)', 'Tiler Khaja (250 g)', '[মিষ্টির দোকান]', '[Sweet shop]', 120, 0xFFF3D7DE),
-  FoodItem('মোরগ পোলাও', 'Morog Polao', '[রেস্টুরেন্ট ১]', '[Restaurant 1]', 220, 0xFFE4E9C9),
-];
-
 /// ডেমোর রাইড-শুরুর পিন। আসল অ্যাপে প্রতি রাইডে নতুন পিন তৈরি হবে।
 const demoPin = '4827';
+
+/// কত দূরের দোকান দেখাবে (মিটার, সোজা পথে)
+const marketRadius = 10000.0;
 
 /// যাত্রীর অ্যাপের অবস্থা। আসল অ্যাপে তথ্যগুলো সার্ভার থেকে আসবে।
 class AppState extends ChangeNotifier {
@@ -75,6 +62,7 @@ class AppState extends ChangeNotifier {
       rides = rides ?? DemoRideStore(),
       auth = auth ?? DemoAuthService(signedInAs: demoProfile),
       profile = auth == null ? demoProfile : profile {
+    look.apply();
     final saved = _prefs.getString(_langKey);
     if (saved == null) {
       // প্রথমবার: ভাষা বাছাইয়ের স্ক্রিন দেখাও
@@ -102,21 +90,22 @@ class AppState extends ChangeNotifier {
   String pay = 'cash';
   int rating = 0;
 
-  /// কার্ট: কোন খাবার (foods তালিকার ক্রম) কয়টা
-  final Map<int, int> cart = {};
-
-  /// শেষ অর্ডারের তথ্য (অর্ডারের অবস্থার পাতায় দেখানোর জন্য)
-  int lastOrderTotal = 0;
-  String lastOrderShop = '';
-  int lastOrderItems = 0;
-
   Timer? _timer;
 
-  int get cartItems => cart.values.fold(0, (a, b) => a + b);
-  int get cartTotal => cart.entries.fold(0, (a, e) => a + foods[e.key].price * e.value);
-  int countOf(FoodItem f) => cart[foods.indexOf(f)] ?? 0;
-
   bool get bangla => S.bangla;
+
+  /// লাইট, ডার্ক বা ফোনের মতো
+  late final look = LookStore(_prefs, LookMode.light);
+  void setLook(LookMode m) {
+    look.choose(m);
+    notifyListeners();
+  }
+
+  /// ফোনের নিজের সেটিং বদলেছে
+  void phoneLookChanged() {
+    look.apply();
+    notifyListeners();
+  }
   Vehicle get vehicle => vehicles.firstWhere((v) => v.id == vehicleId);
   String get payName => S.payName(pay);
 
@@ -182,7 +171,9 @@ class AppState extends ChangeNotifier {
           shopItems = l;
           notifyListeners();
         }, onError: fail);
+        _orderSub ??= rides.shopOrders(uid).listen(_ordersChanged, onError: fail);
       }
+      keepAwake(s?.status == ShopStatus.approved && s!.open);
       notifyListeners();
     }, onError: fail);
     notifyListeners();
@@ -191,8 +182,18 @@ class AppState extends ChangeNotifier {
   void _stopShop() {
     _shopSub?.cancel();
     _itemSub?.cancel();
+    _orderSub?.cancel();
+    _bell?.cancel();
+    for (final f in _finders.values) {
+      f.stop();
+    }
+    _finders.clear();
+    if (_shopSub != null) keepAwake(false);
     _shopSub = null;
     _itemSub = null;
+    _orderSub = null;
+    _bell = null;
+    shopOrders = null;
     shop = null;
     shopItems = null;
     shopKnown = shopFailed = false;
@@ -263,7 +264,7 @@ class AppState extends ChangeNotifier {
     shopPhotos.clear();
     await auth.signOut();
     profile = null;
-    cart.clear();
+    _stopMarket();
     _clearTrip();
     go(Screen.login);
   }
@@ -326,7 +327,11 @@ class AppState extends ChangeNotifier {
   int _quoteNo = 0;
 
   /// ম্যাপ আর খোঁজা কোন জায়গার আশেপাশে হবে
-  LatLng get around => _shopPicking ? draftPlace?.point ?? me ?? kushtiaCenter : pickup?.point ?? me ?? kushtiaCenter;
+  LatLng get around => _shopPicking
+      ? draftPlace?.point ?? me ?? kushtiaCenter
+      : _deliverPicking
+      ? deliverTo?.point ?? me ?? store?.place.point ?? kushtiaCenter
+      : pickup?.point ?? me ?? kushtiaCenter;
 
   // ---------- পার্সেল ----------
   /// এখনকার বুকিংটা পার্সেলের
@@ -336,6 +341,7 @@ class AppState extends ChangeNotifier {
 
   /// চলতি অর্ডারটা পার্সেল কি না
   bool get isParcel => ride == null ? parcelMode : ride!.parcel != null;
+  bool get isOrder => ride?.order != null;
 
   bool get parcelReady =>
       pickup != null &&
@@ -462,12 +468,11 @@ class AppState extends ChangeNotifier {
     rating = 0;
     ridePin = '';
     driverStars = null;
-    noDriver = false;
-    asked = r.tried.length;
     _loadPin(r.id);
     _rideSub = rides.watch(r.id).listen(_rideChanged, onError: (_) {});
     _rideChanged(r);
-    if (r.status == RideStatus.searching) _search();
+    // দোকানের অর্ডারে চালক খোঁজে দোকানের অ্যাপ
+    if (r.order == null && r.status == RideStatus.searching) _finder = DriverSearch(rides, r, notifyListeners);
   }
 
   // ---------- আসল রাইড (ধাপ ৫) ----------
@@ -481,12 +486,14 @@ class AppState extends ChangeNotifier {
   /// চালকের গড় তারা, null = নতুন
   double? driverStars;
 
+  DriverSearch? _finder;
+
   /// কাছে আর কোনো চালক বাকি নেই
-  bool noDriver = false;
-  bool searchTrouble = false;
+  bool get noDriver => _finder?.noDriver ?? false;
+  bool get searchTrouble => _finder?.trouble ?? false;
 
   /// কততম চালককে জিজ্ঞেস করা হচ্ছে
-  int asked = 0;
+  int get asked => _finder?.asked ?? 0;
 
   /// রাইড হঠাৎ শেষ হলে হোমে একবার দেখানোর কথা
   String? _homeNote;
@@ -496,15 +503,7 @@ class AppState extends ChangeNotifier {
     return n;
   }
 
-  int _searchNo = 0;
-  String _asking = '';
-  bool _askSeen = false;
-  Completer<void>? _answer;
   bool finishing = false;
-
-  void _answered() {
-    if (_answer != null && !_answer!.isCompleted) _answer!.complete();
-  }
 
   Future<void> _loadPin(String id) async {
     while (!_disposed && ride?.id == id) {
@@ -525,27 +524,30 @@ class AppState extends ChangeNotifier {
   void _rideChanged(BookedRide r) {
     if (_disposed || ride?.id != r.id) return;
     ride = r;
-    if (r.offerTo == _asking) {
-      _askSeen = true;
-    } else if (_askSeen) {
-      _answered(); // চালক বাদ দিয়েছেন
-    }
-    if (r.status != RideStatus.searching) _answered();
+    _finder?.update(r);
+    final order = r.order != null;
     final Screen to;
     switch (r.status) {
+      case RideStatus.placed || RideStatus.cooking:
+        to = Screen.order;
+      case RideStatus.searching when order:
+        to = Screen.order;
       case RideStatus.searching:
         to = Screen.search;
       case RideStatus.accepted || RideStatus.arrived:
         _followDriver(r);
-        to = Screen.track;
+        to = order ? Screen.order : Screen.track;
       case RideStatus.riding:
         _followDriver(r);
-        to = Screen.ride;
+        to = order ? Screen.order : Screen.ride;
       case RideStatus.done:
         _endTrip();
         to = Screen.done;
       case RideStatus.cancelled:
         _homeNote = switch (r.cancelledBy) {
+          'noShow' when order => S.orderNotReady,
+          'shop' => S.orderRefused,
+          'returned' => S.orderReturned,
           'noShow' => S.noShowForRider,
           'admin' => S.closedByAdmin,
           _ => null,
@@ -572,8 +574,8 @@ class AppState extends ChangeNotifier {
 
   /// শোনা আর খোঁজা বন্ধ
   void _endTrip() {
-    _searchNo++;
-    _answered();
+    _finder?.stop();
+    _finder = null;
     _rideSub?.cancel();
     _spotSub?.cancel();
     _rideSub = null;
@@ -581,75 +583,281 @@ class AppState extends ChangeNotifier {
     driverAt = null;
   }
 
-  /// কাছের চালকদের একে একে জিজ্ঞেস করা, প্রত্যেকে ১৫ সেকেন্ড পান।
-  /// ফ্রি ব্যবস্থায় এই কাজ যাত্রীর অ্যাপ করে; সবার জন্য ছাড়ার আগে সার্ভারে যাবে।
-  Future<void> _search() async {
-    final no = ++_searchNo;
-    bool on() => !_disposed && no == _searchNo && ride?.status == RideStatus.searching;
-    noDriver = false;
-    searchTrouble = false;
-    var tried = [...ride!.tried];
-    _asking = '';
-    _askSeen = false;
-    while (on()) {
-      try {
-        final near = await rides.nearby();
-        if (!on()) return;
-        final from = ride!.pickup.point;
-        final left = [
-          for (final e in near.entries)
-            if (!tried.contains(e.key) && e.key != ride!.riderId)
-              (e.key, metersBetween(from, e.value)),
-        ]..removeWhere((e) => e.$2 > searchRadius);
-        left.sort((a, b) => a.$2.compareTo(b.$2));
-        if (left.isEmpty || tried.length >= 30) {
-          noDriver = true;
-          notifyListeners();
-          return;
-        }
-        final next = [...tried, left.first.$1];
-        _asking = left.first.$1;
-        _askSeen = false;
-        final answer = _answer = Completer<void>();
-        await rides.offer(ride!.id, _asking, next);
-        if (!on()) return;
-        tried = next;
-        asked = tried.length;
-        searchTrouble = false;
-        notifyListeners();
-        // ১৫ সেকেন্ড, নেটের দেরির জন্য একটু বেশি। আগে বাদ দিলে সাথে সাথে পরের জন।
-        final limit = Timer(offerWait, () {
-          if (!answer.isCompleted) answer.complete();
-        });
-        await answer.future;
-        limit.cancel();
-      } catch (_) {
-        if (!on()) return;
-        searchTrouble = true;
-        notifyListeners();
-        await Future<void>.delayed(const Duration(seconds: 5));
+  /// "আবার খুঁজুন": সবাইকে নতুন করে জিজ্ঞেস
+  Future<String?> searchAgain() async => _finder?.again();
+
+  // ---------- দোকান থেকে কেনা ----------
+  /// 'food' বা 'grocery'
+  String marketKind = 'food';
+
+  /// null = এখনো আসেনি
+  List<Shop>? market;
+  bool marketFailed = false;
+  StreamSubscription<List<Shop>>? _marketSub;
+
+  /// খোলা দোকান আর তার পণ্য
+  Shop? store;
+  List<ShopItem>? storeItems;
+  StreamSubscription<List<ShopItem>>? _storeSub;
+
+  /// কার্ট এক দোকানের, কারণ এক চালক এক দোকান থেকেই আনেন
+  String cartShop = '';
+  final Map<String, OrderItem> cart = {};
+  int get cartCount => cart.values.fold(0, (a, i) => a + i.n);
+  int get cartTotal => cart.values.fold(0, (a, i) => a + i.total);
+  bool get cartHere => store != null && cartShop == store!.id && cart.isNotEmpty;
+  int countOf(String item) => cartHere ? cart[item]?.n ?? 0 : 0;
+
+  /// কোথায় পৌঁছাবে। নিজে না বাছলে এখনকার জায়গা।
+  Place? _deliverTo;
+  Place? get deliverTo => _deliverTo ?? pickup;
+  bool _deliverPicking = false;
+  bool get pickingDelivery => _deliverPicking;
+
+  RouteInfo? orderRoute;
+  FareQuote? orderQuote;
+  ShopRules shopRules = const ShopRules();
+  bool orderQuoting = false;
+  String? orderProblem;
+  int _orderQuoteNo = 0;
+
+  double? metersToShop(Shop s) {
+    final from = deliverTo?.point ?? me;
+    return from == null ? null : metersBetween(from, s.place.point);
+  }
+
+  void openMarket(String kind) {
+    marketKind = kind;
+    market = null;
+    watchMarket();
+    go(Screen.market);
+    if (pickup == null) locate();
+  }
+
+  void watchMarket() {
+    _marketSub?.cancel();
+    marketFailed = false;
+    _marketSub = shops.list(marketKind).listen((l) {
+      market = [for (final s in l) if (s.id != profile?.uid) s];
+      // খোলা দোকানটা এর মধ্যে বন্ধ হলে সেটাও দেখা যায়
+      if (store != null) store = market!.where((s) => s.id == store!.id).firstOrNull ?? store;
+      notifyListeners();
+    }, onError: (Object _) {
+      marketFailed = true;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void openStore(Shop s) {
+    store = s;
+    storeItems = null;
+    watchStore();
+    go(Screen.store);
+  }
+
+  void watchStore() {
+    _storeSub?.cancel();
+    marketFailed = false;
+    _storeSub = shops.items(store!.id).listen((l) {
+      storeItems = l;
+      if (cartShop == store?.id) {
+        // দাম বদলালে কার্টেও বদলায়, শেষ হলে বা মুছলে কার্ট থেকে যায়
+        final now = {for (final i in l) if (i.on) i.id: i};
+        cart.removeWhere((id, _) => !now.containsKey(id));
+        cart.updateAll((id, o) => OrderItem(id: id, name: now[id]!.name, price: now[id]!.price, n: o.n));
+        if (cart.isEmpty && screen == Screen.cart) screen = Screen.store;
       }
+      notifyListeners();
+    }, onError: (Object _) {
+      marketFailed = true;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void _stopMarket() {
+    _marketSub?.cancel();
+    _storeSub?.cancel();
+    _marketSub = null;
+    _storeSub = null;
+    market = null;
+    store = null;
+    storeItems = null;
+    cart.clear();
+    _deliverTo = null;
+    _deliverPicking = false;
+    orderRoute = null;
+    orderQuote = null;
+    orderProblem = null;
+    _orderQuoteNo++;
+  }
+
+  /// কার্টে একটা বাড়ানো। কিছু জানানোর থাকলে বার্তা ফেরত দেয়।
+  String? addItem(ShopItem i) {
+    String? note;
+    if (cartShop != store!.id) {
+      if (cart.isNotEmpty) note = S.cartReplaced;
+      cart.clear();
+      cartShop = store!.id;
+    }
+    final n = cart[i.id]?.n ?? 0;
+    if (n >= 99 || (n == 0 && cart.length >= 30)) return S.cartFull;
+    cart[i.id] = OrderItem(id: i.id, name: i.name, price: i.price, n: n + 1);
+    notifyListeners();
+    return note;
+  }
+
+  void removeItem(String id) {
+    final o = cart[id];
+    if (o == null) return;
+    o.n <= 1 ? cart.remove(id) : cart[id] = OrderItem(id: id, name: o.name, price: o.price, n: o.n - 1);
+    // কার্ট খালি হলে কার্টের পাতা থেকে দোকানে ফেরো
+    if (cart.isEmpty && screen == Screen.cart) return go(Screen.store);
+    notifyListeners();
+  }
+
+  void openCart() {
+    go(Screen.cart);
+    quoteOrder();
+  }
+
+  void pickDelivery() {
+    _deliverPicking = true;
+    go(Screen.pickOnMap);
+  }
+
+  /// দোকান থেকে ক্রেতা পর্যন্ত রুট আর ডেলিভারি চার্জ
+  Future<void> quoteOrder() async {
+    final no = ++_orderQuoteNo;
+    orderRoute = null;
+    orderQuote = null;
+    orderProblem = null;
+    orderQuoting = true;
+    notifyListeners();
+    if (deliverTo == null) await locate();
+    if (no != _orderQuoteNo || _disposed) return;
+    final a = store?.place, b = deliverTo;
+    if (a == null || b == null) {
+      orderProblem = S.needDelivery;
+    } else if (metersBetween(a.point, b.point) > marketRadius) {
+      orderProblem = S.shopTooFar;
+    } else {
+      try {
+        final rules = await rides.shopRules(), rates = await rides.rates();
+        final r = await geo.route(a.point, b.point);
+        if (no != _orderQuoteNo) return;
+        shopRules = rules;
+        orderRoute = r;
+        orderQuote = rates.quote(r);
+        if (!rules.on) orderProblem = S.ordersOff;
+      } catch (_) {
+        if (no != _orderQuoteNo) return;
+        orderProblem = S.routeFailed;
+      }
+    }
+    orderQuoting = false;
+    notifyListeners();
+  }
+
+  /// অর্ডার করার আগে শেষ বাধা, না থাকলে null
+  String? get orderStop {
+    final s = store;
+    if (s == null) return null;
+    if (!s.openAt(DateTime.now())) return S.shopNowClosed;
+    if (cartTotal > shopRules.limit) return S.overLimit(shopRules.limit);
+    return orderProblem;
+  }
+
+  Future<void> placeOrder() async {
+    final p = profile, s = store, b = deliverTo, r = orderRoute, q = orderQuote;
+    if (booking || p == null || s == null || b == null || r == null || q == null || !cartHere || orderStop != null) return;
+    booking = true;
+    bookError = null;
+    notifyListeners();
+    try {
+      final old = await rides.active(p);
+      if (old != null) {
+        _showRide(old);
+        return;
+      }
+      final rider = p.name.isEmpty ? (await auth.restore() ?? p) : p;
+      profile = rider;
+      final booked = await rides.book(
+        rider,
+        Place(s.place.point, s.name),
+        b,
+        r,
+        q,
+        order: ShopOrder(shopId: s.id, name: s.name, phone: s.phone, items: [...cart.values], goods: cartTotal),
+      );
+      cart.clear();
+      pay = 'cash';
+      rides.live ? _showRide(booked) : _demoOrder(booked);
+    } on FareChanged {
+      // দোকান এর মধ্যে বন্ধ, বা চার্জ, সীমা বদলেছে
+      await quoteOrder();
+      bookError = S.orderDenied;
+    } catch (_) {
+      bookError = S.bookFailed;
+    } finally {
+      booking = false;
+      notifyListeners();
     }
   }
 
-  /// "আবার খুঁজুন": সবাইকে নতুন করে জিজ্ঞেস
-  Future<String?> searchAgain() async {
-    final r = ride;
-    if (r == null || !noDriver) return null;
-    noDriver = false;
-    asked = 0;
-    notifyListeners();
-    try {
-      await rides.offer(r.id, '', const []);
-    } catch (_) {
-      noDriver = true;
-      notifyListeners();
-      return S.actionFailed;
+  /// সার্ভার ছাড়া ডেমোতে অর্ডারের ধাপগুলো নিজে থেকে এগোয়
+  void _demoOrder(BookedRide r) {
+    rating = 0;
+    ride = r;
+    go(Screen.order);
+    final steps = [RideStatus.cooking, RideStatus.searching, RideStatus.accepted, RideStatus.riding, RideStatus.done];
+    _timer = Timer.periodic(const Duration(seconds: 4), (t) {
+      if (ride?.id != r.id || screen != Screen.order) return t.cancel();
+      final next = steps.removeAt(0);
+      ride = ride!.copyWith(status: next);
+      next == RideStatus.done ? go(Screen.done) : notifyListeners();
+    });
+  }
+
+  // ---------- দোকানদারের কাছে অর্ডার ----------
+  /// চলতি অর্ডার, null = এখনো আসেনি
+  List<BookedRide>? shopOrders;
+  StreamSubscription<List<BookedRide>>? _orderSub;
+  final _finders = <String, DriverSearch>{};
+  Timer? _bell;
+  int get newOrders => shopOrders?.where((r) => r.status == RideStatus.placed).length ?? 0;
+  DriverSearch? finderOf(String id) => _finders[id];
+
+  void _ordersChanged(List<BookedRide> l) {
+    if (_disposed) return;
+    final before = newOrders;
+    shopOrders = l;
+    for (final r in l) {
+      if (r.status == RideStatus.searching) {
+        _finders[r.id]?.update(r);
+        _finders[r.id] ??= DriverSearch(
+          rides,
+          r,
+          notifyListeners,
+          others: () => {for (final f in _finders.values) if (f.ride.id != r.id && f.asking.isNotEmpty) f.asking},
+        );
+      }
     }
-    if (ride?.id != r.id || ride!.status != RideStatus.searching) return null;
-    ride = ride!.copyWith(offerTo: '', tried: const []);
-    _search();
-    return null;
+    _finders.removeWhere((id, f) {
+      if (l.any((r) => r.id == id && r.status == RideStatus.searching)) return false;
+      f.stop();
+      return true;
+    });
+    // উত্তর না দেওয়া পর্যন্ত ২০ সেকেন্ড পরপর বাজে
+    if (newOrders > before) ringShop();
+    if (newOrders == 0) {
+      _bell?.cancel();
+      _bell = null;
+    } else {
+      _bell ??= Timer.periodic(const Duration(seconds: 20), (_) => ringShop());
+    }
+    notifyListeners();
   }
 
   /// রাইড শেষের পাতা থেকে হোমে। তারা দিলে জমা হয়।
@@ -716,6 +924,8 @@ class AppState extends ChangeNotifier {
     }
     locating = false;
     notifyListeners();
+    // কার্ট খোলার পর জায়গা জানা গেলে তখন চার্জ হিসাব
+    if (screen == Screen.cart && !orderQuoting && orderQuote == null && deliverTo != null) quoteOrder();
   }
 
   /// লোকেশনের বার্তায় চাপলে: আটকানো থাকলে সেটিং খোলে, নইলে আবার চেষ্টা
@@ -751,6 +961,11 @@ class AppState extends ChangeNotifier {
       _shopPicking = false;
       saveShopDraft('place', '${p.point.latitude}|${p.point.longitude}|${p.title}');
       return go(Screen.shop);
+    }
+    if (_deliverPicking) {
+      _deliverPicking = false;
+      _deliverTo = p;
+      return openCart();
     }
     if (choosingPickup) {
       pickup = p;
@@ -867,13 +1082,20 @@ class AppState extends ChangeNotifier {
   /// ফোনের ব্যাক বাটন
   void back() {
     // আসল রাইডের মাঝে ব্যাক কাজ করে না, আগে বাতিল করতে হবে
-    if (waitingLive && const [Screen.search, Screen.track, Screen.ride].contains(screen)) return;
+    if (waitingLive && const [Screen.search, Screen.track, Screen.ride, Screen.order].contains(screen)) return;
     if (screen == Screen.done) return _leaveRide();
     if (_shopPicking) {
       _shopPicking = false;
       return go(Screen.shop);
     }
+    if (_deliverPicking) {
+      _deliverPicking = false;
+      return go(Screen.cart);
+    }
     go(switch (screen) {
+      Screen.market || Screen.orders => Screen.services,
+      Screen.store => Screen.market,
+      Screen.cart => Screen.store,
       Screen.pickOnMap => Screen.destination,
       Screen.fare || Screen.destination when parcelMode => Screen.parcel,
       Screen.fare => Screen.destination,
@@ -908,38 +1130,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addFood(FoodItem f) {
-    final i = foods.indexOf(f);
-    cart[i] = (cart[i] ?? 0) + 1;
-    notifyListeners();
-  }
-
-  void removeFood(FoodItem f) {
-    final i = foods.indexOf(f);
-    final n = (cart[i] ?? 0) - 1;
-    if (n <= 0) {
-      cart.remove(i);
-    } else {
-      cart[i] = n;
-    }
-    // কার্ট খালি হলে কার্টের পাতা থেকে খাবারের তালিকায় ফেরো
-    if (cart.isEmpty && screen == Screen.cart) screen = Screen.food;
-    notifyListeners();
-  }
-
-  void placeOrder(int total) {
-    lastOrderTotal = total;
-    lastOrderItems = cartItems;
-    lastOrderShop = cart.isEmpty ? '' : foods[cart.keys.first].shop;
-    cart.clear();
-    go(Screen.ordered);
-  }
-
   @override
   void dispose() {
     _disposed = true;
     _endTrip();
     _stopShop();
+    _stopMarket();
     _timer?.cancel();
     super.dispose();
   }
