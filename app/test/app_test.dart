@@ -967,6 +967,146 @@ void main() {
     });
   }
 
+  for (final (bangla, dark) in [(true, false), (false, true)]) {
+    testWidgets('লিস্ট দিয়ে বাজার: লিস্ট, জায়গা, চার্জ, কেনা, বিল, শেষ (${bangla ? 'বাংলা' : 'English, ডার্ক'})', (tester) async {
+      final rides = DemoRideStore(live: true)..drivers = {'d1': const LatLng(23.905, 89.12)};
+      final app = await startWith(tester, rides: rides);
+      await small(tester);
+      app.setLanguage(bangla);
+      app.setLook(dark ? LookMode.dark : LookMode.light);
+      addTearDown(() {
+        S.bangla = true;
+        Look.dark = false;
+      });
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await settle(tester);
+        await tester.tap(f);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> write(String key, String text) async {
+        await tester.ensureVisible(find.byKey(Key(key)));
+        await tester.enterText(find.byKey(Key(key)), text);
+        await settle(tester);
+      }
+
+      app.go(Screen.services);
+      await settle(tester);
+      await tap(find.text(S.food));
+      expect(find.text(S.listBazar), findsNothing); // শুধু বাজারের পাতায়
+      app.back();
+      await settle(tester);
+      await tap(find.text(S.bazar));
+      await tap(find.text(S.listBazar));
+      expect(app.screen, Screen.errand);
+      await tap(find.text(S.next));
+      expect(find.text(S.needItems), findsOneWidget);
+      await write('item0', 'আলু');
+      await write('qty0', '২ কেজি');
+      await tap(find.text(S.addAnother));
+      await write('item1', 'ভুল জিনিস');
+      await tap(find.text(S.addAnother));
+      await write('item2', 'রুই মাছ');
+      await tap(find.byTooltip(S.removeItem).at(1));
+      expect(app.errandItems.map((i) => i.line), ['আলু, ২ কেজি', 'রুই মাছ']);
+      await tap(find.text(S.next));
+      expect(find.text(S.needLimit), findsOneWidget);
+      await write('limit', '১৫০০');
+      expect(find.text(S.limitTooHigh(1000)), findsOneWidget);
+      await write('limit', '৭০০');
+      await tap(find.text(S.next));
+      expect(app.screen, Screen.errandSend);
+      expect(find.text(S.needMarket), findsOneWidget);
+      expect(find.text(S.sendToBazar), findsNothing);
+
+      // ফিরে গেলে লিস্ট থাকে
+      app.back();
+      await settle(tester);
+      expect(find.text('রুই মাছ'), findsOneWidget);
+      await tap(find.text(S.next));
+
+      await tap(find.text(S.whichMarket));
+      expect(app.screen, Screen.destination);
+      expect(find.byKey(const Key('placeField')), findsOneWidget);
+      await tap(find.text(S.pickOnMap));
+      expect(find.text(S.whichMarket), findsOneWidget);
+      await tap(find.text(S.confirmPlace));
+      expect(app.screen, Screen.errandSend);
+      expect((app.errandFrom != null, app.drop), (true, null)); // রাইডের গন্তব্যে মেশে না
+      await tap(find.text(S.deliverHere));
+      app.back();
+      await settle(tester);
+      expect(app.screen, Screen.errandSend);
+      expect(find.text(taka(65)), findsOneWidget);
+      expect(find.text(taka(30)), findsOneWidget);
+      expect(find.text(taka(700 + 95)), findsOneWidget);
+
+      // পাঠানোর আগে অ্যাডমিন সেবা বন্ধ করলে
+      rides.errands = const ErrandRules(on: false);
+      await app.quoteErrand();
+      await settle(tester);
+      expect(find.text(S.listOff), findsOneWidget);
+      expect(find.text(S.sendToBazar), findsNothing);
+      rides.errands = const ErrandRules();
+      await app.quoteErrand();
+      await settle(tester);
+
+      await tap(find.text(S.sendToBazar));
+      expect(app.screen, Screen.search);
+      expect(rides.offers, isNotEmpty); // যাত্রীর অ্যাপই চালক খোঁজে
+      expect(find.text(S.listBazar), findsOneWidget);
+      var r = rides.current!;
+      expect((r.fare, r.toPay, r.errand!.limit, r.errand!.fee, r.buyerCanCancel), (95, 95, 700, 30, true));
+      rides.change(r.copyWith(status: RideStatus.accepted, driverId: 'a', driverName: 'জামাল', driverPhone: '01812345678', driverPlate: 'কুষ্টিয়া-হ ১২-৩৪৫৬'));
+      await settle(tester);
+      expect(app.screen, Screen.errandTrip);
+      expect(find.text(S.toMarket), findsOneWidget);
+      expect(find.text(digits('4827')), findsOneWidget);
+      await tester.scrollUntilVisible(find.text(S.cancelList), 200, scrollable: find.byType(Scrollable).last);
+      rides.change(rides.current!.copyWith(status: RideStatus.arrived));
+      await settle(tester);
+      expect(find.text(S.cancelList), findsNothing); // কেনা শুরু, আর বাতিল নয়
+      expect(find.text(S.listCannotCancel), findsOneWidget);
+      app.back();
+      expect(app.screen, Screen.errandTrip);
+      r = rides.current!;
+      rides.change(r.copyWith(status: RideStatus.riding, errand: r.errand!.withBill([60, 0])));
+      await settle(tester);
+      await tester.scrollUntilVisible(find.text(S.seePhoto), 200, scrollable: find.byType(Scrollable).last);
+      expect(find.text(S.notFound), findsOneWidget);
+      expect(find.text(taka(60 + 95)), findsOneWidget);
+      await tap(find.text(S.seePhoto));
+      expect(find.text(S.noPhoto), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await settle(tester);
+      rides.change(rides.current!.copyWith(status: RideStatus.done));
+      await settle(tester);
+      expect(app.screen, Screen.done);
+      expect(find.text(S.listArrived), findsOneWidget);
+      expect(find.text(taka(155)), findsOneWidget);
+      rides.past = [rides.current!];
+      expect(await app.finishRide(), isNull);
+      expect((app.errandItems.length, app.errandLimit), (0, ''));
+      app.go(Screen.orders);
+      await settle(tester);
+      await tap(find.text(S.bazar));
+      await tap(find.text('আলু, রুই মাছ'));
+      expect(find.text('আলু, ২ কেজি'), findsOneWidget);
+      expect(find.text(S.errandFee), findsOneWidget);
+    });
+  }
+
+  test('বাজারের লিস্ট: সার্ভারের তথ্য পড়া, উল্টোপাল্টা হলেও আটকায় না', () {
+    const e = Errand(items: [ErrandItem('আলু', '২ কেজি'), ErrandItem('মাছ', '')], limit: 500, fee: 30);
+    final back = Errand.from({'errand': e.toMap(), 'bill': [60, 0], 'goods': 60})!;
+    expect((back.items.first.line, back.items.last.line, back.limit, back.fee, back.goods, back.priceOf(1)), ('আলু, ২ কেজি', 'মাছ', 500, 30, 60, 0));
+    expect(Errand.from({}), isNull);
+    final odd = Errand.from({'errand': {'items': ['x', {'name': 5}], 'limit': 'y'}, 'bill': 3})!;
+    expect((odd.items.length, odd.limit, odd.bought, odd.priceOf(7)), (2, 0, false, 0));
+  });
+
   testWidgets('দোকান অর্ডার বাদ দিলে হোমে কারণ দেখায়', (tester) async {
     final rides = DemoRideStore(live: true);
     final app = await startWith(tester, rides: rides);

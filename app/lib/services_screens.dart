@@ -3,6 +3,7 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
 import 'booking_screens.dart';
+import 'errand_screens.dart';
 import 'market_screens.dart';
 import 'rider_screens.dart';
 
@@ -352,6 +353,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             (_Kind.ride, S.tabRide),
             (_Kind.parcel, S.parcel),
             (_Kind.shop, S.shopWord),
+            (_Kind.errand, S.bazar),
           ])
             ChoiceChip(
               label: Text(name),
@@ -369,7 +371,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           padding: const EdgeInsets.all(24),
           child: Text(S.noOrders, textAlign: TextAlign.center, style: _muted),
         ),
-      for (final r in shown) ...[_OrderCard(r), const SizedBox(height: 10)],
+      for (final r in shown) ...[_OrderCard(r, widget.app.rides), const SizedBox(height: 10)],
     ];
   }
 
@@ -399,9 +401,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 }
 
-enum _Kind { ride, parcel, shop }
+enum _Kind { ride, parcel, shop, errand }
 
-_Kind _kindOf(BookedRide r) => r.order != null
+_Kind _kindOf(BookedRide r) => r.errand != null
+    ? _Kind.errand
+    : r.order != null
     ? _Kind.shop
     : r.parcel != null
     ? _Kind.parcel
@@ -415,8 +419,9 @@ _Kind _kindOf(BookedRide r) => r.order != null
 
 /// একটা অর্ডার, চাপলে পুরো হিসাব
 class _OrderCard extends StatelessWidget {
-  const _OrderCard(this.r);
+  const _OrderCard(this.r, this.rides);
   final BookedRide r;
+  final RideStore rides;
 
   @override
   Widget build(BuildContext context) {
@@ -431,7 +436,7 @@ class _OrderCard extends StatelessWidget {
           isScrollControlled: true,
           useSafeArea: true,
           backgroundColor: kCard,
-          builder: (_) => _OrderDetail(r),
+          builder: (_) => _OrderDetail(r, rides),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -442,6 +447,7 @@ class _OrderCard extends StatelessWidget {
                   _Kind.ride => Icons.two_wheeler,
                   _Kind.parcel => Icons.inventory_2_rounded,
                   _Kind.shop => Icons.storefront_rounded,
+                  _Kind.errand => Icons.shopping_basket_rounded,
                 },
                 color: kInk,
                 size: 28,
@@ -452,7 +458,9 @@ class _OrderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      r.order != null
+                      r.errand != null
+                          ? r.errand!.items.map((i) => i.name).join(', ')
+                          : r.order != null
                           ? '${r.order!.name} · ${S.items(r.order!.count)}'
                           : r.parcel == null
                           ? r.drop.title
@@ -482,8 +490,9 @@ class _OrderCard extends StatelessWidget {
 }
 
 class _OrderDetail extends StatelessWidget {
-  const _OrderDetail(this.r);
+  const _OrderDetail(this.r, this.rides);
   final BookedRide r;
+  final RideStore rides;
 
   Widget _row(String a, String b, {bool strong = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -512,7 +521,7 @@ class _OrderDetail extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(o != null ? o.name : p == null ? S.tabRide : S.parcel, style: _title)),
+              Expanded(child: Text(r.errand != null ? S.listBazar : o != null ? o.name : p == null ? S.tabRide : S.parcel, style: _title)),
               Text(status, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
             ],
           ),
@@ -526,6 +535,11 @@ class _OrderDetail extends StatelessWidget {
           ],
           if (r.driverName.isNotEmpty) _row(S.driverWord, '${r.driverName}\n${r.driverPlate}'),
           Divider(height: 20, color: kLine),
+          if (r.errand case final e?) ...[
+            ErrandLines(e),
+            ErrandCharges(r),
+            if (e.bought) BillPhotoButton(rides, r.id),
+          ],
           if (o != null) ...[OrderLines(o.items), MoneyRow(S.deliveryCharge, r.fare)],
           if (r.discount > 0) ...[
             _row(S.fareWord, taka(r.fare)),

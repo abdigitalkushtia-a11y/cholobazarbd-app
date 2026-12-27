@@ -5,6 +5,7 @@ import 'admin_data.dart';
 import 'admin_ride_page.dart';
 import 'colors.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // ধাপ ৩: বাইকের ভাড়ার রেট আর রাইডের তালিকা।
 
@@ -55,7 +56,7 @@ class _FareRateCardState extends State<FareRateCard> {
         _km.text = '${d['bikePerKm']}';
         _min.text = '${d['bikePerMin']}';
       } else {
-        note = 'এখন শুরুর রেট চলছে। বদলাতে চাইলে লিখে "রেট রাখুন" চাপুন।';
+        note = t('এখন শুরুর রেট চলছে। বদলাতে চাইলে লিখে "রেট রাখুন" চাপুন।', 'The starting rates are in use. To change them, type and press "Save rates".');
       }
     } catch (_) {
       loadFailed = true;
@@ -74,7 +75,7 @@ class _FareRateCardState extends State<FareRateCard> {
   Future<void> _save() async {
     final b = parseRate(_base.text), k = parseRate(_km.text), m = parseRate(_min.text);
     if (b == null || k == null || m == null) {
-      setState(() => note = 'তিনটা ঘরেই ০ থেকে ১০০০-এর মধ্যে ইংরেজি সংখ্যা দিন');
+      setState(() => note = t('তিনটা ঘরেই ০ থেকে ১০০০-এর মধ্যে ইংরেজি সংখ্যা দিন', 'Enter numbers from 0 to 1000 in all three boxes'));
       return;
     }
     setState(() {
@@ -88,9 +89,9 @@ class _FareRateCardState extends State<FareRateCard> {
         'bikePerMin': m,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      note = 'নতুন রেট চালু হয়েছে ✓';
+      note = t('নতুন রেট চালু হয়েছে ✓', 'New rates are on ✓');
     } catch (e) {
-      note = 'রাখা যায়নি: $e';
+      note = t('রাখা যায়নি: $e', 'Could not save: $e');
     }
     if (mounted) setState(() => busy = false);
   }
@@ -117,8 +118,8 @@ class _FareRateCardState extends State<FareRateCard> {
     if (loadFailed) {
       return Panel(
         child: Row(children: [
-          Expanded(child: Text('রেট পড়া যায়নি', style: TextStyle(color: kRed))),
-          TextButton(onPressed: _load, child: const Text('আবার চেষ্টা করুন')),
+          Expanded(child: Text(t('রেট পড়া যায়নি', 'Could not load the rates'), style: TextStyle(color: kRed))),
+          TextButton(onPressed: _load, child: Text(t('আবার চেষ্টা করুন', 'Try again'))),
         ]),
       );
     }
@@ -127,24 +128,24 @@ class _FareRateCardState extends State<FareRateCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('বাইকের ভাড়া', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+          Text(t('বাইকের ভাড়া', 'Bike fare'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
           const SizedBox(height: 4),
-          Text('ভাড়া = বেস + (কিলোমিটার × রেট) + (মিনিট × রেট)', style: TextStyle(fontSize: 14, color: kMuted)),
+          Text(t('ভাড়া = বেস + (কিলোমিটার × রেট) + (মিনিট × রেট)', 'Fare = base + (kilometres × rate) + (minutes × rate)'), style: TextStyle(fontSize: 14, color: kMuted)),
           const SizedBox(height: 16),
           Wrap(spacing: 12, runSpacing: 12, children: [
-            _field(_base, 'বেস ভাড়া'),
-            _field(_km, 'প্রতি কিলোমিটার'),
-            _field(_min, 'প্রতি মিনিট'),
+            _field(_base, t('বেস ভাড়া', 'Base fare')),
+            _field(_km, t('প্রতি কিলোমিটার', 'Per kilometre')),
+            _field(_min, t('প্রতি মিনিট', 'Per minute')),
           ]),
           const SizedBox(height: 14),
           if (b != null && k != null && m != null)
-            Text('উদাহরণ: ৫ কিমি, ১৫ মিনিটের রাইডে ভাড়া ৳${sampleFare(b, k, m, 5, 15)}',
+            Text(t('উদাহরণ: ৫ কিমি, ১৫ মিনিটের রাইডে ভাড়া ৳${sampleFare(b, k, m, 5, 15)}', 'Example: a 5 km, 15 minute ride costs ৳${sampleFare(b, k, m, 5, 15)}'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kAccent)),
           const SizedBox(height: 14),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 48)),
             onPressed: busy ? null : _save,
-            child: const Text('রেট রাখুন', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(t('রেট রাখুন', 'Save rates'), style: TextStyle(fontWeight: FontWeight.w700)),
           ),
           if (note != null) ...[
             const SizedBox(height: 10),
@@ -219,9 +220,9 @@ class _RideListState extends State<RideList> {
       initialDate: day ?? now,
       firstDate: DateTime(2026),
       lastDate: now,
-      helpText: 'কোন দিনের রাইড?',
-      cancelText: 'না',
-      confirmText: 'দেখুন',
+      helpText: t('কোন দিনের রাইড?', 'Rides of which day?'),
+      cancelText: t('না', 'No'),
+      confirmText: t('দেখুন', 'Show'),
     );
     if (d == null || !mounted) return;
     setState(() {
@@ -252,7 +253,7 @@ class _RideListState extends State<RideList> {
             controller: _text,
             onChanged: _typed,
             decoration: InputDecoration(
-              hintText: 'নাম, ফোন, বাইকের নম্বর, জায়গা বা জিনিস',
+              hintText: t('নাম, ফোন, বাইকের নম্বর, জায়গা বা জিনিস', 'Name, phone, bike number, place or item'),
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: kGround,
@@ -264,11 +265,12 @@ class _RideListState extends State<RideList> {
             spacing: 8,
             runSpacing: 4,
             children: [
-              for (final (v, name) in const [
-                (null, 'সব সেবা'),
-                ('ride', 'রাইড'),
-                ('parcel', 'পার্সেল'),
-                ('shop', 'দোকান'),
+              for (final (v, name) in [
+                (null, t('সব সেবা', 'All services')),
+                ('ride', t('রাইড', 'Ride')),
+                ('parcel', t('পার্সেল', 'Parcel')),
+                ('shop', t('দোকান', 'Shop')),
+                ('errand', t('বাজার', 'Bazar')),
               ])
                 ChoiceChip(
                   label: Text(name),
@@ -277,11 +279,11 @@ class _RideListState extends State<RideList> {
                   selectedColor: kGreenLight,
                   onSelected: (_) => setState(() => service = v),
                 ),
-              for (final (k, name) in const [
-                ('all', 'সব অবস্থা'),
-                ('active', 'চলছে'),
-                ('done', 'শেষ'),
-                ('cancelled', 'বাতিল'),
+              for (final (k, name) in [
+                ('all', t('সব অবস্থা', 'Any status')),
+                ('active', t('চলছে', 'Running')),
+                ('done', t('শেষ', 'Completed')),
+                ('cancelled', t('বাতিল', 'Cancelled')),
               ])
                 ChoiceChip(
                   label: Text(name),
@@ -292,7 +294,7 @@ class _RideListState extends State<RideList> {
                 ),
               InputChip(
                 avatar: const Icon(Icons.calendar_today, size: 16),
-                label: Text(day == null ? 'তারিখ' : bn('${day!.day}/${day!.month}/${day!.year}')),
+                label: Text(day == null ? t('তারিখ', 'Date') : bn('${day!.day}/${day!.month}/${day!.year}')),
                 onPressed: _pickDay,
                 onDeleted: day == null
                     ? null
@@ -307,7 +309,7 @@ class _RideListState extends State<RideList> {
           StreamBuilder<QuerySnapshot<Data>>(
             stream: _rides,
             builder: (context, snap) {
-              if (snap.hasError) return Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed));
+              if (snap.hasError) return Text(t('পড়া যায়নি: ${snap.error}', 'Could not load: ${snap.error}'), style: TextStyle(color: kRed));
               if (snap.connectionState == ConnectionState.waiting) {
                 return Center(child: CircularProgressIndicator(color: kAccent));
               }
@@ -322,7 +324,7 @@ class _RideListState extends State<RideList> {
                   OrderSumsBar(sums),
                   const SizedBox(height: 8),
                   Text(
-                    '${bn(docs.length)}টা অর্ডার${recent ? ' (শেষ ১০০টার মধ্যে। পুরোনো খুঁজতে তারিখ বা পুরো ফোন নম্বর দিন)' : ''}',
+                    t('${bn(docs.length)}টা অর্ডার${recent ? ' (শেষ ১০০টার মধ্যে। পুরোনো খুঁজতে তারিখ বা পুরো ফোন নম্বর দিন)' : ''}', '${bn(docs.length)} orders${recent ? ' (from the last 100. For older ones choose a date or type a full phone number)' : ''}'),
                     style: TextStyle(fontSize: 14, color: kMuted),
                   ),
                   for (final d in docs) RideRow(d.data(), onTap: () => openRide(context, d.reference)),
@@ -351,9 +353,9 @@ class OrderSumsBar extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final (label, value) in [
-          ('শেষ হয়েছে', '${bn(s.done)}টা'),
-          ('মোট লেনদেন', taka(s.money)),
-          ('আপনার কমিশন', taka(s.commission)),
+          (t('শেষ হয়েছে', 'Completed'), t('${bn(s.done)}টা', '${bn(s.done)}')),
+          (t('মোট লেনদেন', 'Total money'), taka(s.money)),
+          (t('আপনার কমিশন', 'Your commission'), taka(s.commission)),
         ])
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,21 +371,24 @@ class OrderSumsBar extends StatelessWidget {
 
 /// রাইডের অবস্থা বাংলায়
 (String, Color) rideStatus(Map<String, dynamic> r) => switch (r['status']) {
-  'placed' => ('দোকানের উত্তরের অপেক্ষা', kAccent),
-  'cooking' => ('দোকানে তৈরি হচ্ছে', kAccent),
-  'searching' => ('চালক খোঁজা হচ্ছে', kAccent),
-  'accepted' => (r['shopId'] != null ? 'চালক দোকানে যাচ্ছেন' : 'চালক আসছেন', kAccent),
-  'arrived' => (r['shopId'] != null ? 'চালক দোকানে' : 'চালক পৌঁছেছেন', kAccent),
-  'riding' => (r['shopId'] != null ? 'জিনিস যাচ্ছে' : 'রাইড চলছে', kAccent),
-  'done' => ('শেষ হয়েছে', kInk),
+  'placed' => (t('দোকানের উত্তরের অপেক্ষা', 'Waiting for the shop'), kAccent),
+  'cooking' => (t('দোকানে তৈরি হচ্ছে', 'Shop is getting it ready'), kAccent),
+  'searching' => (t('চালক খোঁজা হচ্ছে', 'Looking for a driver'), kAccent),
+  'accepted' when r['errand'] != null => (t('চালক বাজারে যাচ্ছেন', 'Driver going to the market'), kAccent),
+  'arrived' when r['errand'] != null => (t('চালক বাজার করছেন', 'Driver is shopping'), kAccent),
+  'accepted' => (r['shopId'] != null ? t('চালক দোকানে যাচ্ছেন', 'Driver going to the shop') : t('চালক আসছেন', 'Driver on the way'), kAccent),
+  'arrived' => (r['shopId'] != null ? t('চালক দোকানে', 'Driver at the shop') : t('চালক পৌঁছেছেন', 'Driver has arrived'), kAccent),
+  'riding' => (r['shopId'] != null || r['errand'] != null ? t('জিনিস যাচ্ছে', 'Goods on the way') : t('রাইড চলছে', 'Ride in progress'), kAccent),
+  'done' => (t('শেষ হয়েছে', 'Completed'), kInk),
   'cancelled' => (
     switch (r['cancelledBy']) {
-      'noShow' when r['shopId'] != null => 'বাতিল: দোকান জিনিস দিতে পারেনি',
-      'shop' => 'দোকান বাদ দিয়েছে',
-      'returned' => 'ক্রেতাকে পাওয়া যায়নি, ফেরত',
-      'noShow' => 'বাতিল: যাত্রী আসেননি',
-      'admin' => 'অ্যাডমিন বন্ধ করেছেন',
-      _ => r['shopId'] != null ? 'ক্রেতা বাতিল করেছেন' : 'যাত্রী বাতিল করেছেন',
+      'noShow' when r['shopId'] != null => t('বাতিল: দোকান জিনিস দিতে পারেনি', 'Cancelled: the shop could not give the goods'),
+      'noShow' when r['errand'] != null => t('বাতিল: জিনিস পাওয়া যায়নি', 'Cancelled: goods not found'),
+      'shop' => t('দোকান বাদ দিয়েছে', 'The shop refused'),
+      'returned' => t('ক্রেতাকে পাওয়া যায়নি, ফেরত', 'Customer not found, returned'),
+      'noShow' => t('বাতিল: যাত্রী আসেননি', 'Cancelled: the rider did not come'),
+      'admin' => t('অ্যাডমিন বন্ধ করেছেন', 'Closed by admin'),
+      _ => r['shopId'] != null || r['errand'] != null ? t('ক্রেতা বাতিল করেছেন', 'Cancelled by the customer') : t('যাত্রী বাতিল করেছেন', 'Cancelled by the rider'),
     },
     kRed,
   ),
@@ -396,14 +401,14 @@ Future<void> closeRide(BuildContext context, DocumentReference<Data> ref, Data r
   final sure = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('রাইডটা বন্ধ করবেন?'),
-      content: Text('${r['riderName']}-এর রাইড বাতিল হয়ে যাবে। চলতে থাকা রাইড হলে আগে ফোনে কথা বলে নিন।'),
+      title: Text(t('রাইডটা বন্ধ করবেন?', 'Close this ride?')),
+      content: Text(t('${r['riderName']}-এর রাইড বাতিল হয়ে যাবে। চলতে থাকা রাইড হলে আগে ফোনে কথা বলে নিন।', 'The ride of ${r['riderName']} will be cancelled. If it is still running, call them first.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('না', 'No'))),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: kDanger),
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('হ্যাঁ, বন্ধ করুন'),
+          child: Text(t('হ্যাঁ, বন্ধ করুন', 'Yes, close it')),
         ),
       ],
     ),
@@ -412,7 +417,7 @@ Future<void> closeRide(BuildContext context, DocumentReference<Data> ref, Data r
   try {
     await ref.update({'status': 'cancelled', 'cancelledBy': 'admin', 'cancelledAt': FieldValue.serverTimestamp()});
   } catch (_) {
-    messenger.showSnackBar(const SnackBar(content: Text('বন্ধ করা যায়নি, আবার চেষ্টা করুন')));
+    messenger.showSnackBar(SnackBar(content: Text(t('বন্ধ করা যায়নি, আবার চেষ্টা করুন', 'Could not close it, try again'))));
   }
 }
 
@@ -441,31 +446,39 @@ class RideRow extends StatelessWidget {
                   Text('${r['pickupName']} → ${r['dropName']}',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
                   if (parcel != null)
-                    Text('পার্সেল: ${parcel['what']}, ${bn(parcel['kg'])} কেজি পর্যন্ত',
+                    Text(t('পার্সেল: ${parcel['what']}, ${bn(parcel['kg'])} কেজি পর্যন্ত', 'Parcel: ${parcel['what']}, up to ${bn(parcel['kg'])} kg'),
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kAccent)),
-                  if (order != null)
-                    Text('দোকান: ${orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])}').join(', ')}',
+                  if (errandOf(r) != null)
+                    Text(t('বাজার: ${errandItems(r).map(errandLine).join(' · ')}', 'Bazar: ${errandItems(r).map(errandLine).join(' · ')}'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kAccent)),
-                  Text('${order != null ? 'ক্রেতা' : parcel == null ? 'যাত্রী' : 'প্রেরক'}: ${r['riderName']} · ${phoneText(r['riderPhone'])}', style: muted),
+                  if (order != null)
+                    Text(t('দোকান: ${orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])}').join(', ')}', 'Shop: ${orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])}').join(', ')}'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kAccent)),
+                  Text(t('${order != null || errandOf(r) != null ? 'ক্রেতা' : parcel == null ? 'যাত্রী' : 'প্রেরক'}: ${r['riderName']} · ${phoneText(r['riderPhone'])}', '${order != null || errandOf(r) != null ? 'Customer' : parcel == null ? 'Rider' : 'Sender'}: ${r['riderName']} · ${phoneText(r['riderPhone'])}'), style: muted),
                   if (r['driverName'] != null)
-                    Text('চালক: ${r['driverName']} · ${phoneText(r['driverPhone'])}', style: muted),
+                    Text(t('চালক: ${r['driverName']} · ${phoneText(r['driverPhone'])}', 'Driver: ${r['driverName']} · ${phoneText(r['driverPhone'])}'), style: muted),
                   Text(dayClock(timeOf(r['createdAt'])), style: muted),
                 ],
               ),
             ),
             const SizedBox(width: 12),
-            Column(
+            // লম্বা অবস্থার লেখা ছোট পর্দায় ভাঁজ হয়, পাশে বেরিয়ে যায় না
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 120),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(taka(paidOf(r)),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
-                Text(status, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+                Text(status, textAlign: TextAlign.end, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
                 if (isStuck(r, DateTime.now()))
-                  Text('আটকে আছে', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kRed)),
+                  Text(t('আটকে আছে', 'Stuck'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kRed)),
               ],
-            ),
+            )),
             Icon(Icons.chevron_right, color: kMuted),
           ],
         ),

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
+import 'words.dart';
 
 // অ্যাডমিনের লগইন: ইমেইল আর পাসওয়ার্ড (Firebase-এর ফ্রি প্ল্যানে চলে)।
 // শুধু লগইন যথেষ্ট না: অ্যাকাউন্টে "admin" চিহ্ন (custom claim) থাকতে হবে।
@@ -98,7 +99,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   Future<void> _login() async {
     final email = _email.text.trim();
     if (email.isEmpty || _password.text.isEmpty) {
-      setState(() => error = 'ইমেইল আর পাসওয়ার্ড দুটোই দিন');
+      setState(() => error = t('ইমেইল আর পাসওয়ার্ড দুটোই দিন', 'Enter both email and password'));
       return;
     }
     setState(() {
@@ -109,10 +110,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: _password.text);
     } on FirebaseAuthException catch (e) {
       setState(() => error = switch (e.code) {
-        'network-request-failed' => 'ইন্টারনেট সংযোগ নেই',
-        'operation-not-allowed' => 'Firebase-এ Email/Password লগইন চালু করা হয়নি',
-        'too-many-requests' => 'অনেকবার ভুল হয়েছে। কিছুক্ষণ পর চেষ্টা করুন।',
-        _ => 'ইমেইল বা পাসওয়ার্ড মেলেনি',
+        'network-request-failed' => t('ইন্টারনেট সংযোগ নেই', 'No internet connection'),
+        'operation-not-allowed' => t('Firebase-এ Email/Password লগইন চালু করা হয়নি', 'Email/Password login is not turned on in Firebase'),
+        'too-many-requests' => t('অনেকবার ভুল হয়েছে। কিছুক্ষণ পর চেষ্টা করুন।', 'Too many wrong tries. Try again in a little while.'),
+        _ => t('ইমেইল বা পাসওয়ার্ড মেলেনি', 'Wrong email or password'),
       });
     } finally {
       if (mounted) setState(() => busy = false);
@@ -133,13 +134,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       Text('Cholo Bazar BD Admin',
           textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kAccent)),
       const SizedBox(height: 6),
-      Text('অ্যাডমিন লগইন', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: kMuted)),
+      Text(t('অ্যাডমিন লগইন', 'Admin login'), textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: kMuted)),
       const SizedBox(height: 24),
       TextField(
         controller: _email,
         keyboardType: TextInputType.emailAddress,
         autofillHints: const [AutofillHints.email],
-        decoration: _deco('ইমেইল'),
+        decoration: _deco(t('ইমেইল', 'Email')),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -148,9 +149,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         autofillHints: const [AutofillHints.password],
         onSubmitted: (_) => _login(),
         decoration: _deco(
-          'পাসওয়ার্ড',
+          t('পাসওয়ার্ড', 'Password'),
           suffix: IconButton(
-            tooltip: hide ? 'পাসওয়ার্ড দেখুন' : 'পাসওয়ার্ড লুকান',
+            tooltip: hide ? t('পাসওয়ার্ড দেখুন', 'Show password') : t('পাসওয়ার্ড লুকান', 'Hide password'),
             icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
             onPressed: () => setState(() => hide = !hide),
           ),
@@ -167,7 +168,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           onPressed: busy ? null : _login,
           child: busy
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-              : const Text('লগইন', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              : Text(t('লগইন', 'Log in'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         ),
       ),
       if (error != null) ...[
@@ -188,11 +189,11 @@ class _NotAdmin extends StatelessWidget {
     return _CardPage(children: [
       Icon(Icons.lock_outline, size: 48, color: kRed),
       const SizedBox(height: 12),
-      Text('এই অ্যাকাউন্টে অ্যাডমিনের অনুমতি নেই',
+      Text(t('এই অ্যাকাউন্টে অ্যাডমিনের অনুমতি নেই', 'This account does not have admin permission'),
           textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kInk)),
       const SizedBox(height: 8),
       Text(
-        '${user.email ?? ''}\n\nআপনি যদি মালিক হন: GitHub-এর Actions থেকে "Set admin" চালিয়ে এই ইমেইলটা দিন, তারপর নিচের বাটন চাপুন।',
+        t('${user.email ?? ''}\n\nআপনি যদি মালিক হন: GitHub-এর Actions থেকে "Set admin" চালিয়ে এই ইমেইলটা দিন, তারপর নিচের বাটন চাপুন।', '${user.email ?? ''}\n\nIf you are the owner: run "Set admin" from GitHub Actions with this email, then press the button below.'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 15, height: 1.5, color: kMuted),
       ),
@@ -201,10 +202,10 @@ class _NotAdmin extends StatelessWidget {
         style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size.fromHeight(48)),
         // নতুন টোকেন আনলে নতুন বসানো "admin" চিহ্নটা দেখা যায়
         onPressed: () => user.getIdToken(true),
-        child: const Text('আবার দেখুন', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        child: Text(t('আবার দেখুন', 'Check again'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ),
       const SizedBox(height: 8),
-      TextButton(onPressed: FirebaseAuth.instance.signOut, child: const Text('লগআউট')),
+      TextButton(onPressed: FirebaseAuth.instance.signOut, child: Text(t('লগআউট', 'Log out'))),
     ]);
   }
 }

@@ -17,6 +17,9 @@ class _FakePicker extends PhotoPicker {
 
   @override
   Future<Map<String, Uint8List>> restore(List<String> kinds) async => photos;
+
+  @override
+  Future<Uint8List?> pick(String kind, {required bool camera}) async => base64Decode(_png);
 }
 
 Future<DriverState> _start(WidgetTester tester, Map<String, Object> saved) async {
@@ -338,6 +341,113 @@ void main() {
         expect(find.text(taka(78)), findsWidgets);
         expect(tester.takeException(), isNull);
       }
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  for (final (bangla, light) in [(true, false), (false, true)]) {
+    testWidgets('বাজারের লিস্ট: রিকোয়েস্ট, দাম, পাইনি, সীমা, ছবি, পিন (${bangla ? 'বাংলা' : 'English, লাইট'})', (tester) async {
+      final (d, service) = await live(tester);
+      tester.view.physicalSize = const Size(640, 1136); // ৩২০ চওড়া
+      tester.view.devicePixelRatio = 2;
+      S.bangla = bangla;
+      d.setLook(light ? LookMode.light : LookMode.dark);
+      addTearDown(() => S.bangla = true);
+      d.picker = _FakePicker(await SharedPreferences.getInstance(), 'e');
+      await d.toggleOnline();
+      await settle(tester);
+      service.offerStream.add(BookedRide(
+        id: 'e1',
+        pickup: booked.pickup,
+        drop: booked.drop,
+        km: booked.km,
+        minutes: booked.minutes,
+        fare: 95,
+        riderId: 'r',
+        riderName: 'সালমা',
+        riderPhone: '01712345678',
+        errand: const Errand(limit: 700, fee: 30, items: [
+          ErrandItem('আলু', '২ কেজি'),
+          ErrandItem('দেশি পেঁয়াজ বড় সাইজের', '১ কেজি'),
+          ErrandItem('রুই মাছ', ''),
+        ]),
+      ));
+      await settle(tester);
+      expect(find.text(S.newList(3)), findsOneWidget);
+      expect(find.text(S.upToTaka(700)), findsOneWidget);
+      expect(find.text(taka(95)), findsOneWidget);
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pump();
+        await tester.tap(f);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> price(int i, String n) async {
+        await tester.ensureVisible(find.byKey(Key('price$i')));
+        await tester.enterText(find.byKey(Key('price$i')), n);
+        await settle(tester);
+      }
+
+      await tap(find.text(S.accept));
+      expect(find.text(S.goingToMarket), findsOneWidget);
+      await tap(find.text(S.reachedMarket));
+      expect(find.text('সালমা'), findsOneWidget);
+      await tap(find.text(S.boughtAndGo));
+      expect(find.text(S.fillEveryItem), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await tap(find.byKey(Key('missing$i')));
+      }
+      await tap(find.text(S.boughtAndGo));
+      expect(find.text(S.nothingBought), findsOneWidget);
+      await tap(find.byKey(const Key('missing0')));
+      await tap(find.byKey(const Key('missing1')));
+      await price(0, '৬০');
+      await price(1, '650');
+      expect(find.text(taka(710)), findsOneWidget);
+      await tap(find.text(S.boughtAndGo));
+      expect(find.text(S.overCustomerLimit(700)), findsOneWidget);
+      await price(1, '110');
+      await tap(find.text(S.boughtAndGo));
+      expect(find.text(S.needPhoto), findsOneWidget);
+      await tap(find.text(S.takeGoodsPhoto));
+      expect(find.text(S.retakePhoto), findsOneWidget);
+
+      // ক্যামেরা খুলে অ্যাপ বন্ধ হয়ে গেলেও দাম থাকে
+      d.go(DriverScreenId.home);
+      await settle(tester);
+      d.go(DriverScreenId.trip);
+      await settle(tester);
+      expect(find.text(taka(170)), findsOneWidget);
+      await tap(find.text(S.takeGoodsPhoto));
+
+      service.failRide = true;
+      await tap(find.text(S.boughtAndGo));
+      expect(find.text(S.actionFailed), findsOneWidget);
+      service.failRide = false;
+      await tap(find.text(S.boughtAndGo));
+      expect((service.ride!.status, service.ride!.errand!.goods), (RideStatus.riding, 170));
+      expect(service.ride!.errand!.bill, [60, 110, 0]);
+      expect(service.billPhoto, isNotNull);
+      expect(d.picker.draft('prices_e1'), '');
+      expect(find.text(S.goodsGoing), findsOneWidget);
+      expect(find.text(taka(265)), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '0000');
+      await tap(find.text(S.goodsGiven));
+      expect(service.ride!.status, RideStatus.riding);
+      await tester.enterText(find.byType(TextField), '4729');
+      await settle(tester);
+      await tap(find.text(S.goodsGiven));
+      expect(service.ride!.status, RideStatus.done);
+      expect(find.text(taka(265)), findsOneWidget);
+      expect(await d.finishWithRating(5), isNull);
+      await settle(tester);
+      expect(d.commissionDue, 14); // শুধু চার্জের ওপর: ৯৫-এর ১৫%
+      d.go(DriverScreenId.history);
+      await settle(tester);
+      expect(find.textContaining(S.bazar), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 5));
     });
   }

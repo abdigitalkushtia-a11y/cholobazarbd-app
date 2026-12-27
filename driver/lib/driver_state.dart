@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart' show ChangeNotifier, DateUtils;
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
@@ -377,10 +378,16 @@ class DriverState extends ChangeNotifier {
   int get discount => live ? _shown?.discount ?? 0 : 0;
 
   /// যাত্রীর কাছ থেকে হাতে যত নিতে হবে
-  int get cash => fare - discount + (order?.goods ?? 0);
+  int get cash => fare - discount + (live ? _shown?.goods ?? 0 : 0);
 
   /// দোকানের অর্ডার হলে কোন দোকান, কী জিনিস
   ShopOrder? get order => live ? _shown?.order : null;
+
+  /// লিস্ট দিয়ে বাজার হলে কী কী কিনতে হবে
+  Errand? get errand => live ? _shown?.errand : null;
+
+  /// ক্রেতার পিন শেষে লাগে (দোকানের অর্ডার, বাজারের লিস্ট)
+  bool get pinAtEnd => live && (_shown?.pinAtEnd ?? false);
 
   /// পার্সেল হলে জিনিস আর প্রাপক, সাধারণ রাইডে null
   Parcel? get parcel => live ? _shown?.parcel : null;
@@ -508,6 +515,7 @@ class DriverState extends ChangeNotifier {
           'admin' => S.closedByAdmin,
           'returned' => S.goodsReturnedDriver,
           _ when r.order != null => S.orderCancelledDriver,
+          _ when r.errand != null => S.listCancelledDriver,
           _ => r.parcel == null ? S.riderCancelled : S.parcelCancelled,
         };
         _forgetTrip();
@@ -649,6 +657,12 @@ class DriverState extends ChangeNotifier {
   /// দোকানে টাকা দিয়ে জিনিস নিয়েছেন। এখানে পিন লাগে না, লাগে ক্রেতার হাতে দেওয়ার সময়।
   Future<String?> takeGoods() => _do(() => service.start(trip!.id, ''), S.actionFailed);
 
+  /// বাজার কেনা শেষ। খসড়া (দাম, ছবি) তখন আর লাগে না।
+  Future<String?> finishBuying(List<int> bill, Uint8List photo) => _do(() async {
+    await service.bought(trip!, bill, photo);
+    await picker.clear();
+  }, S.actionFailed);
+
   /// যাত্রীর পিন না মিললে রাইড শুরু হয় না
   Future<String?> startRide(String pin) async {
     if (live) {
@@ -674,7 +688,7 @@ class DriverState extends ChangeNotifier {
   /// [pin] শুধু দোকানের অর্ডারে লাগে: ক্রেতা জিনিস হাতে পেয়ে বলেন
   Future<String?> endRide([String pin = '']) async {
     if (live) {
-      final forShop = order != null;
+      final forShop = pinAtEnd;
       if (forShop && pin.length != 4) return S.pinWrong;
       final id = trip!.id;
       return _do(() async {

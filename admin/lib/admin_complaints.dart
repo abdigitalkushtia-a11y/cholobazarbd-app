@@ -5,17 +5,18 @@ import 'admin_data.dart';
 import 'admin_ride_page.dart';
 import 'colors.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // ধাপ ৬: রাইড শেষে যাত্রী বা চালকের অভিযোগ। কারণের নামগুলো দুই অ্যাপের মতোই (shared/lib/src/complaint.dart)।
 
 String complaintKind(Object? k) => switch (k) {
-  'overcharge' => 'বেশি ভাড়া চেয়েছেন',
-  'behaviour' => 'খারাপ ব্যবহার',
-  'unsafe' => 'বিপজ্জনক চালানো',
-  'lostItem' => 'জিনিস ফেলে গেছে',
-  'notPaid' => 'ভাড়া দেননি',
-  'wrongPlace' => 'ভুল জায়গা দেওয়া',
-  _ => 'অন্য কিছু',
+  'overcharge' => t('বেশি ভাড়া চেয়েছেন', 'Asked for more fare'),
+  'behaviour' => t('খারাপ ব্যবহার', 'Bad behaviour'),
+  'unsafe' => t('বিপজ্জনক চালানো', 'Unsafe driving'),
+  'lostItem' => t('জিনিস ফেলে গেছে', 'Left something behind'),
+  'notPaid' => t('ভাড়া দেননি', 'Did not pay the fare'),
+  'wrongPlace' => t('ভুল জায়গা দেওয়া', 'Wrong place given'),
+  _ => t('অন্য কিছু', 'Something else'),
 };
 
 class ComplaintList extends StatefulWidget {
@@ -38,7 +39,7 @@ class _ComplaintListState extends State<ComplaintList> {
         'solvedAt': solved ? FieldValue.serverTimestamp() : FieldValue.delete(),
       });
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('রাখা যায়নি, আবার চেষ্টা করুন')));
+      messenger.showSnackBar(SnackBar(content: Text(t('রাখা যায়নি, আবার চেষ্টা করুন', 'Could not save, try again'))));
     }
   }
 
@@ -47,11 +48,11 @@ class _ComplaintListState extends State<ComplaintList> {
     return StreamBuilder<QuerySnapshot<Data>>(
       stream: _all,
       builder: (context, snap) {
-        if (snap.hasError) return Panel(child: Text('অভিযোগ পড়া যায়নি', style: TextStyle(color: kRed)));
+        if (snap.hasError) return Panel(child: Text(t('অভিযোগ পড়া যায়নি', 'Could not load the complaints'), style: TextStyle(color: kRed)));
         if (!snap.hasData) return Center(child: CircularProgressIndicator(color: kAccent));
         final docs = snap.data!.docs;
         if (docs.isEmpty) {
-          return Panel(child: Text('এখনো কোনো অভিযোগ আসেনি', style: TextStyle(fontSize: 16, color: kMuted)));
+          return Panel(child: Text(t('এখনো কোনো অভিযোগ আসেনি', 'No complaints yet'), style: TextStyle(fontSize: 16, color: kMuted)));
         }
         // নতুনগুলো আগে, মেটানোগুলো পরে
         final sorted = [
@@ -91,8 +92,8 @@ class ComplaintCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final solved = c['status'] == 'solved', byDriver = c['by'] == 'driver';
-    final rider = 'যাত্রী ${ride?['riderName'] ?? ''} (${phoneText(ride?['riderPhone'])})';
-    final driver = 'চালক ${ride?['driverName'] ?? ''} (${phoneText(ride?['driverPhone'])})';
+    final rider = t('যাত্রী ${ride?['riderName'] ?? ''} (${phoneText(ride?['riderPhone'])})', 'Rider ${ride?['riderName'] ?? ''} (${phoneText(ride?['riderPhone'])})');
+    final driver = t('চালক ${ride?['driverName'] ?? ''} (${phoneText(ride?['driverPhone'])})', 'Driver ${ride?['driverName'] ?? ''} (${phoneText(ride?['driverPhone'])})');
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +104,7 @@ class ComplaintCard extends StatelessWidget {
                 child: Text(complaintKind(c['kind']),
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               ),
-              Text(solved ? 'মিটেছে' : 'নতুন',
+              Text(solved ? t('মিটেছে', 'Solved') : t('নতুন', 'New'),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: solved ? kAccent : kRed)),
             ],
           ),
@@ -115,7 +116,7 @@ class ComplaintCard extends StatelessWidget {
           const SizedBox(height: 8),
           if (ride != null)
             SelectableText(
-              'জানিয়েছেন: ${byDriver ? driver : rider}\nযার বিরুদ্ধে: ${byDriver ? rider : driver}',
+              t('জানিয়েছেন: ${byDriver ? driver : rider}\nযার বিরুদ্ধে: ${byDriver ? rider : driver}', 'Reported by: ${byDriver ? driver : rider}\nAgainst: ${byDriver ? rider : driver}'),
               style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
             ),
           const SizedBox(height: 10),
@@ -127,15 +128,15 @@ class ComplaintCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: kAccent),
                 onPressed: onRide,
                 icon: const Icon(Icons.route_outlined, size: 20),
-                label: const Text('রাইড ও পথ দেখুন'),
+                label: Text(t('রাইড ও পথ দেখুন', 'See the ride and route')),
               ),
               if (solved)
-                TextButton(onPressed: () => onSolved(false), child: const Text('আবার খুলুন'))
+                TextButton(onPressed: () => onSolved(false), child: Text(t('আবার খুলুন', 'Open again')))
               else
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 44)),
                   onPressed: () => onSolved(true),
-                  child: const Text('মিটে গেছে'),
+                  child: Text(t('মিটে গেছে', 'Mark as solved')),
                 ),
             ],
           ),

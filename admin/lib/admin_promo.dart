@@ -5,10 +5,11 @@ import 'admin_data.dart';
 import 'admin_money.dart' show boxDecoration, cardTitle, wholeNumber;
 import 'colors.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // ধাপ ৭: ঘোষণা আর প্রোমো কোড। যাত্রী আর চালক অ্যাপ খুললে দেখেন।
 
-const noticeTo = {'all': 'সবাই', 'riders': 'যাত্রী', 'drivers': 'চালক'};
+Map<String, String> get noticeTo => {'all': t('সবাই', 'Everyone'), 'riders': t('যাত্রী', 'Riders'), 'drivers': t('চালক', 'Drivers')};
 
 /// কোড: ৩ থেকে ২০টা ইংরেজি বড় হাতের অক্ষর বা সংখ্যা। ভুল হলে null।
 String? cleanCode(String s) {
@@ -71,9 +72,9 @@ mixin _FormNote<T extends StatefulWidget> on State<T> {
       await work();
       result = done;
     } on CodeTaken {
-      result = 'এই কোড আগে থেকেই আছে, অন্য নাম দিন';
+      result = t('এই কোড আগে থেকেই আছে, অন্য নাম দিন', 'This code already exists, choose another name');
     } catch (_) {
-      result = 'হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন';
+      result = t('হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন', 'That did not work. Check the internet and try again.');
     }
     if (mounted) {
       setState(() {
@@ -119,18 +120,18 @@ class _NoticeFormState extends State<NoticeForm> with _FormNote {
   }
 
   Future<void> _send() async {
-    String t(TextEditingController c) => c.text.trim();
-    if (t(_title).isEmpty || t(_body).isEmpty) {
-      setState(() => note = 'বাংলা শিরোনাম আর লেখা, দুটোই দিন');
+    String typed(TextEditingController c) => c.text.trim();
+    if (typed(_title).isEmpty || typed(_body).isEmpty) {
+      setState(() => note = t('বাংলা শিরোনাম আর লেখা, দুটোই দিন', 'Enter both the Bangla title and text'));
       return;
     }
-    await run('পাঠানো হয়েছে ✓ (${noticeTo[to]})', () async {
+    await run(t('পাঠানো হয়েছে ✓ (${noticeTo[to]})', 'Sent ✓ (${noticeTo[to]})'), () async {
       await widget.send({
         'to': to,
-        'title': t(_title),
-        'body': t(_body),
-        if (t(_titleEn).isNotEmpty) 'titleEn': t(_titleEn),
-        if (t(_bodyEn).isNotEmpty) 'bodyEn': t(_bodyEn),
+        'title': typed(_title),
+        'body': typed(_body),
+        if (typed(_titleEn).isNotEmpty) 'titleEn': typed(_titleEn),
+        if (typed(_bodyEn).isNotEmpty) 'bodyEn': typed(_bodyEn),
       });
       for (final c in [_title, _body, _titleEn, _bodyEn]) {
         c.clear();
@@ -154,9 +155,9 @@ class _NoticeFormState extends State<NoticeForm> with _FormNote {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('নতুন ঘোষণা', style: cardTitle),
+        Text(t('নতুন ঘোষণা', 'New notice'), style: cardTitle),
         const SizedBox(height: 12),
-        Text('কাদের কাছে', style: TextStyle(fontSize: 14, color: kMuted)),
+        Text(t('কাদের কাছে', 'Send to'), style: TextStyle(fontSize: 14, color: kMuted)),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -171,15 +172,15 @@ class _NoticeFormState extends State<NoticeForm> with _FormNote {
               ),
           ],
         ),
-        _field(_title, 'শিরোনাম (বাংলা)'),
-        _field(_body, 'লেখা (বাংলা)', long: true),
-        _field(_titleEn, 'শিরোনাম (English, না দিলেও চলে)'),
-        _field(_bodyEn, 'লেখা (English, না দিলেও চলে)', long: true),
+        _field(_title, t('শিরোনাম (বাংলা)', 'Title (Bangla)')),
+        _field(_body, t('লেখা (বাংলা)', 'Text (Bangla)'), long: true),
+        _field(_titleEn, t('শিরোনাম (English, না দিলেও চলে)', 'Title (English, optional)')),
+        _field(_bodyEn, t('লেখা (English, না দিলেও চলে)', 'Text (English, optional)'), long: true),
         const SizedBox(height: 14),
-        button('পাঠান', _send),
+        button(t('পাঠান', 'Send'), _send),
         noteText(),
         const SizedBox(height: 8),
-        Text('অ্যাপ খুলে ঘোষণার পাতায় গেলে দেখা যাবে।', style: TextStyle(fontSize: 14, color: kMuted)),
+        Text(t('অ্যাপ খুলে ঘোষণার পাতায় গেলে দেখা যাবে।', 'People see it on the notices page when they open the app.'), style: TextStyle(fontSize: 14, color: kMuted)),
       ],
     ),
   );
@@ -212,9 +213,9 @@ class _PromoFormState extends State<PromoForm> with _FormNote {
       initialDate: last ?? now.add(const Duration(days: 7)),
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
-      helpText: 'শেষ তারিখ',
-      cancelText: 'না',
-      confirmText: 'ঠিক আছে',
+      helpText: t('শেষ তারিখ', 'Last date'),
+      cancelText: t('না', 'No'),
+      confirmText: t('ঠিক আছে', 'OK'),
     );
     if (d != null) setState(() => last = d);
   }
@@ -223,16 +224,16 @@ class _PromoFormState extends State<PromoForm> with _FormNote {
     final code = cleanCode(_code.text);
     final percent = wholeNumber(_percent.text, 1, 100), max = wholeNumber(_max.text, 1, 10000), day = last;
     final problem = code == null
-        ? 'কোডে ৩ থেকে ২০টা ইংরেজি অক্ষর বা সংখ্যা দিন, যেমন CHOLO50'
+        ? t('কোডে ৩ থেকে ২০টা ইংরেজি অক্ষর বা সংখ্যা দিন, যেমন CHOLO50', 'Use 3 to 20 English letters or numbers in the code, e.g. CHOLO50')
         : percent == null
-        ? 'ছাড় ১ থেকে ১০০-এর মধ্যে দিন'
+        ? t('ছাড় ১ থেকে ১০০-এর মধ্যে দিন', 'Enter a discount from 1 to 100')
         : max == null
-        ? 'সর্বোচ্চ কত টাকা ছাড়, সেটা দিন'
+        ? t('সর্বোচ্চ কত টাকা ছাড়, সেটা দিন', 'Enter the highest discount in taka')
         : day == null
-        ? 'শেষ তারিখ বাছুন'
+        ? t('শেষ তারিখ বাছুন', 'Choose the last date')
         : null;
     if (problem != null) return setState(() => note = problem);
-    await run('$code চালু হয়েছে ✓', () async {
+    await run(t('$code চালু হয়েছে ✓', '$code is on ✓'), () async {
       await widget.create(code!, percent!, max!, day!);
       _code.clear();
       _percent.clear();
@@ -257,30 +258,30 @@ class _PromoFormState extends State<PromoForm> with _FormNote {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('নতুন প্রোমো কোড', style: cardTitle),
+          Text(t('নতুন প্রোমো কোড', 'New promo code'), style: cardTitle),
           const SizedBox(height: 14),
           Wrap(
             spacing: 12,
             runSpacing: 12,
             children: [
-              _field(_code, 'কোড (CHOLO50)'),
-              _field(_percent, 'ছাড়', suffix: '%'),
-              _field(_max, 'সর্বোচ্চ ছাড়', prefix: '৳ '),
+              _field(_code, t('কোড (CHOLO50)', 'Code (CHOLO50)')),
+              _field(_percent, t('ছাড়', 'Discount'), suffix: '%'),
+              _field(_max, t('সর্বোচ্চ ছাড়', 'Highest discount'), prefix: '৳ '),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(foregroundColor: kInk, minimumSize: const Size(170, 56)),
                 onPressed: _pick,
                 icon: const Icon(Icons.event, size: 20),
-                label: Text(d == null ? 'শেষ তারিখ' : bn('${d.day}/${d.month}/${d.year}')),
+                label: Text(d == null ? t('শেষ তারিখ', 'Last date') : bn('${d.day}/${d.month}/${d.year}')),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            'একজন যাত্রী একটা কোড একবারই ব্যবহার করতে পারবেন। ছাড়ের টাকা আপনার: চালকের পাওনা থেকে ততটা কমবে।',
+            t('একজন যাত্রী একটা কোড একবারই ব্যবহার করতে পারবেন। ছাড়ের টাকা আপনার: চালকের পাওনা থেকে ততটা কমবে।', 'A rider can use each code only once. You pay for the discount: that much is taken off what the driver owes.'),
             style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
           ),
           const SizedBox(height: 12),
-          button('চালু করুন', _create),
+          button(t('চালু করুন', 'Turn on'), _create),
           noteText(),
         ],
       ),
@@ -305,11 +306,11 @@ class _Rows extends StatelessWidget {
           Text(title, style: cardTitle),
           const SizedBox(height: 4),
           if (snap.hasError)
-            Text('পড়া যায়নি', style: TextStyle(color: kRed))
+            Text(t('পড়া যায়নি', 'Could not load'), style: TextStyle(color: kRed))
           else if (!snap.hasData)
             Center(child: CircularProgressIndicator(color: kAccent))
           else if (snap.data!.docs.isEmpty)
-            Text('এখনো কিছু নেই', style: TextStyle(fontSize: 16, color: kMuted)),
+            Text(t('এখনো কিছু নেই', 'Nothing yet'), style: TextStyle(fontSize: 16, color: kMuted)),
           for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Data>>[]) row(d),
         ],
       ),
@@ -332,14 +333,14 @@ class _NoticeListState extends State<_NoticeList> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('ঘোষণাটা মুছবেন?'),
-        content: Text('"${d.data()['title']}" আর কেউ দেখতে পাবেন না।'),
+        title: Text(t('ঘোষণাটা মুছবেন?', 'Delete the notice?')),
+        content: Text(t('"${d.data()['title']}" আর কেউ দেখতে পাবেন না।', 'Nobody will see "${d.data()['title']}" any more.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('না', 'No'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kDanger),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('হ্যাঁ, মুছুন'),
+            child: Text(t('হ্যাঁ, মুছুন', 'Yes, delete')),
           ),
         ],
       ),
@@ -348,12 +349,12 @@ class _NoticeListState extends State<_NoticeList> {
     try {
       await d.reference.delete().timeout(const Duration(seconds: 20));
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('মোছা যায়নি')));
+      messenger.showSnackBar(SnackBar(content: Text(t('মোছা যায়নি', 'Could not delete'))));
     }
   }
 
   @override
-  Widget build(BuildContext context) => _Rows('পাঠানো ঘোষণা', _query, (d) {
+  Widget build(BuildContext context) => _Rows(t('পাঠানো ঘোষণা', 'Sent notices'), _query, (d) {
     final n = d.data();
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -363,7 +364,7 @@ class _NoticeListState extends State<_NoticeList> {
         style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
       ),
       trailing: IconButton(
-        tooltip: 'মুছুন',
+        tooltip: t('মুছুন', 'Delete'),
         onPressed: () => _delete(d),
         icon: Icon(Icons.delete_outline, color: kRed),
       ),
@@ -386,12 +387,12 @@ class _PromoListState extends State<_PromoList> {
     try {
       await d.reference.update({'active': on}).timeout(const Duration(seconds: 20));
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('হয়নি, আবার চেষ্টা করুন')));
+      messenger.showSnackBar(SnackBar(content: Text(t('হয়নি, আবার চেষ্টা করুন', 'That did not work, try again'))));
     }
   }
 
   @override
-  Widget build(BuildContext context) => _Rows('প্রোমো কোডের তালিকা', _query, (d) {
+  Widget build(BuildContext context) => _Rows(t('প্রোমো কোডের তালিকা', 'Promo codes'), _query, (d) {
     final p = d.data();
     final until = timeOf(p['until']) ?? DateTime(2000);
     final over = until.isBefore(DateTime.now()), on = p['active'] == true;
@@ -399,8 +400,8 @@ class _PromoListState extends State<_PromoList> {
       contentPadding: EdgeInsets.zero,
       title: Text(d.id, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
       subtitle: Text(
-        '${bn(p['percent'])}% ছাড়, সর্বোচ্চ ${taka(p['max'] as num)} · '
-        '${over ? 'মেয়াদ শেষ' : '${bn('${until.day}/${until.month}/${until.year}')} পর্যন্ত'}',
+        t('${bn(p['percent'])}% ছাড়, সর্বোচ্চ ${taka(p['max'] as num)} · '
+        '${over ? 'মেয়াদ শেষ' : '${bn('${until.day}/${until.month}/${until.year}')} পর্যন্ত'}', '${bn(p['percent'])}% off, up to ${taka(p['max'] as num)} · ${over ? 'expired' : 'until ${bn('${until.day}/${until.month}/${until.year}')}'}'),
         style: TextStyle(fontSize: 14, color: kMuted),
       ),
       trailing: over

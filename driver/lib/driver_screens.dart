@@ -6,6 +6,7 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'driver_state.dart';
+import 'errand_buy.dart';
 
 // চালকের অ্যাপের বাড়তি রং
 Color get kSoft => Look.dark ? const Color(0xFFD3DDD9) : const Color(0xFF3D4F48);
@@ -454,7 +455,7 @@ class _RequestCardState extends State<_RequestCard> {
       child: Column(
         children: [
           Text(
-            d.order != null ? S.newOrder : d.parcel == null ? S.newRequest : S.newParcel,
+            d.errand != null ? S.newList(d.errand!.items.length) : d.order != null ? S.newOrder : d.parcel == null ? S.newRequest : S.newParcel,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
           ),
           const SizedBox(height: 12),
@@ -504,6 +505,15 @@ class _RequestCardState extends State<_RequestCard> {
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAmberInk),
                   ),
                 ],
+                if (d.errand case final e?) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    e.items.map((i) => i.line).join(' · '),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAmberInk),
+                  ),
+                ],
                 if (d.order case final o?) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -522,7 +532,7 @@ class _RequestCardState extends State<_RequestCard> {
             ),
           ),
           const SizedBox(height: 10),
-          if (d.order != null) _OrderMoney(d) else Row(
+          if (d.errand case final e?) ErrandMoney(e, d) else if (d.order != null) _OrderMoney(d) else Row(
             children: [
               Expanded(
                 child: Text(S.fareCash, style: TextStyle(fontSize: 14, color: kMuted)),
@@ -640,6 +650,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
   }
 
   /// ক্রেতার পিন দিয়ে দোকানের অর্ডার শেষ
+  /// দোকানের অর্ডার, বাজারের লিস্ট: দুটোতেই পিন লাগে জিনিস হাতে দেওয়ার সময়
   Future<void> _deliver() => _act(widget.d.endRide(toAsciiDigits(pin.text.trim())));
 
   Future<void> _start() async {
@@ -662,7 +673,14 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
 
     final parcel = d.parcel;
     final order = d.order;
-    final title = order != null
+    final errand = d.errand;
+    final title = errand != null
+        ? switch (step) {
+            TripStep.toPickup => S.goingToMarket,
+            TripStep.waiting => S.buyList,
+            TripStep.riding => S.goodsGoing,
+          }
+        : order != null
         ? switch (step) {
             TripStep.toPickup => S.goingToShop,
             TripStep.waiting => S.takeFromShop,
@@ -717,6 +735,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                if (errand != null && step != TripStep.waiting) ...[ErrandCard(errand, d), const SizedBox(height: 12)],
                 if (order != null) ...[_OrderCard(order, d, atShop: !riding), const SizedBox(height: 12)],
                 // দোকানের অর্ডারে ক্রেতাকে লাগে পৌঁছানোর সময়
                 if (order != null ? riding : !riding) ...[
@@ -733,6 +752,10 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 const Spacer(),
                 const SizedBox(height: 16),
                 switch (step) {
+                  TripStep.toPickup when errand != null => PrimaryButton(S.reachedMarket, color: kGo, onTap: () => _act(d.arriveAtPickup())),
+                  // কেনার বোতামটা দামের ঘরগুলোর সাথেই আছে (ErrandBuy)
+                  TripStep.waiting when errand != null => const SizedBox.shrink(),
+                  TripStep.riding when errand != null => PrimaryButton(S.goodsGiven, color: kGo, onTap: _deliver),
                   TripStep.toPickup => PrimaryButton(order != null ? S.reachedShop : parcel == null ? S.arrivedAtPickup : S.reachedSender, color: kGo, onTap: () => _act(d.arriveAtPickup())),
                   TripStep.waiting when order != null => PrimaryButton(S.gotGoods, color: kGo, onTap: () => _act(d.takeGoods())),
                   TripStep.waiting => PrimaryButton(parcel == null ? S.startWithPin : S.startParcel, color: kGo, onTap: _start),
@@ -801,7 +824,13 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
         final waited = DateTime.now().difference(d.arrivedAt ?? DateTime.now());
         final left = noShowWait - waited;
         final canCancel = left <= Duration.zero;
+        final errand = d.errand;
         return [
+          if (errand != null) ...[
+            ErrandBuy(d, errand, key: ValueKey(d.trip!.id)),
+            const SizedBox(height: 12),
+            if (!canCancel) Text(S.listCancelIn(_clock(left)), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: kMuted)),
+          ] else ...[
           DarkCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -826,6 +855,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           ),
           const SizedBox(height: 14),
           if (d.order == null) ..._pinBox(d.parcel == null ? S.enterPin : S.enterSenderPin),
+          ],
           const SizedBox(height: 10),
           if (canCancel)
             SizedBox(
@@ -837,7 +867,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                 ),
                 onPressed: () => _act(d.cancelNoShow()),
                 child: Text(
-                  d.order != null ? S.shopNotReady : d.parcel == null ? S.noShowCancel : S.senderMissing,
+                  errand != null ? S.nothingFoundCancel : d.order != null ? S.shopNotReady : d.parcel == null ? S.noShowCancel : S.senderMissing,
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kRed),
                 ),
               ),
@@ -882,7 +912,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           ),
           const SizedBox(height: 10),
           // পার্সেলের টাকা শুরুতেই নেওয়া হয়ে গেছে, দোকানের অর্ডারেরটা ওপরের কার্ডে
-          if (d.parcel == null && d.order == null) DarkCard(
+          if (d.parcel == null && !d.pinAtEnd) DarkCard(
             child: Column(
               children: [
                 Row(
@@ -902,11 +932,11 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           ),
           const SizedBox(height: 12),
           MapsButton(d.dropName, at: d.trip?.drop.point),
-          if (d.order != null) ...[
+          if (d.pinAtEnd) ...[
             const SizedBox(height: 14),
             ..._pinBox(S.enterBuyerPin),
             const SizedBox(height: 10),
-            Text(S.buyerMissing, style: TextStyle(fontSize: 13, color: kMuted)),
+            Text(d.errand != null ? S.listBuyerMissing : S.buyerMissing, style: TextStyle(fontSize: 13, color: kMuted)),
           ],
         ];
     }
@@ -1146,7 +1176,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
         Center(child: Icon(Icons.check_circle_rounded, color: kAccent, size: 64)),
         const SizedBox(height: 8),
         Text(
-          d.order != null ? S.goodsGiven : d.parcel == null ? S.rideDone : S.parcelDone,
+          d.pinAtEnd ? S.goodsGiven : d.parcel == null ? S.rideDone : S.parcelDone,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk),
         ),
@@ -1155,7 +1185,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
           padding: 18,
           child: Column(
             children: [
-              Text(d.order != null ? S.takeFromBuyer : d.parcel == null ? S.takeCash : S.cashTaken, style: TextStyle(fontSize: 14, color: kMuted)),
+              Text(d.pinAtEnd ? S.takeFromBuyer : d.parcel == null ? S.takeCash : S.cashTaken, style: TextStyle(fontSize: 14, color: kMuted)),
               const SizedBox(height: 4),
               Text(
                 taka(d.cash),
@@ -1185,7 +1215,7 @@ class _DriverRateScreenState extends State<DriverRateScreen> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
               ),
               const SizedBox(height: 10),
-              Text(d.order != null ? S.rateBuyer : d.parcel == null ? S.ratePassenger : S.rateSender, style: TextStyle(fontSize: 15, color: kSoft)),
+              Text(d.pinAtEnd ? S.rateBuyer : d.parcel == null ? S.ratePassenger : S.rateSender, style: TextStyle(fontSize: 15, color: kSoft)),
               const SizedBox(height: 6),
               // ছোট ফোনে পাঁচ তারা না আঁটলে একটু ছোট হয়
               FittedBox(fit: BoxFit.scaleDown, child: Row(

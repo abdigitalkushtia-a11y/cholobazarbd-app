@@ -7,19 +7,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin_data.dart';
 import 'colors.dart';
+import 'words.dart';
 
 // ধাপ ৪: চালকের তালিকা, কাগজ যাচাই, অনুমোদন বা ফেরত, কাগজের ছবি মোছা।
 
 typedef DriverDoc = DocumentReference<Map<String, dynamic>>;
 
 /// চালকের অ্যাপের docKinds-এর সাথে একই নাম
-const docNames = {
-  'photo': 'নিজের ছবি',
-  'nidFront': 'NID সামনের পাশ',
-  'nidBack': 'NID পেছনের পাশ',
-  'license': 'ড্রাইভিং লাইসেন্\u200Cস',
-  'bike': 'বাইক ও নম্বর প্লেট',
-  'bikePaper': 'রেজিস্ট্রেশনের কাগজ',
+Map<String, String> get docNames => {
+  'photo': t('নিজের ছবি', 'Own photo'),
+  'nidFront': t('NID সামনের পাশ', 'NID front'),
+  'nidBack': t('NID পেছনের পাশ', 'NID back'),
+  'license': t('ড্রাইভিং লাইসেন্\u200Cস', 'Driving licence'),
+  'bike': t('বাইক ও নম্বর প্লেট', 'Bike and number plate'),
+  'bikePaper': t('রেজিস্ট্রেশনের কাগজ', 'Registration paper'),
 };
 
 /// যে ছবিগুলো এখনো জমা নেই (যেমন আগের অ্যাপ থেকে শুধু চারটা দেওয়া)
@@ -33,11 +34,11 @@ List<String> missingDocs(Map<String, dynamic> d) {
 
 /// অবস্থার নাম আর রং
 (String, Color) driverStatusText(Map<String, dynamic> d) {
-  if ('${d['bikePlate'] ?? ''}'.isEmpty) return ('কাগজ জমা দেননি', kMuted);
+  if ('${d['bikePlate'] ?? ''}'.isEmpty) return (t('কাগজ জমা দেননি', 'No papers sent yet'), kMuted);
   return switch (d['status']) {
-    'approved' => ('অনুমোদিত', kAccent),
-    'returned' => ('ফেরত দেওয়া', kRed),
-    _ => ('যাচাই করুন', kAmberInk),
+    'approved' => (t('অনুমোদিত', 'Approved'), kAccent),
+    'returned' => (t('ফেরত দেওয়া', 'Sent back'), kRed),
+    _ => (t('যাচাই করুন', 'Needs checking'), kAmberInk),
   };
 }
 
@@ -57,7 +58,7 @@ class DriverList extends StatelessWidget {
     final all = FirebaseFirestore.instance.collection('drivers');
     return LiveList(
       query: pendingOnly ? all.where('status', isEqualTo: 'pending') : all.limit(500),
-      empty: pendingOnly ? 'অনুমোদনের অপেক্ষায় কেউ নেই' : 'এখনো কোনো চালক নেই',
+      empty: pendingOnly ? t('অনুমোদনের অপেক্ষায় কেউ নেই', 'Nobody is waiting for approval') : t('এখনো কোনো চালক নেই', 'No drivers yet'),
       row: (d) {
         final (text, color) = driverStatusText(d.data());
         return InkWell(
@@ -89,11 +90,11 @@ class DriverDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kGround,
-      appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: const Text('চালক যাচাই')),
+      appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: Text(t('চালক যাচাই', 'Check driver'))),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: doc.snapshots(),
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed)));
+          if (snap.hasError) return Center(child: Text(t('পড়া যায়নি: ${snap.error}', 'Could not load: ${snap.error}'), style: TextStyle(color: kRed)));
           final data = snap.data?.data();
           if (data == null) return Center(child: CircularProgressIndicator(color: kAccent));
           return ListView(
@@ -145,11 +146,11 @@ class DriverFacts extends StatelessWidget {
         children: [
           Text('${d['name'] ?? ''}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
           Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
-          line('ফোন', phoneText(d['phone'])),
-          line('বাইকের নম্বর', '${d['bikePlate'] ?? ''}'),
-          line('মডেল ও রং', '${d['bikeModel'] ?? ''}'),
-          line('জমার তারিখ', dateText(d['appliedAt'])),
-          if (d['status'] == 'returned' && reason.isNotEmpty) line('ফেরতের কারণ', reason),
+          line(t('ফোন', 'Phone'), phoneText(d['phone'])),
+          line(t('বাইকের নম্বর', 'Bike number'), '${d['bikePlate'] ?? ''}'),
+          line(t('মডেল ও রং', 'Model and colour'), '${d['bikeModel'] ?? ''}'),
+          line(t('জমার তারিখ', 'Applied on'), dateText(d['appliedAt'])),
+          if (d['status'] == 'returned' && reason.isNotEmpty) line(t('ফেরতের কারণ', 'Reason sent back'), reason),
         ],
       ),
     );
@@ -168,14 +169,14 @@ class DriverChecklist extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'অনুমোদনের আগে মেলান',
+            t('অনুমোদনের আগে মেলান', 'Check before approving'),
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk),
           ),
-          for (final t in [
-            'লেখা নম্বর (${d['bikePlate']}), প্লেটের নম্বর আর কাগজের নম্বর এক',
-            'রেজিস্ট্রেশনের কাগজে মালিকের নাম আর NID-র নাম এক',
-            'লাইসেন্\u200Cসের নাম আর NID-র নাম এক',
-            'নিজের ছবি আর NID-র ছবি একই মানুষের',
+          for (final line in [
+            t('লেখা নম্বর (${d['bikePlate']}), প্লেটের নম্বর আর কাগজের নম্বর এক', 'The number typed (${d['bikePlate']}), the plate and the paper all match'),
+            t('রেজিস্ট্রেশনের কাগজে মালিকের নাম আর NID-র নাম এক', 'The owner on the registration paper matches the NID name'),
+            t('লাইসেন্\u200Cসের নাম আর NID-র নাম এক', 'The licence name matches the NID name'),
+            t('নিজের ছবি আর NID-র ছবি একই মানুষের', 'The own photo and the NID photo are the same person'),
           ])
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -184,12 +185,12 @@ class DriverChecklist extends StatelessWidget {
                 children: [
                   Icon(Icons.compare_arrows, size: 20, color: kAccent),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(t, style: TextStyle(fontSize: 15, color: kInk))),
+                  Expanded(child: Text(line, style: TextStyle(fontSize: 15, color: kInk))),
                 ],
               ),
             ),
           const SizedBox(height: 8),
-          Text('না মিললে কারণ লিখে ফেরত দিন।', style: TextStyle(fontSize: 14, color: kMuted)),
+          Text(t('না মিললে কারণ লিখে ফেরত দিন।', 'If something does not match, write the reason and send it back.'), style: TextStyle(fontSize: 14, color: kMuted)),
         ],
       ),
     );
@@ -198,10 +199,11 @@ class DriverChecklist extends StatelessWidget {
 
 /// কাগজের ছবি (চালকের, আর [folder] ও [names] দিলে দোকানের)। চাপলে বড় হয়।
 class DriverDocs extends StatefulWidget {
-  const DriverDocs(this.doc, {super.key, this.folder = 'driverDocs', this.names = docNames});
+  const DriverDocs(this.doc, {super.key, this.folder = 'driverDocs', Map<String, String>? names}) : _names = names;
   final DriverDoc doc;
   final String folder;
-  final Map<String, String> names;
+  final Map<String, String>? _names;
+  Map<String, String> get names => _names ?? docNames;
 
   @override
   State<DriverDocs> createState() => _DriverDocsState();
@@ -248,8 +250,8 @@ class _DriverDocsState extends State<DriverDocs> {
         builder: (context, snap) {
           if (snap.hasError) {
             return Row(children: [
-              Expanded(child: Text('ছবি আনা যায়নি', style: TextStyle(color: kRed))),
-              TextButton(onPressed: () => setState(() => _files = _load()), child: const Text('আবার চেষ্টা করুন')),
+              Expanded(child: Text(t('ছবি আনা যায়নি', 'Could not load the photos'), style: TextStyle(color: kRed))),
+              TextButton(onPressed: () => setState(() => _files = _load()), child: Text(t('আবার চেষ্টা করুন', 'Try again'))),
             ]);
           }
           final files = snap.data;
@@ -257,8 +259,8 @@ class _DriverDocsState extends State<DriverDocs> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('কাগজপত্র', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
-              Text('ছবিতে চাপলে বড় হবে', style: TextStyle(fontSize: 14, color: kMuted)),
+              Text(t('কাগজপত্র', 'Papers'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+              Text(t('ছবিতে চাপলে বড় হবে', 'Tap a photo to make it bigger'), style: TextStyle(fontSize: 14, color: kMuted)),
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, box) {
@@ -282,7 +284,7 @@ class _DriverDocsState extends State<DriverDocs> {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(color: kGreenLight, borderRadius: BorderRadius.circular(12)),
                                   child: files[e.key] == null
-                                      ? Text('ছবি নেই', style: TextStyle(color: kMuted))
+                                      ? Text(t('ছবি নেই', 'No photo'), style: TextStyle(color: kMuted))
                                       : Image.memory(files[e.key]!, fit: BoxFit.contain),
                                 ),
                               ),
@@ -329,7 +331,7 @@ class _DriverActionsState extends State<DriverActions> {
       await work().timeout(const Duration(seconds: 30));
       result = done;
     } catch (e) {
-      result = 'হয়নি, আবার চেষ্টা করুন: $e';
+      result = t('হয়নি, আবার চেষ্টা করুন: $e', 'That did not work, try again: $e');
     }
     if (mounted) {
       setState(() {
@@ -346,7 +348,7 @@ class _DriverActionsState extends State<DriverActions> {
           title: Text(title),
           content: Text(text),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('না', 'No'))),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: danger ? kDanger : kGreen),
               onPressed: () => Navigator.pop(ctx, true),
@@ -358,8 +360,8 @@ class _DriverActionsState extends State<DriverActions> {
       false;
 
   Future<void> _approve() async {
-    if (!await _sure('অনুমোদন দেবেন?', '${widget.data['name']} চালক হিসেবে অনলাইন হতে পারবেন।', 'হ্যাঁ, অনুমোদন দিন')) return;
-    await _run('অনুমোদন দেওয়া হয়েছে ✓', () async {
+    if (!await _sure(t('অনুমোদন দেবেন?', 'Approve?'), t('${widget.data['name']} চালক হিসেবে অনলাইন হতে পারবেন।', '${widget.data['name']} will be able to go online as a driver.'), t('হ্যাঁ, অনুমোদন দিন', 'Yes, approve'))) return;
+    await _run(t('অনুমোদন দেওয়া হয়েছে ✓', 'Approved ✓'), () async {
       // আগে লোকেশন পাঠানোর অনুমতি, তারপর অনুমোদন: চালকের অ্যাপ খুললেই যেন অনলাইন হতে পারে
       await _live.ref('approvedDrivers/${widget.doc.id}').set(true);
       await widget.doc.update({
@@ -371,9 +373,9 @@ class _DriverActionsState extends State<DriverActions> {
   }
 
   Future<void> _return() async {
-    final reason = await showDialog<String>(context: context, builder: (_) => const ReasonDialog());
+    final reason = await showDialog<String>(context: context, builder: (_) => ReasonDialog());
     if (reason == null) return;
-    await _run('ফেরত দেওয়া হয়েছে', () async {
+    await _run(t('ফেরত দেওয়া হয়েছে', 'Sent back'), () async {
       // আগে লোকেশন পাঠানো বন্ধ, তারপর ফেরত
       await _live.ref('approvedDrivers/${widget.doc.id}').remove();
       await _live.ref('driverLocations/${widget.doc.id}').remove();
@@ -384,14 +386,14 @@ class _DriverActionsState extends State<DriverActions> {
 
   Future<void> _deleteDocs() async {
     if (!await _sure(
-      'সত্যিই মুছবেন?',
-      '${widget.data['name']}-এর সব ছবি মুছে যাবে, আর ফেরত আনা যাবে না।',
-      'হ্যাঁ, মুছুন',
+      t('সত্যিই মুছবেন?', 'Really delete?'),
+      t('${widget.data['name']}-এর সব ছবি মুছে যাবে, আর ফেরত আনা যাবে না।', 'All photos of ${widget.data['name']} will be deleted and cannot be brought back.'),
+      t('হ্যাঁ, মুছুন', 'Yes, delete'),
       danger: true,
     )) {
       return;
     }
-    await _run('ছবি মোছা হয়েছে', () async {
+    await _run(t('ছবি মোছা হয়েছে', 'Photos deleted'), () async {
       final db = FirebaseFirestore.instance;
       final batch = db.batch();
       for (final k in docNames.keys) {
@@ -415,13 +417,13 @@ class _DriverActionsState extends State<DriverActions> {
         children: [
           if (!applied)
             Text(
-              'এই চালক এখনো বাইকের তথ্য আর কাগজ জমা দেননি। নতুন অ্যাপে ঢুকলে তাঁকে জমা দিতে বলবে।',
+              t('এই চালক এখনো বাইকের তথ্য আর কাগজ জমা দেননি। নতুন অ্যাপে ঢুকলে তাঁকে জমা দিতে বলবে।', 'This driver has not sent the bike details and papers yet. The new app will ask for them at login.'),
               style: TextStyle(fontSize: 15, color: kMuted),
             ),
           // আগের অ্যাপ থেকে চারটা ছবি দেওয়া চালক: বাকিগুলো ছাড়া অনুমোদন নয়
           if (applied && missing.isNotEmpty && (d['status'] == 'pending' || (approved && hasDocs))) ...[
             Text(
-              'বাকি ছবি: ${missing.join(', ')}। কারণ লিখে ফেরত দিলে চালক নতুন অ্যাপ থেকে দিতে পারবেন।',
+              t('বাকি ছবি: ${missing.join(', ')}। কারণ লিখে ফেরত দিলে চালক নতুন অ্যাপ থেকে দিতে পারবেন।', 'Missing photos: ${missing.join(', ')}. Write the reason and send it back, then the driver can add them from the new app.'),
               style: TextStyle(fontSize: 15, color: kRed),
             ),
             const SizedBox(height: 10),
@@ -430,7 +432,7 @@ class _DriverActionsState extends State<DriverActions> {
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 50)),
               onPressed: busy ? null : _approve,
-              child: const Text('অনুমোদন দিন', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              child: Text(t('অনুমোদন দিন', 'Approve'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 10),
           ],
@@ -442,7 +444,7 @@ class _DriverActionsState extends State<DriverActions> {
                 minimumSize: const Size(0, 50),
               ),
               onPressed: busy ? null : _return,
-              child: Text(approved ? 'অনুমোদন তুলে নিন (কারণ লিখে)' : 'কারণ লিখে ফেরত দিন',
+              child: Text(approved ? t('অনুমোদন তুলে নিন (কারণ লিখে)', 'Take back approval (write why)') : t('কারণ লিখে ফেরত দিন', 'Write the reason and send back'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           if (hasDocs) ...[
@@ -451,7 +453,7 @@ class _DriverActionsState extends State<DriverActions> {
               style: TextButton.styleFrom(foregroundColor: kRed, minimumSize: const Size(0, 48)),
               onPressed: busy ? null : _deleteDocs,
               icon: const Icon(Icons.delete_outline),
-              label: const Text('কাগজের ছবি মুছুন'),
+              label: Text(t('কাগজের ছবি মুছুন', 'Delete the paper photos')),
             ),
           ],
           if (note != null) ...[
@@ -466,8 +468,10 @@ class _DriverActionsState extends State<DriverActions> {
 
 /// ফেরত দেওয়ার কারণ লেখা (চালক বা দোকানদার এটা অ্যাপে দেখবেন)
 class ReasonDialog extends StatefulWidget {
-  const ReasonDialog({super.key, this.who = 'চালক', this.hint = 'যেমন: NID-র ছবি ঝাপসা, আবার তুলুন'});
-  final String who, hint;
+  const ReasonDialog({super.key, String? who, String? hint}) : _who = who, _hint = hint;
+  final String? _who, _hint;
+  String get who => _who ?? t('চালক', 'The driver');
+  String get hint => _hint ?? t('যেমন: NID-র ছবি ঝাপসা, আবার তুলুন', 'e.g. The NID photo is blurry, take it again');
 
   @override
   State<ReasonDialog> createState() => _ReasonDialogState();
@@ -486,7 +490,7 @@ class _ReasonDialogState extends State<ReasonDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('কেন ফেরত দিচ্ছেন?'),
+      title: Text(t('কেন ফেরত দিচ্ছেন?', 'Why are you sending it back?')),
       content: TextField(
         controller: _text,
         autofocus: true,
@@ -495,12 +499,12 @@ class _ReasonDialogState extends State<ReasonDialog> {
         minLines: 2,
         decoration: InputDecoration(
           hintText: widget.hint,
-          helperText: '${widget.who} এই লেখাটা দেখবেন',
-          errorText: missing ? 'কারণটা লিখুন' : null,
+          helperText: t('${widget.who} এই লেখাটা দেখবেন', '${widget.who} will see this text'),
+          errorText: missing ? t('কারণটা লিখুন', 'Write the reason') : null,
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('না')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t('না', 'No'))),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: kDanger),
           onPressed: () {
@@ -508,7 +512,7 @@ class _ReasonDialogState extends State<ReasonDialog> {
             if (t.isEmpty) return setState(() => missing = true);
             Navigator.pop(context, t);
           },
-          child: const Text('ফেরত দিন'),
+          child: Text(t('ফেরত দিন', 'Send back')),
         ),
       ],
     );

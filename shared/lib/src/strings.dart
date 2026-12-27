@@ -451,6 +451,73 @@ class S {
   static String get shopWord => _t('দোকান', 'Shop');
   static String get itemsWord => _t('জিনিস', 'Items');
 
+  // ---------- লিস্ট দিয়ে বাজার ----------
+  static String get listBazar => _t('লিস্ট দিয়ে বাজার', 'Bazar by list');
+  static String get listBazarSub => _t('যা লাগবে লিখুন, চালক কিনে এনে দেবেন', 'Write what you need and a driver will buy it');
+  static String get whatNeeded => _t('কী কী লাগবে', 'What do you need?');
+  static String get listItem => _t('জিনিস', 'Item');
+  static String get listItemHint => _t('আলু', 'Potato');
+  static String get itemQty => _t('কতটুকু', 'Amount');
+  static String get itemQtyHint => _t('২ কেজি', '2 kg');
+  static String get removeItem => _t('বাদ দিন', 'Remove');
+  static String get addAnother => _t('আরেকটা জিনিস', 'Another item');
+  static String get maxGoods => _t('সব মিলিয়ে সর্বোচ্চ কত টাকার?', 'At most how much in total?');
+  static String get maxGoodsHint => _t('এর বেশি হলে চালক কিনবেন না', "The driver won't buy for more than this");
+  static String get needItems => _t('অন্তত একটা জিনিস লিখুন', 'Write at least one item');
+  static String get needLimit => _t('সর্বোচ্চ কত টাকার বাজার, লিখুন', 'Write the most you want to spend');
+  static String limitTooHigh(int n) =>
+      _t('এক লিস্টে সর্বোচ্চ ${taka(n)} লেখা যায়', 'You can write up to ${taka(n)} for one list');
+  static String get whichMarket => _t('কোন বাজার থেকে', 'From which market');
+  static String get needMarket => _t('কোন বাজার থেকে, সেটা বাছুন', 'Choose the market');
+  static String get marketTooFar => _t('বাজার থেকে জায়গাটা বেশি দূরে', 'This place is too far from the market');
+  static String get listOff => _t('লিস্ট দিয়ে বাজার এখন বন্ধ আছে', 'Bazar by list is off right now');
+  static String upToTaka(int n) => _t('${taka(n)} পর্যন্ত', 'Up to ${taka(n)}');
+  static String get errandFee => _t('বাজার করার চার্জ', 'Shopping charge');
+  static String get mostYouPay => _t('সর্বোচ্চ দেবেন', 'You pay at most');
+  static String get lessIfLess => _t('আসল বিল কম হলে কমই দেবেন। নগদ টাকা দেবেন জিনিস হাতে পেয়ে।', 'If the real bill is less, you pay less. Pay in cash when you get the goods.');
+  static String get sendToBazar => _t('বাজার করতে পাঠান', 'Send to the bazar');
+  static String get listDenied => _t('চার্জ বা সীমা বদলেছে। দেখে আবার চাপুন।', 'The charge or limit has changed. Check and try again.');
+  static String get toMarket => _t('চালক বাজারে যাচ্ছেন', 'The driver is going to the market');
+  static String get buyingNow => _t('চালক বাজার করছেন', 'The driver is shopping');
+  static String get buyingHint => _t('কেনা শেষ হলে এখানে আসল দাম দেখবেন', 'The real prices will show here when done');
+  static String get stepFound => _t('চালক পাওয়া গেছে', 'Driver found');
+  static String get stepBought => _t('কেনা শেষ', 'Shopping done');
+  static String get notFound => _t('পাননি', 'Not found');
+  static String get seePhoto => _t('জিনিসের ছবি দেখুন', 'See the photo of the goods');
+  static String get noPhoto => _t('ছবি আনা যায়নি', "Couldn't load the photo");
+  static String get cancelList => _t('বাজার বাতিল করুন', 'Cancel');
+  static String get listCannotCancel =>
+      _t('চালক বাজারে পৌঁছে গেছেন, তাই আর বাতিল করা যাবে না। কিছু বলার থাকলে কল করুন।', 'The driver is at the market, so this can no longer be cancelled. Call the driver if you need anything.');
+  static String get listNotBought => _t('চালক জিনিস কিনতে পারেননি, তাই বাজার বাতিল হয়েছে', "The driver couldn't buy the goods, so it was cancelled");
+  static String get listArrived => _t('বাজার পৌঁছে গেছে', 'Your bazar has arrived');
+
+  // ---------- চালকের কাছে বাজারের লিস্ট ----------
+  static String newList(int n) => _t('বাজার করতে হবে · ${digits(n)}টা জিনিস', 'Shopping list · $n ${n == 1 ? 'item' : 'items'}');
+  static String get ownMoney => _t('নিজের কাছে লাগবে', 'You need on hand');
+  static String get yourCharge => _t('আপনার চার্জ', 'Your charge');
+  static String get goodsPaidBack => _t('জিনিসের টাকা ক্রেতা ফেরত দেবেন', 'The customer pays you back for the goods');
+  static String get goingToMarket => _t('বাজারে যাচ্ছেন', 'Going to the market');
+  static String get reachedMarket => _t('বাজারে পৌঁছেছি', "I've reached the market");
+  static String get buyList => _t('বাজার করুন', 'Buy the items');
+  static String get realPrice => _t('কত নিল', 'Price');
+  static String get notFoundMe => _t('পাইনি', 'Not found');
+  static String get totalBill => _t('মোট কেনা', 'Total bought');
+  static String customerLimit(int n) => _t('ক্রেতার সীমা ${taka(n)}', 'Customer limit ${taka(n)}');
+  static String overCustomerLimit(int n) =>
+      _t('ক্রেতার সীমা ${taka(n)}, এর বেশি কেনা যাবে না', "The customer's limit is ${taka(n)}, don't buy for more");
+  static String get takeGoodsPhoto => _t('জিনিস বা রসিদের ছবি তুলুন', 'Take a photo of the goods or receipt');
+  static String get retakePhoto => _t('আবার ছবি তুলুন', 'Take the photo again');
+  static String get boughtAndGo => _t('কেনা শেষ, রওনা দিলাম', 'Done shopping, on my way');
+  static String get fillEveryItem => _t('প্রতিটা জিনিসের দাম লিখুন, না পেলে "পাইনি" চাপুন', 'Write a price for every item, or press "Not found"');
+  static String get nothingBought =>
+      _t('কিছুই না পেলে ক্রেতাকে কল করে জানান, তারপর নিচের বোতামে বাতিল করুন', 'If you found nothing, call the customer, then cancel with the button below');
+  static String get needPhoto => _t('আগে জিনিসের ছবি তুলুন', 'Take a photo of the goods first');
+  static String listCancelIn(String time) => _t('কিছু না পেলে ${digits(time)} পর বাতিল করা যাবে', 'If you find nothing, you can cancel in $time');
+  static String get nothingFoundCancel => _t('জিনিস পাওয়া যায়নি, বাতিল', 'Nothing found, cancel');
+  static String get listBuyerMissing =>
+      _t('ক্রেতাকে না পেলে কল করুন। তবু না পেলে জিনিস রেখে অ্যাডমিনকে জানান।', "If you can't find the customer, call them. If that fails, keep the goods and tell the admin.");
+  static String get listCancelledDriver => _t('ক্রেতা বাজার বাতিল করেছেন', 'The customer cancelled the shopping');
+
   // ---------- দোকানদারের কাছে অর্ডার ----------
   static String get newOrder => _t('নতুন অর্ডার', 'New order');
   static String get takeOrder => _t('গ্রহণ করুন', 'Accept');

@@ -12,6 +12,7 @@ import 'admin_ride_page.dart';
 import 'colors.dart';
 import 'map_base.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // ধাপ ৬: লাইভ ম্যাপ। চালকের জায়গা driverLocations থেকে (শুধু অ্যাডমিন দেখে), যাত্রীর নাম চলতি রাইড থেকে।
 
@@ -103,7 +104,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
   @override
   Widget build(BuildContext context) {
     final spots = _spots;
-    if (failed) return Panel(child: Text('ম্যাপের তথ্য পড়া যায়নি। পাতাটা আবার খুলুন।', style: TextStyle(color: kRed)));
+    if (failed) return Panel(child: Text(t('ম্যাপের তথ্য পড়া যায়নি। পাতাটা আবার খুলুন।', 'Could not load the map data. Open the page again.'), style: TextStyle(color: kRed)));
     if (spots == null) return Center(child: CircularProgressIndicator(color: kAccent));
     final byDriver = {
       for (final d in _rides)
@@ -192,15 +193,15 @@ class _LiveMapViewState extends State<LiveMapView> {
 
   static String ago(DateTime seen) {
     final s = DateTime.now().difference(seen).inSeconds;
-    if (s < 60) return '${bn(s < 0 ? 0 : s)} সেকেন্ড আগে';
-    return '${bn(s ~/ 60)} মিনিট আগে';
+    if (s < 60) return t('${bn(s < 0 ? 0 : s)} সেকেন্ড আগে', '${bn(s < 0 ? 0 : s)} seconds ago');
+    return t('${bn(s ~/ 60)} মিনিট আগে', '${bn(s ~/ 60)} minutes ago');
   }
 
   (String, Color) _state(DriverSpot d) {
-    if (d.ride != null) return ('রাইডে', kBusy);
+    if (d.ride != null) return (t('রাইডে', 'On a ride'), kBusy);
     // ৩ মিনিট খবর নেই: নেট বা ফোন বন্ধ, যাত্রীর অ্যাপও তখন তাকে বাদ দেয়
-    if (DateTime.now().difference(d.seen) > const Duration(minutes: 3)) return ('সাড়া নেই', kMuted);
-    return ('খালি', kAccent);
+    if (DateTime.now().difference(d.seen) > const Duration(minutes: 3)) return (t('সাড়া নেই', 'No signal'), kMuted);
+    return (t('খালি', 'Free'), kAccent);
   }
 
   Widget _row(DriverSpot d) {
@@ -210,10 +211,10 @@ class _LiveMapViewState extends State<LiveMapView> {
       contentPadding: EdgeInsets.zero,
       minTileHeight: 56,
       onTap: () => _map.move(d.at, 16),
-      title: Text(d.name.isEmpty ? 'চালক' : d.name,
+      title: Text(d.name.isEmpty ? t('চালক', 'Driver') : d.name,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
       subtitle: Text(
-        r == null ? ago(d.seen) : 'যাত্রী: ${r['riderName']} · ${r['pickupName']} → ${r['dropName']}\n${ago(d.seen)}',
+        r == null ? ago(d.seen) : t('যাত্রী: ${r['riderName']} · ${r['pickupName']} → ${r['dropName']}\n${ago(d.seen)}', 'Rider: ${r['riderName']} · ${r['pickupName']} → ${r['dropName']}\n${ago(d.seen)}'),
         style: TextStyle(fontSize: 14, color: kMuted),
       ),
       trailing: Row(
@@ -222,7 +223,7 @@ class _LiveMapViewState extends State<LiveMapView> {
           Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
           if (r != null)
             IconButton(
-              tooltip: 'রাইডটা খুলুন',
+              tooltip: t('রাইডটা খুলুন', 'Open the ride'),
               onPressed: () => widget.onRide?.call(d.id),
               icon: Icon(Icons.route_outlined, color: kAccent),
             ),
@@ -307,11 +308,11 @@ class _LiveMapViewState extends State<LiveMapView> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    _button('কাছে আনুন', () => _zoom(1), icon: Icons.add),
+                    _button(t('কাছে আনুন', 'Zoom in'), () => _zoom(1), icon: Icons.add),
                     const SizedBox(height: 8),
-                    _button('দূরে নিন', () => _zoom(-1), icon: Icons.remove),
+                    _button(t('দূরে নিন', 'Zoom out'), () => _zoom(-1), icon: Icons.remove),
                     const SizedBox(height: 8),
-                    _button('পুরো শহর দেখুন', () => _map.move(kushtia, cityZoom), icon: Icons.location_city, text: 'পুরো শহর'),
+                    _button(t('পুরো শহর দেখুন', 'See the whole city'), () => _map.move(kushtia, cityZoom), icon: Icons.location_city, text: t('পুরো শহর', 'Whole city')),
                   ],
                 ),
               ),
@@ -324,11 +325,11 @@ class _LiveMapViewState extends State<LiveMapView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('অনলাইন চালক: ${bn(drivers.length)} জন',
+          Text(t('অনলাইন চালক: ${bn(drivers.length)} জন', 'Drivers online: ${bn(drivers.length)}'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
-          Text('সবুজ = খালি, কমলা = রাইডে, ধূসর = সাড়া নেই', style: TextStyle(fontSize: 13, color: kMuted)),
+          Text(t('সবুজ = খালি, কমলা = রাইডে, ধূসর = সাড়া নেই', 'Green = free, orange = on a ride, grey = no signal'), style: TextStyle(fontSize: 13, color: kMuted)),
           const SizedBox(height: 8),
-          if (drivers.isEmpty) Text('এখন কেউ অনলাইনে নেই', style: TextStyle(fontSize: 16, color: kMuted)),
+          if (drivers.isEmpty) Text(t('এখন কেউ অনলাইনে নেই', 'Nobody is online now'), style: TextStyle(fontSize: 16, color: kMuted)),
           for (final d in drivers) _row(d),
         ],
       ),

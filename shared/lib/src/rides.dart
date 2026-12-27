@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -8,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'auth.dart';
 import 'complaint.dart';
+import 'errand.dart';
 import 'geo.dart';
 import 'money.dart';
 import 'orders.dart';
@@ -77,6 +79,7 @@ class BookedRide {
     this.commission,
     this.parcel,
     this.order,
+    this.errand,
   });
   final String id;
   final Place pickup;
@@ -114,11 +117,22 @@ class BookedRide {
   /// null = দোকানের অর্ডার নয়
   final ShopOrder? order;
 
-  /// যাত্রী হাতে যত দেবেন। দোকানের অর্ডারে জিনিসের দামসহ।
-  int get toPay => fare - discount + (order?.goods ?? 0);
+  /// null = লিস্ট দিয়ে বাজার নয়
+  final Errand? errand;
+
+  /// জিনিসের দাম (দোকানের অর্ডার বা কেনা বাজার), রাইডে ০
+  int get goods => order?.goods ?? errand?.goods ?? 0;
+
+  /// যাত্রী হাতে যত দেবেন, জিনিসের দামসহ
+  int get toPay => fare - discount + goods;
+
+  /// পিন লাগে শেষে, ক্রেতার হাতে জিনিস দেওয়ার সময় (রাইড আর পার্সেলে শুরুতে)
+  bool get pinAtEnd => order != null || errand != null;
 
   /// দোকানের অর্ডার ক্রেতা এখন বাতিল করতে পারেন কি না: দোকান নেওয়ার আগে, বা ৪৫ মিনিটেও চালক না পেলে
+  /// লিস্টের বাজার বাতিল করা যায় চালক বাজারে পৌঁছানোর আগে পর্যন্ত, তারপর তিনি নিজের টাকায় কেনা শুরু করেন
   bool get buyerCanCancel => switch (status) {
+    RideStatus.searching || RideStatus.accepted when errand != null => true,
     RideStatus.placed => true,
     RideStatus.cooking || RideStatus.searching =>
       createdAt != null && DateTime.now().difference(createdAt!) > orderPatience,
@@ -163,6 +177,7 @@ class BookedRide {
       commission: (d['commission'] as num?)?.toInt(),
       parcel: Parcel.from(d['parcel']),
       order: ShopOrder.from(d),
+      errand: Errand.from(d),
     );
   }
 
@@ -181,6 +196,7 @@ class BookedRide {
     DateTime? endedAt,
     int? discount,
     int? commission,
+    Errand? errand,
   }) => BookedRide(
     id: id,
     pickup: pickup,
@@ -200,6 +216,7 @@ class BookedRide {
     commission: commission ?? this.commission,
     parcel: parcel,
     order: order,
+    errand: errand ?? this.errand,
     status: status ?? this.status,
     driverId: driverId ?? this.driverId,
     driverName: driverName ?? this.driverName,
@@ -285,7 +302,14 @@ abstract class RideStore {
     Promo? promo,
     Parcel? parcel,
     ShopOrder? order,
+    Errand? errand,
   });
+
+  /// লিস্ট দিয়ে বাজার চালু কি না, সীমা আর চার্জ
+  Future<ErrandRules> errandRules();
+
+  /// চালকের তোলা জিনিসের ছবি, না থাকলে null
+  Future<Uint8List?> billPhoto(String id);
 
   // ---------- দোকানের অর্ডার ----------
   Future<ShopRules> shopRules();
@@ -414,6 +438,7 @@ class FirebaseRideStore implements RideStore {
     Promo? promo,
     Parcel? parcel,
     ShopOrder? order,
+    Errand? errand,
   }) async {
     final off = promo?.discount(quote.total) ?? 0;
     final ref = _db.collection('rides').doc();
@@ -440,6 +465,7 @@ class FirebaseRideStore implements RideStore {
           if (parcel != null) 'parcel': parcel.toMap(),
           if (order != null) 'shopId': order.shopId,
           if (order != null) 'order': order.toMap(),
+          if (errand != null) 'errand': errand.toMap(),
         });
         if (off > 0) {
           tx.set(_db.doc('promoUses/${rider.uid}_${promo!.code}'), {
@@ -469,10 +495,19 @@ class FirebaseRideStore implements RideStore {
       discount: off,
       parcel: parcel,
       order: order,
+      errand: errand,
       status: order == null ? RideStatus.searching : RideStatus.placed,
       createdAt: DateTime.now(),
     );
   }
+
+  @override
+  Future<ErrandRules> errandRules() async =>
+      ErrandRules.from((await _db.doc('settings/errand').get(_server).timeout(_wait)).data());
+
+  @override
+  Future<Uint8List?> billPhoto(String id) async =>
+      ((await _db.doc('rides/$id/bill/photo').get().timeout(_wait)).data()?['data'] as Blob?)?.bytes;
 
   @override
   Future<ShopRules> shopRules() async =>
@@ -618,6 +653,15 @@ class DemoRideStore implements RideStore {
   ParcelRules parcels = const ParcelRules();
   List<BookedRide> past = const [];
 
+  ErrandRules errands = const ErrandRules();
+  Uint8List? photo;
+
+  @override
+  Future<ErrandRules> errandRules() async => errands;
+
+  @override
+  Future<Uint8List?> billPhoto(String id) async => photo;
+
   // দোকানের দিক
   ShopRules shopping = const ShopRules();
   List<BookedRide> orders = const [];
@@ -693,8 +737,10 @@ class DemoRideStore implements RideStore {
     Promo? promo,
     Parcel? parcel,
     ShopOrder? order,
+    Errand? errand,
   }) async =>
       current = BookedRide(
+        errand: errand,
         parcel: parcel,
         order: order,
         status: order == null ? RideStatus.searching : RideStatus.placed,

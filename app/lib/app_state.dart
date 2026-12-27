@@ -25,6 +25,9 @@ enum Screen {
   store,
   cart,
   order,
+  errand,
+  errandSend,
+  errandTrip,
   notices,
   services,
   orders,
@@ -329,7 +332,9 @@ class AppState extends ChangeNotifier {
   /// ম্যাপ আর খোঁজা কোন জায়গার আশেপাশে হবে
   LatLng get around => _shopPicking
       ? draftPlace?.point ?? me ?? kushtiaCenter
-      : _deliverPicking
+      : pickingMarket
+      ? errandFrom?.point ?? deliverTo?.point ?? me ?? kushtiaCenter
+      : _deliverPicking || errandPick == false
       ? deliverTo?.point ?? me ?? store?.place.point ?? kushtiaCenter
       : pickup?.point ?? me ?? kushtiaCenter;
 
@@ -342,6 +347,7 @@ class AppState extends ChangeNotifier {
   /// চলতি অর্ডারটা পার্সেল কি না
   bool get isParcel => ride == null ? parcelMode : ride!.parcel != null;
   bool get isOrder => ride?.order != null;
+  bool get isErrand => ride?.errand != null;
 
   bool get parcelReady =>
       pickup != null &&
@@ -525,7 +531,7 @@ class AppState extends ChangeNotifier {
     if (_disposed || ride?.id != r.id) return;
     ride = r;
     _finder?.update(r);
-    final order = r.order != null;
+    final order = r.order != null, errand = r.errand != null;
     final Screen to;
     switch (r.status) {
       case RideStatus.placed || RideStatus.cooking:
@@ -536,16 +542,17 @@ class AppState extends ChangeNotifier {
         to = Screen.search;
       case RideStatus.accepted || RideStatus.arrived:
         _followDriver(r);
-        to = order ? Screen.order : Screen.track;
+        to = order ? Screen.order : errand ? Screen.errandTrip : Screen.track;
       case RideStatus.riding:
         _followDriver(r);
-        to = order ? Screen.order : Screen.ride;
+        to = order ? Screen.order : errand ? Screen.errandTrip : Screen.ride;
       case RideStatus.done:
         _endTrip();
         to = Screen.done;
       case RideStatus.cancelled:
         _homeNote = switch (r.cancelledBy) {
           'noShow' when order => S.orderNotReady,
+          'noShow' when errand => S.listNotBought,
           'shop' => S.orderRefused,
           'returned' => S.orderReturned,
           'noShow' => S.noShowForRider,
@@ -820,6 +827,159 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  // ---------- লিস্ট দিয়ে বাজার ----------
+  /// লিস্টের সারি: জিনিস আর কতটুকু। জায়গা বাছতে গেলে যেন না হারায়, তাই এখানে থাকে।
+  List<(String, String)> errandRows = [('', '')];
+  String errandLimit = '';
+  Place? errandFrom;
+
+  /// এখন কোন জায়গা বাছা হচ্ছে: true = বাজার, false = কোথায় পৌঁছাবে, null = কোনোটা না
+  bool? errandPick;
+  bool get pickingMarket => errandPick == true;
+  ErrandRules errandRules = const ErrandRules();
+  RouteInfo? errandRoute;
+  FareQuote? errandQuote;
+  bool errandQuoting = false;
+  String? errandProblem;
+  int _errandNo = 0;
+
+  List<ErrandItem> get errandItems => [
+    for (final (name, qty) in errandRows)
+      if (name.trim().isNotEmpty) ErrandItem(name.trim(), qty.trim()),
+  ];
+  int get errandMax => int.tryParse(toAsciiDigits(errandLimit.trim())) ?? 0;
+
+  /// লিস্টে কী বাকি, না থাকলে null
+  String? get errandListStop => !errandRules.on
+      ? S.listOff
+      : errandItems.isEmpty
+      ? S.needItems
+      : errandMax < 1
+      ? S.needLimit
+      : errandMax > errandRules.limit
+      ? S.limitTooHigh(errandRules.limit)
+      : null;
+
+  void openErrand() {
+    go(Screen.errand);
+    if (pickup == null) locate();
+    // সীমা আর চালু কি না আগেই জানা, নেট না থাকলে পরের পাতায় আবার দেখা হয়
+    rides.errandRules().then((r) {
+      errandRules = r;
+      notifyListeners();
+    }, onError: (_) {});
+  }
+
+  void openErrandSend() {
+    go(Screen.errandSend);
+    quoteErrand();
+  }
+
+  void pickErrandPlace({required bool market}) {
+    errandPick = market;
+    go(Screen.destination);
+  }
+
+  /// বাজার থেকে ক্রেতা পর্যন্ত রুট আর দুই চার্জ
+  Future<void> quoteErrand() async {
+    final no = ++_errandNo;
+    errandRoute = null;
+    errandQuote = null;
+    errandProblem = null;
+    bookError = null;
+    final a = errandFrom;
+    errandQuoting = a != null;
+    notifyListeners();
+    if (a == null) return;
+    if (deliverTo == null) await locate();
+    if (no != _errandNo || _disposed) return;
+    final b = deliverTo;
+    if (b == null) {
+      errandProblem = S.needDelivery;
+    } else if (metersBetween(a.point, b.point) > marketRadius) {
+      errandProblem = S.marketTooFar;
+    } else {
+      try {
+        final rules = await rides.errandRules(), rates = await rides.rates();
+        final r = await geo.route(a.point, b.point);
+        if (no != _errandNo) return;
+        errandRules = rules;
+        errandRoute = r;
+        errandQuote = rates.quote(r, extra: rules.fee);
+      } catch (_) {
+        if (no != _errandNo) return;
+        errandProblem = S.routeFailed;
+      }
+    }
+    errandQuoting = false;
+    notifyListeners();
+  }
+
+  /// পাঠানোর আগে শেষ বাধা, না থাকলে null
+  String? get errandStop => errandFrom == null ? S.needMarket : errandProblem ?? errandListStop;
+
+  Future<void> sendErrand() async {
+    final p = profile, a = errandFrom, b = deliverTo, r = errandRoute, q = errandQuote;
+    if (booking || p == null || a == null || b == null || r == null || q == null || errandStop != null) return;
+    booking = true;
+    bookError = null;
+    notifyListeners();
+    try {
+      final old = await rides.active(p);
+      if (old != null) {
+        _showRide(old);
+        return;
+      }
+      final rider = p.name.isEmpty ? (await auth.restore() ?? p) : p;
+      profile = rider;
+      final booked = await rides.book(
+        rider,
+        a,
+        b,
+        r,
+        q,
+        errand: Errand(items: errandItems, limit: errandMax, fee: errandRules.fee),
+      );
+      pay = 'cash';
+      rides.live ? _showRide(booked) : _demoErrand(booked);
+    } on FareChanged {
+      await quoteErrand();
+      bookError = S.listDenied;
+    } catch (_) {
+      bookError = S.bookFailed;
+    } finally {
+      booking = false;
+      notifyListeners();
+    }
+  }
+
+  void _demoErrand(BookedRide r) {
+    rating = 0;
+    ride = r;
+    go(Screen.errandTrip);
+    final steps = [RideStatus.accepted, RideStatus.arrived, RideStatus.riding, RideStatus.done];
+    _timer = Timer.periodic(const Duration(seconds: 4), (t) {
+      if (ride?.id != r.id || screen != Screen.errandTrip) return t.cancel();
+      final next = steps.removeAt(0), e = ride!.errand!;
+      ride = ride!.copyWith(
+        status: next,
+        errand: next == RideStatus.riding ? e.withBill([for (final _ in e.items) e.limit ~/ e.items.length]) : null,
+      );
+      next == RideStatus.done ? go(Screen.done) : notifyListeners();
+    });
+  }
+
+  void _clearErrand() {
+    errandRows = [('', '')];
+    errandLimit = '';
+    errandFrom = null;
+    errandPick = null;
+    errandRoute = null;
+    errandQuote = null;
+    errandProblem = null;
+    _errandNo++;
+  }
+
   // ---------- দোকানদারের কাছে অর্ডার ----------
   /// চলতি অর্ডার, null = এখনো আসেনি
   List<BookedRide>? shopOrders;
@@ -883,6 +1043,7 @@ class AppState extends ChangeNotifier {
     if (ride?.status == RideStatus.done) {
       removePromo();
       if (isParcel) _clearParcel();
+      if (isErrand) _clearErrand();
     }
     _endTrip();
     ride = null;
@@ -925,6 +1086,7 @@ class AppState extends ChangeNotifier {
     locating = false;
     notifyListeners();
     // কার্ট খোলার পর জায়গা জানা গেলে তখন চার্জ হিসাব
+    if (screen == Screen.errandSend && !errandQuoting && errandQuote == null && deliverTo != null) quoteErrand();
     if (screen == Screen.cart && !orderQuoting && orderQuote == null && deliverTo != null) quoteOrder();
   }
 
@@ -939,6 +1101,7 @@ class AppState extends ChangeNotifier {
     if (parcelMode) drop = null;
     parcelMode = false;
     vehicleId = 'bike';
+    errandPick = null;
     choosingPickup = forPickup || pickup == null;
     go(Screen.destination);
   }
@@ -966,6 +1129,11 @@ class AppState extends ChangeNotifier {
       _deliverPicking = false;
       _deliverTo = p;
       return openCart();
+    }
+    if (errandPick case final market?) {
+      errandPick = null;
+      market ? errandFrom = p : _deliverTo = p;
+      return openErrandSend();
     }
     if (choosingPickup) {
       pickup = p;
@@ -1082,7 +1250,7 @@ class AppState extends ChangeNotifier {
   /// ফোনের ব্যাক বাটন
   void back() {
     // আসল রাইডের মাঝে ব্যাক কাজ করে না, আগে বাতিল করতে হবে
-    if (waitingLive && const [Screen.search, Screen.track, Screen.ride, Screen.order].contains(screen)) return;
+    if (waitingLive && const [Screen.search, Screen.track, Screen.ride, Screen.order, Screen.errandTrip].contains(screen)) return;
     if (screen == Screen.done) return _leaveRide();
     if (_shopPicking) {
       _shopPicking = false;
@@ -1092,9 +1260,15 @@ class AppState extends ChangeNotifier {
       _deliverPicking = false;
       return go(Screen.cart);
     }
+    if (errandPick != null && screen == Screen.destination) {
+      errandPick = null;
+      return go(Screen.errandSend);
+    }
     go(switch (screen) {
       Screen.market || Screen.orders => Screen.services,
       Screen.store => Screen.market,
+      Screen.errand => Screen.market,
+      Screen.errandSend => Screen.errand,
       Screen.cart => Screen.store,
       Screen.pickOnMap => Screen.destination,
       Screen.fare || Screen.destination when parcelMode => Screen.parcel,
@@ -1113,6 +1287,7 @@ class AppState extends ChangeNotifier {
   void _clearTrip() {
     _endTrip();
     _clearParcel();
+    _clearErrand();
     ride = null;
     pickup = null;
     drop = null;

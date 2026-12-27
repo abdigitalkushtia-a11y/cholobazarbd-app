@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
+import 'words.dart';
 
 // অ্যাডমিন প্যানেলের আসল তথ্যের অংশ (ধাপ ২): টেস্ট কোড, যাত্রীর তালিকা, আর তালিকার সাধারণ অংশ।
 // Firestore-এর কড়া নিয়মে এগুলো শুধু "admin" চিহ্নওয়ালা অ্যাকাউন্ট পড়তে-লিখতে পারে।
@@ -60,7 +61,7 @@ class _TestCodeCardState extends State<TestCodeCard> {
   Future<void> _save(List<QueryDocumentSnapshot> old) async {
     final code = _input.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => note = 'ঠিক ৬টা ইংরেজি সংখ্যা দিন');
+      setState(() => note = t('ঠিক ৬টা ইংরেজি সংখ্যা দিন', 'Enter exactly 6 digits'));
       return;
     }
     setState(() {
@@ -76,9 +77,9 @@ class _TestCodeCardState extends State<TestCodeCard> {
       batch.set(_db.doc('loginCodes/$code'), {'createdAt': FieldValue.serverTimestamp()});
       await batch.commit();
       _input.clear();
-      setState(() => note = 'নতুন কোড চালু হয়েছে ✓');
+      setState(() => note = t('নতুন কোড চালু হয়েছে ✓', 'New code is on ✓'));
     } catch (e) {
-      setState(() => note = 'রাখা যায়নি: $e');
+      setState(() => note = t('রাখা যায়নি: $e', 'Could not save: $e'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -95,20 +96,20 @@ class _TestCodeCardState extends State<TestCodeCard> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('টেস্ট লগইন কোড',
+              Text(t('টেস্ট লগইন কোড', 'Test login code'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               const SizedBox(height: 4),
               Text(
-                'SMS চালু না হওয়া পর্যন্ত যাত্রী আর চালক ফোন নম্বরের পর এই কোড দিয়ে ঢুকবেন। '
-                'শুধু যাদের দিয়ে টেস্ট করাবেন, তাদেরই কোডটা দিন।',
+                t('SMS চালু না হওয়া পর্যন্ত যাত্রী আর চালক ফোন নম্বরের পর এই কোড দিয়ে ঢুকবেন। '
+                'শুধু যাদের দিয়ে টেস্ট করাবেন, তাদেরই কোডটা দিন।', 'Until SMS is turned on, riders and drivers log in with this code after their phone number. Give the code only to the people who test for you.'),
                 style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
               ),
               const SizedBox(height: 14),
               if (snap.hasError)
-                Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed))
+                Text(t('পড়া যায়নি: ${snap.error}', 'Could not load: ${snap.error}'), style: TextStyle(color: kRed))
               else
                 Text(
-                  current == null ? 'এখনো কোনো কোড নেই, তাই কেউ ঢুকতে পারবে না' : 'এখনকার কোড: $current',
+                  current == null ? t('এখনো কোনো কোড নেই, তাই কেউ ঢুকতে পারবে না', 'No code yet, so nobody can log in') : t('এখনকার কোড: $current', 'Current code: $current'),
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -129,7 +130,7 @@ class _TestCodeCardState extends State<TestCodeCard> {
                       maxLength: 6,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: 'নতুন ৬ অঙ্কের কোড',
+                        labelText: t('নতুন ৬ অঙ্কের কোড', 'New 6-digit code'),
                         counterText: '',
                         filled: true,
                         fillColor: kGround,
@@ -143,12 +144,12 @@ class _TestCodeCardState extends State<TestCodeCard> {
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                     onPressed: () => _input.text = (100000 + Random.secure().nextInt(900000)).toString(),
-                    child: const Text('এলোমেলো কোড'),
+                    child: Text(t('এলোমেলো কোড', 'Random code')),
                   ),
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 48)),
                     onPressed: busy ? null : () => _save(docs),
-                    child: const Text('কোড রাখুন', style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(t('কোড রাখুন', 'Save code'), style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -202,9 +203,11 @@ class PersonRow extends StatelessWidget {
 
 /// তালিকা দেখানোর সাধারণ অংশ
 class LiveList extends StatelessWidget {
-  const LiveList({super.key, required this.query, required this.empty, required this.row, this.unit = ' জন'});
+  const LiveList({super.key, required this.query, required this.empty, required this.row, String? unit}) : _unit = unit;
   final Query<Map<String, dynamic>> query;
-  final String empty, unit;
+  final String empty;
+  final String? _unit;
+  String get unit => _unit ?? t(' জন', ' people');
   final Widget Function(QueryDocumentSnapshot<Map<String, dynamic>>) row;
 
   @override
@@ -213,7 +216,7 @@ class LiveList extends StatelessWidget {
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: query.snapshots(),
         builder: (context, snap) {
-          if (snap.hasError) return Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed));
+          if (snap.hasError) return Text(t('পড়া যায়নি: ${snap.error}', 'Could not load: ${snap.error}'), style: TextStyle(color: kRed));
           if (!snap.hasData) return Center(child: CircularProgressIndicator(color: kAccent));
           final docs = [...snap.data!.docs];
           // নতুনরা ওপরে
@@ -226,7 +229,7 @@ class LiveList extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('মোট ${docs.length}$unit', style: TextStyle(fontSize: 14, color: kMuted)),
+              Text(t('মোট ${docs.length}$unit', 'Total ${docs.length}$unit'), style: TextStyle(fontSize: 14, color: kMuted)),
               const SizedBox(height: 4),
               for (final d in docs) row(d),
             ],
@@ -244,7 +247,7 @@ class RiderList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LiveList(
     query: _db.collection('users').limit(500),
-    empty: 'এখনো কেউ অ্যাকাউন্ট খোলেননি',
+    empty: t('এখনো কেউ অ্যাকাউন্ট খোলেননি', 'Nobody has opened an account yet'),
     row: (d) => PersonRow(d.data()),
   );
 }

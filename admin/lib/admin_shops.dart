@@ -9,22 +9,23 @@ import 'admin_shop_money.dart';
 import 'colors.dart';
 import 'map_base.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // দোকান: আবেদন যাচাই, অনুমোদন বা ফেরত, আর দোকানের পণ্য দেখা।
 
 /// অ্যাপের shopKinds-এর সাথে একই নাম
-const shopKindNames = {'food': 'রেস্টুরেন্ট', 'grocery': 'মুদি দোকান', 'pharmacy': 'ফার্মেসি'};
+Map<String, String> get shopKindNames => {'food': t('রেস্টুরেন্ট', 'Restaurant'), 'grocery': t('মুদি দোকান', 'Grocery shop'), 'pharmacy': t('ফার্মেসি', 'Pharmacy')};
 
 Map<String, String> shopDocNames(Data s) => {
-  'shop': 'দোকানের ছবি',
-  'trade': 'ট্রেড লাইসেন্\u200Cস',
-  if (s['kind'] == 'pharmacy') 'drug': 'ড্রাগ লাইসেন্\u200Cস',
+  'shop': t('দোকানের ছবি', 'Photo of the shop'),
+  'trade': t('ট্রেড লাইসেন্\u200Cস', 'Trade licence'),
+  if (s['kind'] == 'pharmacy') 'drug': t('ড্রাগ লাইসেন্\u200Cস', 'Drug licence'),
 };
 
 (String, Color) shopStatusText(Data s) => switch (s['status']) {
-  'approved' => s['open'] == true ? ('চালু, এখন খোলা', kAccent) : ('চালু, এখন বন্ধ', kAccent),
-  'returned' => ('ফেরত দেওয়া', kRed),
-  _ => ('যাচাই করুন', kAmberInk),
+  'approved' => s['open'] == true ? (t('চালু, এখন খোলা', 'Active, open now'), kAccent) : (t('চালু, এখন বন্ধ', 'Active, closed now'), kAccent),
+  'returned' => (t('ফেরত দেওয়া', 'Sent back'), kRed),
+  _ => (t('যাচাই করুন', 'Needs checking'), kAmberInk),
 };
 
 /// রাত ১২টা থেকে মিনিট → "১০:০০ AM"
@@ -54,11 +55,11 @@ class _ShopListState extends State<ShopList> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (k, name) in const [
-              ('pending', 'যাচাইয়ের অপেক্ষায়'),
-              ('approved', 'চালু'),
-              ('returned', 'ফেরত'),
-              ('all', 'সব'),
+            for (final (k, name) in [
+              ('pending', t('যাচাইয়ের অপেক্ষায়', 'Waiting')),
+              ('approved', t('চালু', 'Active')),
+              ('returned', t('ফেরত', 'Sent back')),
+              ('all', t('সব', 'All')),
             ])
               ChoiceChip(
                 label: Text(name),
@@ -73,8 +74,8 @@ class _ShopListState extends State<ShopList> {
         LiveList(
           key: ValueKey(status),
           query: status == 'all' ? all.limit(500) : all.where('status', isEqualTo: status).limit(500),
-          empty: status == 'pending' ? 'যাচাইয়ের অপেক্ষায় কোনো দোকান নেই' : 'কোনো দোকান নেই',
-          unit: 'টা দোকান',
+          empty: status == 'pending' ? t('যাচাইয়ের অপেক্ষায় কোনো দোকান নেই', 'No shop is waiting to be checked') : t('কোনো দোকান নেই', 'No shops'),
+          unit: t('টা দোকান', ' shops'),
           row: (d) => ShopRow(
             d.data(),
             onTap: () => Navigator.of(context).push(
@@ -130,11 +131,11 @@ class ShopDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: kGround,
-    appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: const Text('দোকান')),
+    appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: Text(t('দোকান', 'Shop'))),
     body: StreamBuilder<DocumentSnapshot<Data>>(
       stream: doc.snapshots(),
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text('পড়া যায়নি: ${snap.error}', style: TextStyle(color: kRed)));
+        if (snap.hasError) return Center(child: Text(t('পড়া যায়নি: ${snap.error}', 'Could not load: ${snap.error}'), style: TextStyle(color: kRed)));
         final s = snap.data?.data();
         if (s == null) return Center(child: CircularProgressIndicator(color: kAccent));
         return ListView(
@@ -197,13 +198,13 @@ class ShopFacts extends StatelessWidget {
         children: [
           Text('${s['name']}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
           Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
-          line('ধরন', shopKindNames[s['kind']] ?? ''),
-          line('মালিক', '${s['ownerName'] ?? ''}'),
-          line('ফোন', phoneText(s['phone'])),
-          line('সময়', '${clockText(s['opens'])} – ${clockText(s['closes'])}'),
-          line('জায়গা', '${s['place'] ?? ''}'),
-          line('জমার তারিখ', dateText(s['appliedAt'])),
-          if (s['status'] == 'returned' && reason.isNotEmpty) line('ফেরতের কারণ', reason),
+          line(t('ধরন', 'Type'), shopKindNames[s['kind']] ?? ''),
+          line(t('মালিক', 'Owner'), '${s['ownerName'] ?? ''}'),
+          line(t('ফোন', 'Phone'), phoneText(s['phone'])),
+          line(t('সময়', 'Hours'), '${clockText(s['opens'])} – ${clockText(s['closes'])}'),
+          line(t('জায়গা', 'Place'), '${s['place'] ?? ''}'),
+          line(t('জমার তারিখ', 'Applied on'), dateText(s['appliedAt'])),
+          if (s['status'] == 'returned' && reason.isNotEmpty) line(t('ফেরতের কারণ', 'Reason sent back'), reason),
           if (at is GeoPoint) ...[
             const SizedBox(height: 12),
             ClipRRect(
@@ -266,7 +267,7 @@ class _ShopActionsState extends State<ShopActions> {
       await job().timeout(const Duration(seconds: 30));
       text = done;
     } catch (e) {
-      text = 'হয়নি, আবার চেষ্টা করুন: $e';
+      text = t('হয়নি, আবার চেষ্টা করুন: $e', 'That did not work, try again: $e');
     }
     if (mounted) {
       setState(() {
@@ -279,9 +280,9 @@ class _ShopActionsState extends State<ShopActions> {
   Future<void> _return() async {
     final reason = await showDialog<String>(
       context: context,
-      builder: (_) => const ReasonDialog(who: 'দোকানদার', hint: 'যেমন: ট্রেড লাইসেন্\u200Cসের ছবি ঝাপসা, আবার তুলুন'),
+      builder: (_) => ReasonDialog(who: t('দোকানদার', 'The shopkeeper'), hint: t('যেমন: ট্রেড লাইসেন্\u200Cসের ছবি ঝাপসা, আবার তুলুন', 'e.g. The trade licence photo is blurry, take it again')),
     );
-    if (reason != null) await _run('ফেরত দেওয়া হয়েছে', () => widget.onReturn(reason));
+    if (reason != null) await _run(t('ফেরত দেওয়া হয়েছে', 'Sent back'), () => widget.onReturn(reason));
   }
 
   @override
@@ -289,7 +290,7 @@ class _ShopActionsState extends State<ShopActions> {
     final status = widget.s['status'];
     if (status == 'returned' && note == null) {
       return Panel(
-        child: Text('দোকানদার ঠিক করে আবার জমা দিলে এখানে অনুমোদনের বাটন আসবে।',
+        child: Text(t('দোকানদার ঠিক করে আবার জমা দিলে এখানে অনুমোদনের বাটন আসবে।', 'The approve button shows here when the shopkeeper fixes it and applies again.'),
             style: TextStyle(fontSize: 15, color: kMuted)),
       );
     }
@@ -299,14 +300,14 @@ class _ShopActionsState extends State<ShopActions> {
         children: [
           if (status == 'pending') ...[
             Text(
-              'মেলান: দোকানের ছবিতে সাইনবোর্ডের নাম, লাইসেন্\u200Cসের নাম আর ওপরের নাম এক কি না, লাইসেন্\u200Cসের মেয়াদ আছে কি না।',
+              t('মেলান: দোকানের ছবিতে সাইনবোর্ডের নাম, লাইসেন্\u200Cসের নাম আর ওপরের নাম এক কি না, লাইসেন্\u200Cসের মেয়াদ আছে কি না।', 'Check that the sign in the shop photo, the name on the licence and the name above all match, and that the licence has not expired.'),
               style: TextStyle(fontSize: 15, color: kInk),
             ),
             const SizedBox(height: 12),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 50)),
-              onPressed: busy ? null : () => _run('অনুমোদন দেওয়া হয়েছে ✓', widget.onApprove),
-              child: const Text('অনুমোদন দিন', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              onPressed: busy ? null : () => _run(t('অনুমোদন দেওয়া হয়েছে ✓', 'Approved ✓'), widget.onApprove),
+              child: Text(t('অনুমোদন দিন', 'Approve'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 10),
           ],
@@ -318,7 +319,7 @@ class _ShopActionsState extends State<ShopActions> {
                 minimumSize: const Size(0, 50),
               ),
               onPressed: busy ? null : _return,
-              child: Text(status == 'approved' ? 'অনুমোদন তুলে নিন (কারণ লিখে)' : 'কারণ লিখে ফেরত দিন',
+              child: Text(status == 'approved' ? t('অনুমোদন তুলে নিন (কারণ লিখে)', 'Take back approval (write why)') : t('কারণ লিখে ফেরত দিন', 'Write the reason and send back'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           if (note != null) ...[
@@ -339,8 +340,8 @@ class _Items extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LiveList(
     query: shop.collection('items').limit(500),
-    empty: 'দোকানদার এখনো কোনো পণ্য বসাননি',
-    unit: 'টা পণ্য',
+    empty: t('দোকানদার এখনো কোনো পণ্য বসাননি', 'The shopkeeper has not added any products yet'),
+    unit: t('টা পণ্য', ' products'),
     row: (d) {
       final i = d.data();
       return Padding(
@@ -348,7 +349,7 @@ class _Items extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text('${i['name']}', style: TextStyle(fontSize: 16, color: kInk))),
-            if (i['on'] != true) Text('শেষ   ', style: TextStyle(fontWeight: FontWeight.w700, color: kRed)),
+            if (i['on'] != true) Text(t('শেষ   ', 'Sold out   '), style: TextStyle(fontWeight: FontWeight.w700, color: kRed)),
             Text(taka(i['price'] as num? ?? 0), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
           ],
         ),

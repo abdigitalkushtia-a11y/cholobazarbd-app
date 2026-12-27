@@ -8,6 +8,7 @@ import 'admin_dashboard.dart';
 import 'admin_data.dart';
 import 'colors.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // ধাপ ৭: টাকার হিসাব। পাওনা বাড়ে শুধু রাইড শেষ হলে (চালকের অ্যাপ, firestore.rules মিলিয়ে দেখে),
 // কমে শুধু এখানে টাকা জমা নিলে।
@@ -151,7 +152,7 @@ class _MoneyPageState extends State<MoneyPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (failed) return Panel(child: Text('হিসাব আনা যায়নি, পাতাটা আবার খুলুন', style: TextStyle(color: kRed)));
+    if (failed) return Panel(child: Text(t('হিসাব আনা যায়নি, পাতাটা আবার খুলুন', 'Could not load the accounts, open the page again'), style: TextStyle(color: kRed)));
     final dues = _dues, payments = _payments, percent = _percent, limit = _limit;
     if (dues == null || payments == null || percent == null || limit == null) {
       return Panel(child: Center(child: CircularProgressIndicator(color: kAccent)));
@@ -162,7 +163,7 @@ class _MoneyPageState extends State<MoneyPage> {
       limit: limit,
       dues: [
         for (final e in dues.entries)
-          DriverDue(e.key, '${_names[e.key]?['name'] ?? 'চালক'}', '${_names[e.key]?['phone'] ?? ''}', e.value),
+          DriverDue(e.key, t('${_names[e.key]?['name'] ?? 'চালক'}', '${_names[e.key]?['name'] ?? 'Driver'}'), '${_names[e.key]?['phone'] ?? ''}', e.value),
       ],
       payments: payments,
       saveRules: (p, l) => _db
@@ -204,7 +205,7 @@ class MoneyView extends StatelessWidget {
       await work();
       text = done;
     } catch (_) {
-      text = 'হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন';
+      text = t('হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন', 'That did not work. Check the internet and try again.');
     }
     messenger.showSnackBar(SnackBar(content: Text(text)));
   }
@@ -212,27 +213,27 @@ class MoneyView extends StatelessWidget {
   Future<void> _takeFrom(BuildContext context, DriverDue d) async {
     final amount = await showDialog<int>(context: context, builder: (_) => AmountDialog(d));
     if (amount == null || !context.mounted) return;
-    await _run(context, '${d.name}-এর ${taka(amount)} জমা হয়েছে ✓', () => take(d, amount));
+    await _run(context, t('${d.name}-এর ${taka(amount)} জমা হয়েছে ✓', '${taka(amount)} received from ${d.name} ✓'), () => take(d, amount));
   }
 
   Future<void> _undoIt(BuildContext context, Payment p) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('এই জমা বাতিল করবেন?'),
-        content: Text('${p.name}-এর পাওনায় ${taka(p.amount)} আবার যোগ হবে। শুধু ভুল করে জমা লিখলে এটা করুন।'),
+        title: Text(t('এই জমা বাতিল করবেন?', 'Cancel this payment?')),
+        content: Text(t('${p.name}-এর পাওনায় ${taka(p.amount)} আবার যোগ হবে। শুধু ভুল করে জমা লিখলে এটা করুন।', '${taka(p.amount)} will be added back to what ${p.name} owes. Do this only if the payment was entered by mistake.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('না', 'No'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kDanger),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('হ্যাঁ, বাতিল'),
+            child: Text(t('হ্যাঁ, বাতিল', 'Yes, cancel')),
           ),
         ],
       ),
     );
     if (yes != true || !context.mounted) return;
-    await _run(context, 'জমা বাতিল হয়েছে', () => undo(p));
+    await _run(context, t('জমা বাতিল হয়েছে', 'Payment cancelled'), () => undo(p));
   }
 
   Widget _due(BuildContext context, DriverDue d) => Padding(
@@ -251,12 +252,12 @@ class MoneyView extends StatelessWidget {
               Text(d.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
               Text(phoneText(d.phone), style: TextStyle(fontSize: 14, color: kMuted)),
               if (d.due >= limit)
-                Text('আটকে আছে', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kRed)),
+                Text(t('আটকে আছে', 'Blocked'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kRed)),
             ],
           ),
         ),
         if (d.due < 0)
-          Text('চালক পাবেন ${taka(-d.due)}',
+          Text(t('চালক পাবেন ${taka(-d.due)}', 'Driver gets ${taka(-d.due)}'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kAccent))
         else
           Row(
@@ -271,7 +272,7 @@ class MoneyView extends StatelessWidget {
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: () => _takeFrom(context, d),
-                child: const Text('টাকা জমা নিন', style: TextStyle(fontWeight: FontWeight.w700)),
+                child: Text(t('টাকা জমা নিন', 'Receive payment'), style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -291,9 +292,9 @@ class MoneyView extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            NumberCard('এই মাসে কমিশন', commission == null ? '—' : taka(commission!)),
-            NumberCard('এই মাসে জমা', taka(got)),
-            NumberCard('চালকদের কাছে পাওনা', taka(owed)),
+            NumberCard(t('এই মাসে কমিশন', 'Commission this month'), commission == null ? '—' : taka(commission!)),
+            NumberCard(t('এই মাসে জমা', 'Received this month'), taka(got)),
+            NumberCard(t('চালকদের কাছে পাওনা', 'Drivers owe'), taka(owed)),
           ],
         ),
         const SizedBox(height: 12),
@@ -303,9 +304,9 @@ class MoneyView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('চালকের পাওনা', style: cardTitle),
+              Text(t('চালকের পাওনা', 'What drivers owe'), style: cardTitle),
               const SizedBox(height: 4),
-              if (list.isEmpty) Text('এখন কারো কাছে পাওনা নেই', style: TextStyle(fontSize: 16, color: kMuted)),
+              if (list.isEmpty) Text(t('এখন কারো কাছে পাওনা নেই', 'Nobody owes anything now'), style: TextStyle(fontSize: 16, color: kMuted)),
               for (final d in list) _due(context, d),
             ],
           ),
@@ -316,7 +317,7 @@ class MoneyView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('এই মাসের জমা', style: cardTitle),
+                Text(t('এই মাসের জমা', 'Payments this month'), style: cardTitle),
                 const SizedBox(height: 4),
                 for (final p in payments.take(50))
                   ListTile(
@@ -332,11 +333,11 @@ class MoneyView extends StatelessWidget {
                     ),
                     subtitle: Text(dayClock(p.at), style: TextStyle(fontSize: 14, color: kMuted)),
                     trailing: p.undone
-                        ? Text('বাতিল', style: TextStyle(color: kMuted))
+                        ? Text(t('বাতিল', 'Cancelled'), style: TextStyle(color: kMuted))
                         : TextButton(
                             style: TextButton.styleFrom(foregroundColor: kRed, minimumSize: const Size(0, 44)),
                             onPressed: () => _undoIt(context, p),
-                            child: const Text('ভুল হয়েছে'),
+                            child: Text(t('ভুল হয়েছে', 'By mistake')),
                           ),
                   ),
               ],
@@ -374,16 +375,16 @@ class _CommissionRulesCardState extends State<CommissionRulesCard> {
   Future<void> _save() async {
     final p = wholeNumber(_percent.text, 0, 50), l = wholeNumber(_limit.text, 1, 100000);
     if (p == null || l == null) {
-      setState(() => note = 'হার ০ থেকে ৫০, আর সীমা ১ থেকে ১,০০,০০০-এর মধ্যে পূর্ণ সংখ্যা দিন');
+      setState(() => note = t('হার ০ থেকে ৫০, আর সীমা ১ থেকে ১,০০,০০০-এর মধ্যে পূর্ণ সংখ্যা দিন', 'Enter whole numbers: rate 0 to 50, limit 1 to 1,00,000'));
       return;
     }
     setState(() => busy = true);
     String result;
     try {
       await widget.save(p, l);
-      result = 'রাখা হয়েছে ✓ এরপর শেষ হওয়া রাইডে নতুন হার বসবে';
+      result = t('রাখা হয়েছে ✓ এরপর শেষ হওয়া রাইডে নতুন হার বসবে', 'Saved ✓ The new rate applies to rides completed from now on');
     } catch (_) {
-      result = 'রাখা যায়নি, আবার চেষ্টা করুন';
+      result = t('রাখা যায়নি, আবার চেষ্টা করুন', 'Could not save, try again');
     }
     if (mounted) {
       setState(() {
@@ -410,27 +411,27 @@ class _CommissionRulesCardState extends State<CommissionRulesCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('কমিশনের নিয়ম', style: cardTitle),
+          Text(t('কমিশনের নিয়ম', 'Commission rules'), style: cardTitle),
           const SizedBox(height: 14),
           Wrap(
             spacing: 12,
             runSpacing: 12,
             children: [
-              _field(_percent, 'কমিশনের হার', suffix: '%'),
-              _field(_limit, 'পাওনার সীমা', prefix: '৳ '),
+              _field(_percent, t('কমিশনের হার', 'Commission rate'), suffix: '%'),
+              _field(_limit, t('পাওনার সীমা', 'Due limit'), prefix: '৳ '),
             ],
           ),
           const SizedBox(height: 12),
           if (p != null)
             Text(
-              'উদাহরণ: ${taka(100)} ভাড়ায় কমিশন ${taka(p)}। পাওনা সীমায় পৌঁছালে চালক নতুন রাইড পাবেন না।',
+              t('উদাহরণ: ${taka(100)} ভাড়ায় কমিশন ${taka(p)}। পাওনা সীমায় পৌঁছালে চালক নতুন রাইড পাবেন না।', 'Example: on a ${taka(100)} fare the commission is ${taka(p)}. A driver who reaches the due limit gets no new rides.'),
               style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
             ),
           const SizedBox(height: 12),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 48)),
             onPressed: busy ? null : _save,
-            child: const Text('রাখুন', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(t('রাখুন', 'Save'), style: TextStyle(fontWeight: FontWeight.w700)),
           ),
           if (note != null) ...[
             const SizedBox(height: 10),
@@ -465,32 +466,32 @@ class _AmountDialogState extends State<AmountDialog> {
   Widget build(BuildContext context) {
     final d = widget.d;
     return AlertDialog(
-      title: const Text('টাকা জমা নিন'),
+      title: Text(t('টাকা জমা নিন', 'Receive payment')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${d.name} · পাওনা ${taka(d.due)}', style: TextStyle(fontSize: 16, color: kInk)),
+          Text(t('${d.name} · পাওনা ${taka(d.due)}', '${d.name} · owes ${taka(d.due)}'), style: TextStyle(fontSize: 16, color: kInk)),
           const SizedBox(height: 12),
           TextField(
             controller: _text,
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [LengthLimitingTextInputFormatter(6)],
-            decoration: boxDecoration('কত টাকা হাতে পেলেন', prefix: '৳ ', error: error),
+            decoration: boxDecoration(t('কত টাকা হাতে পেলেন', 'How much did you receive'), prefix: '৳ ', error: error),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('না')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t('না', 'No'))),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: kGreen),
           onPressed: () {
             final n = wholeNumber(_text.text, 1, d.due);
-            if (n == null) return setState(() => error = '১ থেকে ${bn(d.due)}-এর মধ্যে লিখুন');
+            if (n == null) return setState(() => error = t('১ থেকে ${bn(d.due)}-এর মধ্যে লিখুন', 'Enter 1 to ${bn(d.due)}'));
             Navigator.pop(context, n);
           },
-          child: const Text('জমা নিলাম'),
+          child: Text(t('জমা নিলাম', 'Received')),
         ),
       ],
     );

@@ -1,12 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'words.dart';
+
 // ধাপ ৬: রাইডের তথ্য থেকে হিসাব। এখানে সার্ভারের কাজ নেই, তাই সহজে পরীক্ষা করা যায়।
 
 typedef Data = Map<String, dynamic>;
 
-/// ইংরেজি সংখ্যা বাংলায়: 24 → ২৪
-String bn(Object? n) => '$n'.replaceAllMapped(RegExp('[0-9]'), (m) => '০১২৩৪৫৬৭৮৯'[int.parse(m[0]!)]);
+/// সংখ্যা প্যানেলের ভাষায়: বাংলা হলে 24 → ২৪, English হলে 24
+String bn(Object? n) => english.value ? '$n' : '$n'.replaceAllMapped(RegExp('[0-9]'), (m) => '০১২৩৪৫৬৭৮৯'[int.parse(m[0]!)]);
 
 /// বাংলা সংখ্যা ইংরেজিতে (ফোন নম্বর খোঁজার জন্য)
 String ascii(String s) => s.replaceAllMapped(RegExp('[০-৯]'), (m) => '${'০১২৩৪৫৬৭৮৯'.indexOf(m[0]!)}');
@@ -48,7 +50,7 @@ bool rideMatches(Data r, String text) {
   final p = parcelOf(r);
   return [for (final k in const ['riderName', 'riderPhone', 'driverName', 'driverPhone', 'driverPlate', 'pickupName', 'dropName']) r[k],
     ...?p?.values,
-    for (final i in orderItems(r)) i['name'],
+    for (final i in [...orderItems(r), ...errandItems(r)]) i['name'],
   ]
       .any((v) => ascii('${v ?? ''}'.toLowerCase()).replaceAll('-', '').contains(q));
 }
@@ -64,8 +66,22 @@ List<Data> orderItems(Data r) {
   return [for (final i in (items is List ? items : const [])) if (i is Map) Data.from(i)];
 }
 
-/// জিনিসের দাম, দোকানের অর্ডার না হলে ০
-int goodsOf(Data r) => (orderOf(r)?['goods'] as num? ?? 0).toInt();
+/// লিস্ট দিয়ে বাজার: items, limit, fee। কেনার পর রাইডে bill (০ = পাওয়া যায়নি) আর goods থাকে।
+Data? errandOf(Data r) => r['errand'] is Map ? Data.from(r['errand'] as Map) : null;
+
+/// name, qty আর price (কেনার আগে null)
+List<Data> errandItems(Data r) {
+  final items = errandOf(r)?['items'], bill = r['bill'];
+  return [
+    for (final (n, i) in (items is List ? items : const []).indexed)
+      if (i is Map) {...Data.from(i), 'price': bill is List && n < bill.length ? bill[n] : null},
+  ];
+}
+
+String errandLine(Data i) => '${i['qty'] ?? ''}'.isEmpty ? '${i['name']}' : '${i['name']}, ${i['qty']}';
+
+/// জিনিসের দাম (দোকানের অর্ডার বা কেনা বাজার), অন্য রাইডে ০
+int goodsOf(Data r) => ((orderOf(r) ?? (errandOf(r) == null ? null : r))?['goods'] as num? ?? 0).toInt();
 
 /// যাত্রী হাতে যত দেন (প্রোমোর ছাড় বাদে, দোকানের অর্ডারে জিনিসের দামসহ)
 int paidOf(Data r) => (r['fare'] as num? ?? 0).toInt() - (r['discount'] as num? ?? 0).toInt() + goodsOf(r);
@@ -80,8 +96,8 @@ int paidOf(Data r) => (r['fare'] as num? ?? 0).toInt() - (r['discount'] as num? 
   );
 }
 
-/// 'shop', 'parcel' বা 'ride'
-String serviceOf(Data r) => orderOf(r) != null ? 'shop' : (parcelOf(r) != null ? 'parcel' : 'ride');
+/// 'errand', 'shop', 'parcel' বা 'ride'
+String serviceOf(Data r) => errandOf(r) != null ? 'errand' : orderOf(r) != null ? 'shop' : (parcelOf(r) != null ? 'parcel' : 'ride');
 
 /// শেষ হওয়া অর্ডারের সংখ্যা, লেনদেন আর কমিশনের যোগফল
 ({int done, int money, int commission}) orderSums(Iterable<Data> all) {

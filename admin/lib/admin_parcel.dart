@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'admin_data.dart';
 import 'colors.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // পার্সেল সেবা চালু/বন্ধ আর ওজনের বাড়তি টাকা (settings/parcel)।
 // চার্জ = বাইকের ভাড়া + বাড়তি। শুরুর মান shared/lib/src/parcel.dart আর firestore.rules-এও একই।
@@ -28,8 +29,8 @@ class _ParcelRateCardState extends State<ParcelRateCard> {
       if (snap.hasError) {
         return Panel(
           child: Row(children: [
-            Expanded(child: Text('পার্সেলের সেটিং পড়া যায়নি', style: TextStyle(color: kRed))),
-            TextButton(onPressed: () => setState(() => _saved = _load()), child: const Text('আবার চেষ্টা করুন')),
+            Expanded(child: Text(t('পার্সেলের সেটিং পড়া যায়নি', 'Could not load the parcel settings'), style: TextStyle(color: kRed))),
+            TextButton(onPressed: () => setState(() => _saved = _load()), child: Text(t('আবার চেষ্টা করুন', 'Try again'))),
           ]),
         );
       }
@@ -72,7 +73,7 @@ class _ParcelRulesFormState extends State<ParcelRulesForm> {
   Future<void> _save() async {
     final a = _taka(_five.text), b = _taka(_ten.text);
     if (a == null || b == null) {
-      setState(() => note = 'দুই ঘরেই ০ থেকে ১০০০-এর মধ্যে পূর্ণ সংখ্যা দিন');
+      setState(() => note = t('দুই ঘরেই ০ থেকে ১০০০-এর মধ্যে পূর্ণ সংখ্যা দিন', 'Enter whole numbers from 0 to 1000 in both boxes'));
       return;
     }
     setState(() {
@@ -81,9 +82,9 @@ class _ParcelRulesFormState extends State<ParcelRulesForm> {
     });
     try {
       await widget.onSave({'on': on, 'extra5': a, 'extra10': b});
-      note = on ? 'রাখা হয়েছে ✓ পার্সেল চালু আছে' : 'রাখা হয়েছে ✓ পার্সেল এখন বন্ধ';
+      note = on ? t('রাখা হয়েছে ✓ পার্সেল চালু আছে', 'Saved ✓ Parcel is on') : t('রাখা হয়েছে ✓ পার্সেল এখন বন্ধ', 'Saved ✓ Parcel is off now');
     } catch (_) {
-      note = 'রাখা যায়নি। ইন্টারনেট দেখে আবার চাপুন।';
+      note = t('রাখা যায়নি। ইন্টারনেট দেখে আবার চাপুন।', 'Could not save. Check the internet and press again.');
     }
     if (mounted) setState(() => busy = false);
   }
@@ -112,32 +113,32 @@ class _ParcelRulesFormState extends State<ParcelRulesForm> {
         Row(
           children: [
             Expanded(
-              child: Text('পার্সেল', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+              child: Text(t('পার্সেল', 'Parcel'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
             ),
-            Text(on ? 'চালু' : 'বন্ধ', style: TextStyle(fontWeight: FontWeight.w700, color: on ? kAccent : kRed)),
+            Text(on ? t('চালু', 'On') : t('বন্ধ', 'Off'), style: TextStyle(fontWeight: FontWeight.w700, color: on ? kAccent : kRed)),
             const SizedBox(width: 8),
             Switch(
               value: on,
               activeTrackColor: kGreen,
               onChanged: (v) => setState(() {
                 on = v;
-                note = 'বদলটা চালু করতে "রাখুন" চাপুন';
+                note = t('বদলটা চালু করতে "রাখুন" চাপুন', 'Press "Save" to apply the change');
               }),
             ),
           ],
         ),
-        Text('চার্জ = বাইকের ভাড়া + ওজনের বাড়তি টাকা। ১ কেজি পর্যন্ত বাড়তি নেই।',
+        Text(t('চার্জ = বাইকের ভাড়া + ওজনের বাড়তি টাকা। ১ কেজি পর্যন্ত বাড়তি নেই।', 'Charge = bike fare + extra for weight. No extra up to 1 kg.'),
             style: TextStyle(fontSize: 14, color: kMuted)),
         const SizedBox(height: 16),
         Wrap(spacing: 12, runSpacing: 12, children: [
-          _field(_five, '৫ কেজি পর্যন্ত বাড়তি'),
-          _field(_ten, '১০ কেজি পর্যন্ত বাড়তি'),
+          _field(_five, t('৫ কেজি পর্যন্ত বাড়তি', 'Extra up to 5 kg')),
+          _field(_ten, t('১০ কেজি পর্যন্ত বাড়তি', 'Extra up to 10 kg')),
         ]),
         const SizedBox(height: 14),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 48)),
           onPressed: busy ? null : _save,
-          child: const Text('রাখুন', style: TextStyle(fontWeight: FontWeight.w700)),
+          child: Text(t('রাখুন', 'Save'), style: TextStyle(fontWeight: FontWeight.w700)),
         ),
         if (note != null) ...[
           const SizedBox(height: 10),

@@ -97,10 +97,12 @@ class _DestinationScreenState extends State<DestinationScreen> {
   }
 
   Widget _row({required bool forPickup}) {
-    final active = app.choosingPickup == forPickup;
-    final icon = Icon(forPickup ? Icons.trip_origin : Icons.location_on, color: forPickup ? kAccent : kRed, size: 22);
-    final place = forPickup ? app.pickup : app.drop;
-    final hint = forPickup ? S.whereFrom : S.enterDestination;
+    // বাজারের লিস্টে একবারে একটাই জায়গা বাছা হয়
+    final errand = app.errandPick != null;
+    final active = errand || app.choosingPickup == forPickup;
+    final icon = Icon(errand && forPickup ? Icons.shopping_basket_rounded : forPickup ? Icons.trip_origin : Icons.location_on, color: forPickup ? kAccent : kRed, size: 22);
+    final place = errand ? (forPickup ? app.errandFrom : app.deliverTo) : forPickup ? app.pickup : app.drop;
+    final hint = errand ? (forPickup ? S.whichMarket : S.whereDeliver) : forPickup ? S.whereFrom : S.enterDestination;
     return Material(
       color: kGround,
       shape: RoundedRectangleBorder(
@@ -182,7 +184,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
                 BackCircle(onTap: app.back),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Column(children: [_row(forPickup: true), const SizedBox(height: 8), _row(forPickup: false)]),
+                  child: app.errandPick != null
+                      ? _row(forPickup: app.pickingMarket)
+                      : Column(children: [_row(forPickup: true), const SizedBox(height: 8), _row(forPickup: false)]),
                 ),
               ],
             ),
@@ -192,7 +196,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [
-                if (app.choosingPickup)
+                if (app.choosingPickup && app.errandPick == null)
                   _tile(
                     Icons.my_location,
                     S.myCurrentPlace,
@@ -270,6 +274,10 @@ class _PickOnMapScreenState extends State<PickOnMapScreen> {
               Text(
                 app.pickingShop
                     ? S.shopPlacePick
+                    : app.pickingMarket
+                    ? S.whichMarket
+                    : app.errandPick == false
+                    ? S.whereDeliver
                     : app.pickingDelivery
                     ? S.whereDeliver
                     : app.choosingPickup

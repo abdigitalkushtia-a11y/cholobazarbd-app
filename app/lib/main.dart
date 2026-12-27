@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_state.dart';
 import 'booking_screens.dart';
+import 'errand_screens.dart';
 import 'market_screens.dart';
 import 'notices_screen.dart';
 import 'rider_screens.dart';
@@ -99,6 +100,12 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> with WidgetsBindingOb
         return CartScreen(app);
       case Screen.order:
         return OrderScreen(app);
+      case Screen.errand:
+        return ErrandScreen(app);
+      case Screen.errandSend:
+        return ErrandSendScreen(app);
+      case Screen.errandTrip:
+        return ErrandTripScreen(app);
       case Screen.notices:
         return NoticesScreen(app);
       case Screen.services:

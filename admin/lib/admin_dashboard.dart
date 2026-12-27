@@ -8,6 +8,7 @@ import 'admin_drivers.dart';
 import 'admin_map.dart';
 import 'colors.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // ধাপ ৬: ড্যাশবোর্ড আর রিপোর্ট
 
@@ -160,7 +161,7 @@ class DashboardView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            n == null ? '—' : waiting ? '${bn(n)}$unit' : 'নেই',
+            n == null ? '—' : waiting ? '${bn(n)}$unit' : t('নেই', 'None'),
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: waiting ? kRed : kMuted),
           ),
           Icon(Icons.chevron_right, color: kMuted),
@@ -179,11 +180,11 @@ class DashboardView extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            NumberCard('আজকের রাইড', n(d.today?.total), onTap: () => open('অর্ডারের ইতিহাস')),
-            NumberCard('আজ শেষ হয়েছে', n(d.today?.done), onTap: () => open('অর্ডারের ইতিহাস')),
-            NumberCard('আজকের মোট ভাড়া', d.today == null ? '—' : taka(d.today!.fare), onTap: () => open('রিপোর্ট')),
-            NumberCard('অনলাইন চালক', n(d.online), onTap: () => open('লাইভ ম্যাপ')),
-            NumberCard('এখন চলছে', n(d.running), onTap: () => open('লাইভ ম্যাপ')),
+            NumberCard(t('আজকের রাইড', 'Rides today'), n(d.today?.total), onTap: () => open(t('অর্ডারের ইতিহাস', 'Order history'))),
+            NumberCard(t('আজ শেষ হয়েছে', 'Completed today'), n(d.today?.done), onTap: () => open(t('অর্ডারের ইতিহাস', 'Order history'))),
+            NumberCard(t('আজকের মোট ভাড়া', 'Total fare today'), d.today == null ? '—' : taka(d.today!.fare), onTap: () => open(t('রিপোর্ট', 'Reports'))),
+            NumberCard(t('অনলাইন চালক', 'Drivers online'), n(d.online), onTap: () => open(t('লাইভ ম্যাপ', 'Live map'))),
+            NumberCard(t('এখন চলছে', 'Running now'), n(d.running), onTap: () => open(t('লাইভ ম্যাপ', 'Live map'))),
           ],
         ),
         const SizedBox(height: 12),
@@ -191,11 +192,11 @@ class DashboardView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('আপনার অপেক্ষায়', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
-              _todo('নতুন চালকের আবেদন', d.pending, 'টা', 'চালক অনুমোদন'),
-              _todo('নতুন দোকানের আবেদন', d.shops, 'টা', 'দোকান'),
-              _todo('নতুন অভিযোগ', d.complaints, 'টা', 'অভিযোগ'),
-              _todo('অনেকক্ষণ আটকে থাকা রাইড', d.stuck, 'টা', 'অর্ডারের ইতিহাস'),
+              Text(t('আপনার অপেক্ষায়', 'Waiting for you'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
+              _todo(t('নতুন চালকের আবেদন', 'New driver applications'), d.pending, t('টা', ''), t('চালক অনুমোদন', 'Driver approval')),
+              _todo(t('নতুন দোকানের আবেদন', 'New shop applications'), d.shops, t('টা', ''), t('দোকান', 'Shops')),
+              _todo(t('নতুন অভিযোগ', 'New complaints'), d.complaints, t('টা', ''), t('অভিযোগ', 'Complaints')),
+              _todo(t('অনেকক্ষণ আটকে থাকা রাইড', 'Rides stuck for a long time'), d.stuck, t('টা', ''), t('অর্ডারের ইতিহাস', 'Order history')),
             ],
           ),
         ),
@@ -236,7 +237,7 @@ class _ReportPageState extends State<ReportPage> {
         Wrap(
           spacing: 8,
           children: [
-            for (final (n, name) in const [(1, 'আজ'), (7, '৭ দিন'), (30, '৩০ দিন')])
+            for (final (n, name) in [(1, t('আজ', 'Today')), (7, t('৭ দিন', '7 days')), (30, t('৩০ দিন', '30 days'))])
               ChoiceChip(
                 label: Text(name),
                 selected: n == days,
@@ -256,7 +257,7 @@ class _ReportPageState extends State<ReportPage> {
             if (snap.connectionState != ConnectionState.done) {
               return Center(child: CircularProgressIndicator(color: kAccent));
             }
-            if (snap.hasError) return Panel(child: Text('রিপোর্ট আনা যায়নি', style: TextStyle(color: kRed)));
+            if (snap.hasError) return Panel(child: Text(t('রিপোর্ট আনা যায়নি', 'Could not load the report'), style: TextStyle(color: kRed)));
             return ReportView(snap.data!, days: days, full: snap.data!.length < most);
           },
         ),
@@ -278,29 +279,29 @@ class ReportView extends StatelessWidget {
     final s = RideSums(rides);
     final bars = donePerDay(rides, days, DateTime.now());
     final top = bars.fold(1, (a, b) => b.$2 > a ? b.$2 : a);
-    const names = ['সোম', 'মঙ্গল', 'বুধ', 'বৃহ', 'শুক্র', 'শনি', 'রবি'];
+    final names = [t('সোম', 'Mon'), t('মঙ্গল', 'Tue'), t('বুধ', 'Wed'), t('বৃহ', 'Thu'), t('শুক্র', 'Fri'), t('শনি', 'Sat'), t('রবি', 'Sun')];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!full)
           Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Text('রাইড অনেক বেশি, তাই শুধু শেষ ৫,০০০টার হিসাব দেখানো হচ্ছে', style: TextStyle(color: kRed)),
+            child: Text(t('রাইড অনেক বেশি, তাই শুধু শেষ ৫,০০০টার হিসাব দেখানো হচ্ছে', 'There are too many rides, so only the last 5,000 are counted'), style: TextStyle(color: kRed)),
           ),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: [
-            NumberCard('মোট বুকিং', bn(s.total)),
-            NumberCard('শেষ হওয়া রাইড', bn(s.done)),
-            NumberCard('বাতিল', bn(s.cancelled)),
-            NumberCard('মোট ভাড়া', taka(s.fare)),
+            NumberCard(t('মোট বুকিং', 'Total bookings'), bn(s.total)),
+            NumberCard(t('শেষ হওয়া রাইড', 'Completed rides'), bn(s.done)),
+            NumberCard(t('বাতিল', 'Cancelled'), bn(s.cancelled)),
+            NumberCard(t('মোট ভাড়া', 'Total fare'), taka(s.fare)),
           ],
         ),
         const SizedBox(height: 12),
         Panel(
           child: Text(
-            s.best == null ? 'এই সময়ে কোনো রাইড শেষ হয়নি' : 'সেরা চালক: ${s.best!.$1} · ${bn(s.best!.$2)}টা রাইড',
+            s.best == null ? t('এই সময়ে কোনো রাইড শেষ হয়নি', 'No ride was completed in this period') : t('সেরা চালক: ${s.best!.$1} · ${bn(s.best!.$2)}টা রাইড', 'Best driver: ${s.best!.$1} · ${bn(s.best!.$2)} rides'),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kInk),
           ),
         ),
@@ -310,7 +311,7 @@ class ReportView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('কোন দিন কত রাইড শেষ হয়েছে',
+                Text(t('কোন দিন কত রাইড শেষ হয়েছে', 'Rides completed each day'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -321,7 +322,7 @@ class ReportView extends StatelessWidget {
                       for (final (i, (day, n)) in bars.indexed)
                         Expanded(
                           child: Tooltip(
-                            message: '${bn('${day.day}/${day.month}')}: ${bn(n)}টা',
+                            message: t('${bn('${day.day}/${day.month}')}: ${bn(n)}টা', '${bn('${day.day}/${day.month}')}: ${bn(n)}'),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [

@@ -6,6 +6,7 @@ import 'admin_data.dart';
 import 'admin_money.dart';
 import 'colors.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // দোকান থেকে অর্ডারের নিয়ম (settings/shop) আর একটা দোকানের বিক্রি ও কমিশনের হিসাব।
 // শুরুর মান shared/lib/src/orders.dart আর firestore.rules-এও একই।
@@ -30,8 +31,8 @@ class _ShopRateCardState extends State<ShopRateCard> {
       if (snap.hasError) {
         return Panel(
           child: Row(children: [
-            Expanded(child: Text('দোকানের সেটিং পড়া যায়নি', style: TextStyle(color: kRed))),
-            TextButton(onPressed: () => setState(() => _saved = _load()), child: const Text('আবার চেষ্টা করুন')),
+            Expanded(child: Text(t('দোকানের সেটিং পড়া যায়নি', 'Could not load the shop settings'), style: TextStyle(color: kRed))),
+            TextButton(onPressed: () => setState(() => _saved = _load()), child: Text(t('আবার চেষ্টা করুন', 'Try again'))),
           ]),
         );
       }
@@ -69,7 +70,7 @@ class _ShopRulesFormState extends State<ShopRulesForm> {
   Future<void> _save() async {
     final l = wholeNumber(_limit.text, 1, 100000), p = wholeNumber(_percent.text, 0, 50);
     if (l == null || p == null) {
-      setState(() => note = 'সীমা ১ থেকে ১,০০,০০০, আর কমিশন ০ থেকে ৫০-এর মধ্যে পূর্ণ সংখ্যা দিন');
+      setState(() => note = t('সীমা ১ থেকে ১,০০,০০০, আর কমিশন ০ থেকে ৫০-এর মধ্যে পূর্ণ সংখ্যা দিন', 'Enter whole numbers: limit 1 to 1,00,000, commission 0 to 50'));
       return;
     }
     setState(() {
@@ -78,9 +79,9 @@ class _ShopRulesFormState extends State<ShopRulesForm> {
     });
     try {
       await widget.onSave({'on': on, 'limit': l, 'percent': p});
-      note = on ? 'রাখা হয়েছে ✓ দোকানের অর্ডার চালু আছে' : 'রাখা হয়েছে ✓ দোকানের অর্ডার এখন বন্ধ';
+      note = on ? t('রাখা হয়েছে ✓ দোকানের অর্ডার চালু আছে', 'Saved ✓ Shop orders are on') : t('রাখা হয়েছে ✓ দোকানের অর্ডার এখন বন্ধ', 'Saved ✓ Shop orders are off now');
     } catch (_) {
-      note = 'রাখা যায়নি। ইন্টারনেট দেখে আবার চাপুন।';
+      note = t('রাখা যায়নি। ইন্টারনেট দেখে আবার চাপুন।', 'Could not save. Check the internet and press again.');
     }
     if (mounted) setState(() => busy = false);
   }
@@ -102,34 +103,34 @@ class _ShopRulesFormState extends State<ShopRulesForm> {
       children: [
         Row(
           children: [
-            Expanded(child: Text('দোকান থেকে অর্ডার', style: cardTitle)),
-            Text(on ? 'চালু' : 'বন্ধ', style: TextStyle(fontWeight: FontWeight.w700, color: on ? kAccent : kRed)),
+            Expanded(child: Text(t('দোকান থেকে অর্ডার', 'Orders from shops'), style: cardTitle)),
+            Text(on ? t('চালু', 'On') : t('বন্ধ', 'Off'), style: TextStyle(fontWeight: FontWeight.w700, color: on ? kAccent : kRed)),
             const SizedBox(width: 8),
             Switch(
               value: on,
               activeTrackColor: kGreen,
               onChanged: (v) => setState(() {
                 on = v;
-                note = 'বদলটা চালু করতে "রাখুন" চাপুন';
+                note = t('বদলটা চালু করতে "রাখুন" চাপুন', 'Press "Save" to apply the change');
               }),
             ),
           ],
         ),
         Text(
-          'ডেলিভারি চার্জ = বাইকের ভাড়া। জিনিসের দাম চালক আগে নিজের পকেট থেকে দোকানে দেন, তাই এক অর্ডারে একটা সীমা থাকে। '
-          'দোকানের কমিশন বসে জিনিসের দামের ওপর, দোকান অর্ডার নেওয়ার সময়।',
+          t('ডেলিভারি চার্জ = বাইকের ভাড়া। জিনিসের দাম চালক আগে নিজের পকেট থেকে দোকানে দেন, তাই এক অর্ডারে একটা সীমা থাকে। '
+          'দোকানের কমিশন বসে জিনিসের দামের ওপর, দোকান অর্ডার নেওয়ার সময়।', 'Delivery charge = bike fare. The driver first pays the shop from their own pocket, so each order has a limit. The shop commission is taken on the price of the goods when the shop accepts the order.'),
           style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
         ),
         const SizedBox(height: 16),
         Wrap(spacing: 12, runSpacing: 12, children: [
-          _field(_limit, 'এক অর্ডারে সর্বোচ্চ দাম', prefix: '৳ '),
-          _field(_percent, 'দোকানের কমিশন', suffix: '%'),
+          _field(_limit, t('এক অর্ডারে সর্বোচ্চ দাম', 'Highest price per order'), prefix: '৳ '),
+          _field(_percent, t('দোকানের কমিশন', 'Shop commission'), suffix: '%'),
         ]),
         const SizedBox(height: 14),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 48)),
           onPressed: busy ? null : _save,
-          child: const Text('রাখুন', style: TextStyle(fontWeight: FontWeight.w700)),
+          child: Text(t('রাখুন', 'Save'), style: TextStyle(fontWeight: FontWeight.w700)),
         ),
         if (note != null) ...[
           const SizedBox(height: 10),
@@ -148,7 +149,7 @@ class ShopMoney extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final db = FirebaseFirestore.instance;
-    Widget failed(Object? e) => Panel(child: Text('হিসাব পড়া যায়নি: $e', style: TextStyle(color: kRed)));
+    Widget failed(Object? e) => Panel(child: Text(t('হিসাব পড়া যায়নি: $e', 'Could not load the accounts: $e'), style: TextStyle(color: kRed)));
     return StreamBuilder<QuerySnapshot<Data>>(
       stream: db.collection('rides').where('shopId', isEqualTo: shopId).limit(5000).snapshots(),
       builder: (context, rides) => StreamBuilder<QuerySnapshot<Data>>(
@@ -209,7 +210,7 @@ class ShopMoneyView extends StatelessWidget {
       await work();
       text = done;
     } catch (_) {
-      text = 'হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন';
+      text = t('হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন', 'That did not work. Check the internet and try again.');
     }
     messenger.showSnackBar(SnackBar(content: Text(text)));
   }
@@ -221,15 +222,15 @@ class ShopMoneyView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('দোকানের হিসাব', style: cardTitle),
+          Text(t('দোকানের হিসাব', 'Shop accounts'), style: cardTitle),
           const SizedBox(height: 12),
           Wrap(
             spacing: 12,
             runSpacing: 12,
             children: [
-              NumberCard('শেষ হওয়া অর্ডার', '${bn(sums.done)}টা'),
-              NumberCard('মোট বিক্রি', taka(sums.goods)),
-              NumberCard('কমিশন পাওনা', taka(owed)),
+              NumberCard(t('শেষ হওয়া অর্ডার', 'Completed orders'), t('${bn(sums.done)}টা', '${bn(sums.done)}')),
+              NumberCard(t('মোট বিক্রি', 'Total sales'), taka(sums.goods)),
+              NumberCard(t('কমিশন পাওনা', 'Commission owed'), taka(owed)),
             ],
           ),
           if (owed > 0) ...[
@@ -245,16 +246,16 @@ class ShopMoneyView extends StatelessWidget {
                   context: context,
                   builder: (_) => AmountDialog(DriverDue('', name, '', owed)),
                 );
-                if (n != null && context.mounted) await _run(context, '${taka(n)} জমা হয়েছে ✓', () => take(n));
+                if (n != null && context.mounted) await _run(context, t('${taka(n)} জমা হয়েছে ✓', '${taka(n)} received ✓'), () => take(n));
               },
-              child: const Text('টাকা জমা নিন', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(t('টাকা জমা নিন', 'Receive payment'), style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
           for (final p in payments.take(30))
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                'জমা ${taka(p.amount)}',
+                t('জমা ${taka(p.amount)}', 'Received ${taka(p.amount)}'),
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: p.undone ? kMuted : kInk,
@@ -263,28 +264,28 @@ class ShopMoneyView extends StatelessWidget {
               ),
               subtitle: Text(dayClock(p.at), style: TextStyle(fontSize: 14, color: kMuted)),
               trailing: p.undone
-                  ? Text('বাতিল', style: TextStyle(color: kMuted))
+                  ? Text(t('বাতিল', 'Cancelled'), style: TextStyle(color: kMuted))
                   : TextButton(
                       style: TextButton.styleFrom(foregroundColor: kRed, minimumSize: const Size(0, 44)),
                       onPressed: () async {
                         final yes = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            title: const Text('এই জমা বাতিল করবেন?'),
-                            content: Text('$name-এর পাওনায় ${taka(p.amount)} আবার যোগ হবে।'),
+                            title: Text(t('এই জমা বাতিল করবেন?', 'Cancel this payment?')),
+                            content: Text(t('$name-এর পাওনায় ${taka(p.amount)} আবার যোগ হবে।', '${taka(p.amount)} will be added back to what $name owes.')),
                             actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('না')),
+                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('না', 'No'))),
                               FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: kDanger),
                                 onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('হ্যাঁ, বাতিল'),
+                                child: Text(t('হ্যাঁ, বাতিল', 'Yes, cancel')),
                               ),
                             ],
                           ),
                         );
-                        if (yes == true && context.mounted) await _run(context, 'জমা বাতিল হয়েছে', () => undo(p));
+                        if (yes == true && context.mounted) await _run(context, t('জমা বাতিল হয়েছে', 'Payment cancelled'), () => undo(p));
                       },
-                      child: const Text('ভুল হয়েছে'),
+                      child: Text(t('ভুল হয়েছে', 'By mistake')),
                     ),
             ),
         ],

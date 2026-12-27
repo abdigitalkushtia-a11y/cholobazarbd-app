@@ -116,6 +116,33 @@ class _MarketScreenState extends State<MarketScreen> {
       children: [
         _Header(app.marketKind == 'food' ? S.foodShops : S.groceryShops, app, subtitle: app.deliverTo?.title),
         const SizedBox(height: 14),
+        if (app.marketKind == 'grocery') ...[
+          Material(
+            color: kGreenLight,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: app.openErrand,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_note_rounded, color: kAccent, size: 34),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [Text(S.listBazar, style: _strong), Text(S.listBazarSub, style: _muted)],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: kAccent),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         TextField(
           onChanged: (t) => setState(() => find = t),
           style: TextStyle(fontSize: 16, color: kInk),
@@ -475,86 +502,10 @@ class OrderScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        CardBox(
-          child: Column(
-            children: [
-              for (final (i, name) in [S.stepTaken, S.stepReady, S.stepComing, S.stepGot].indexed)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      Icon(
-                        i < reached ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                        color: i < reached ? kAccent : kMuted,
-                        size: 24,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: i < reached ? FontWeight.w700 : FontWeight.w400,
-                            color: i < reached ? kInk : kMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
+        StepList([S.stepTaken, S.stepReady, S.stepComing, S.stepGot], reached),
         const SizedBox(height: 12),
         if (driver) ...[
-          CardBox(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: tint(0xFFD2E2D6),
-                      child: Icon(Icons.two_wheeler, color: kAccent),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [Text(app.driverName, style: _strong), Text(app.driverPlate, style: _muted)],
-                      ),
-                    ),
-                    _call(context, S.call, r.driverPhone),
-                  ],
-                ),
-                Divider(height: 24, color: kLine),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [Text(S.orderPin, style: _strong), Text(S.tellOrderPin, style: _muted)],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: kGreen, borderRadius: BorderRadius.circular(12)),
-                      child: Text(
-                        digits(app.pin),
-                        style: const TextStyle(
-                          fontSize: 24,
-                          letterSpacing: 4,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+          DriverPinCard(app),
           const SizedBox(height: 12),
         ],
         CardBox(
@@ -592,6 +543,101 @@ class OrderScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// কোন ধাপ পর্যন্ত হয়েছে, টিক চিহ্নসহ
+class StepList extends StatelessWidget {
+  const StepList(this.steps, this.reached, {super.key});
+  final List<String> steps;
+  final int reached;
+
+  @override
+  Widget build(BuildContext context) => CardBox(
+          child: Column(
+            children: [
+              for (final (i, name) in steps.indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Icon(
+                        i < reached ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                        color: i < reached ? kAccent : kMuted,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: i < reached ? FontWeight.w700 : FontWeight.w400,
+                            color: i < reached ? kInk : kMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+}
+
+/// চালকের নাম, কল, আর জিনিস হাতে পাওয়ার পিন
+class DriverPinCard extends StatelessWidget {
+  const DriverPinCard(this.app, {super.key});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) => CardBox(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: tint(0xFFD2E2D6),
+                      child: Icon(Icons.two_wheeler, color: kAccent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [Text(app.driverName, style: _strong), Text(app.driverPlate, style: _muted)],
+                      ),
+                    ),
+                    _call(context, S.call, app.ride!.driverPhone),
+                  ],
+                ),
+                Divider(height: 24, color: kLine),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [Text(S.orderPin, style: _strong), Text(S.tellOrderPin, style: _muted)],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(color: kGreen, borderRadius: BorderRadius.circular(12)),
+                      child: Text(
+                        digits(app.pin),
+                        style: const TextStyle(
+                          fontSize: 24,
+                          letterSpacing: 4,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
 }
 
 Widget _call(BuildContext context, String tip, String phone) => IconButton.filledTonal(

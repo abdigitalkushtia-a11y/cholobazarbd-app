@@ -172,9 +172,11 @@ service cloud.firestore {
         && r.fare <= base + perKm * r.km + perMin * r.minutes + 2;
     }
     function savedRates() { return /databases/$(database)/documents/settings/fare; }
+    // বাইকের ভাড়ার ওপরে বাড়তি: পার্সেলের ওজন, বা বাজার করার চার্জ
+    function extra(r) { return 'errand' in r ? errandSet('fee', 30) : parcelExtra(r); }
     function fareOk(r) {
-      return (!exists(savedRates()) && fareMatches(r, 22 + parcelExtra(r), 10, 1))
-        || (exists(savedRates()) && fareMatches(r, get(savedRates()).data.bikeBase + parcelExtra(r),
+      return (!exists(savedRates()) && fareMatches(r, 22 + extra(r), 10, 1))
+        || (exists(savedRates()) && fareMatches(r, get(savedRates()).data.bikeBase + extra(r),
               get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin));
     }
 
@@ -213,6 +215,18 @@ service cloud.firestore {
         && shopSet('on', true) == true;
     }
 
+    // লিস্ট দিয়ে বাজার: ওঠার জায়গা বাজার, ভাড়া = বাইকের ভাড়া + বাজার করার চার্জ। দাম চালক কেনার পর লেখেন।
+    // অ্যাডমিন settings/errand-এ বদলান, না থাকলে শুরুর মান (shared/lib/src/errand.dart-এও একই)।
+    function errandRules() { return /databases/$(database)/documents/settings/errand; }
+    function errandSet(name, start) { return exists(errandRules()) ? get(errandRules()).data[name] : start; }
+    function errandOk(r) {
+      return !('errand' in r) || (!('parcel' in r) && !('shopId' in r) && !('promo' in r)
+        && r.errand.keys().hasOnly(['items', 'limit', 'fee']) && r.errand.fee == errandSet('fee', 30)
+        && r.errand.items is list && r.errand.items.size() >= 1 && r.errand.items.size() <= 20
+        && r.errand.limit is int && r.errand.limit >= 1 && r.errand.limit <= errandSet('limit', 1000)
+        && errandSet('on', true) == true);
+    }
+
     // ---------- টাকা (ধাপ ৭) ----------
     // কমিশনের হার আর পাওনার সীমা settings/money থেকে, না থাকলে শুরুর মান ১৫% আর ৳৫০০ (shared/lib/src/money.dart-এও একই)।
     function moneyRules() { return /databases/$(database)/documents/settings/money; }
@@ -243,6 +257,7 @@ service cloud.firestore {
       function moves(from, to) { return was().status in from && now().status == to; }
       function isStars(n) { return n is int && n >= 1 && n <= 5; }
       function isOrder() { return 'shopId' in was(); }
+      function isErrand() { return 'errand' in was(); }
       function pinOk() {
         return now().pinTry == get(/databases/$(database)/documents/rides/$(rideId)/secret/pin).data.pin;
       }
@@ -263,7 +278,8 @@ service cloud.firestore {
         return isOrder()
           ? (was().status == 'placed'
               || (was().status in ['cooking', 'searching'] && request.time > was().createdAt + duration.value(45, 'm')))
-          : was().status in ['searching', 'accepted', 'arrived'];
+          // বাজারে পৌঁছানোর পর চালক নিজের টাকায় কিনছেন, তাই তখন আর বাতিল নয়
+          : was().status in (isErrand() ? ['searching', 'accepted'] : ['searching', 'accepted', 'arrived']);
       }
 
       // দোকান: অর্ডার নেওয়া, চালক ডাকা, চালককে জিনিস দেওয়ার আগে বাদ, ক্রেতাকে না পেলে জিনিস ফেরত নেওয়া
@@ -326,19 +342,28 @@ service cloud.firestore {
       // দোকানের অর্ডারে পিন লাগে শেষে, ক্রেতার হাতে জিনিস দেওয়ার সময়।
       function starts() {
         return was().status == 'arrived'
-          && onlyChanges(['status', 'startedAt', 'pinTry']) && now().startedAt == request.time
-          && (isOrder() || pinOk());
+          && now().startedAt == request.time
+          && (isErrand() ? bought()
+            : onlyChanges(['status', 'startedAt', 'pinTry']) && (isOrder() || pinOk()));
+      }
+      // বাজার কেনা শেষ: প্রতিটা জিনিসের দাম, মোট ক্রেতার সীমার মধ্যে, আর ছবি আগেই জমা।
+      // যোগফল এখানে মেলানো যায় না, দুই অ্যাপই প্রতিটা দাম আলাদা দেখায়।
+      function bought() {
+        return onlyChanges(['status', 'startedAt', 'bill', 'goods'])
+          && now().bill is list && now().bill.size() == was().errand.items.size()
+          && now().goods is int && now().goods >= 1 && now().goods <= was().errand.limit
+          && exists(/databases/$(database)/documents/rides/$(rideId)/bill/photo);
       }
       function ends() {
-        return onlyChanges(isOrder() ? ['status', 'endedAt', 'endMonth', 'commission', 'pinTry']
-                                     : ['status', 'endedAt', 'endMonth', 'commission'])
+        return onlyChanges(isOrder() || isErrand() ? ['status', 'endedAt', 'endMonth', 'commission', 'pinTry']
+                                                    : ['status', 'endedAt', 'endMonth', 'commission'])
           && now().endedAt == request.time
           && now().endMonth.matches('20[0-9]{2}-[01][0-9]')
           // কমিশন না বসালে বা একই সাথে পাওনায় যোগ না করলে রাইড শেষ হয় না
           && now().commission is int
           && now().commission == partOf(was().fare, commissionPercent())
           && getAfter(duePath(request.auth.uid)).data.rideId == rideId
-          && (!isOrder() || pinOk());
+          && (!(isOrder() || isErrand()) || pinOk());
       }
       // যাত্রী আসেননি: পৌঁছানোর ৫ মিনিট পর
       function noShow() {
@@ -369,11 +394,11 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['riderId', 'riderName', 'riderPhone', 'vehicle', 'pay', 'status',
              'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt', 'promo', 'discount', 'parcel',
-             'shopId', 'order'])
+             'shopId', 'order', 'errand'])
         && ('shopId' in request.resource.data
               ? request.resource.data.status == 'placed' && orderOk(request.resource.data)
               : request.resource.data.status == 'searching' && !('order' in request.resource.data))
-        && parcelOk(request.resource.data)
+        && parcelOk(request.resource.data) && errandOk(request.resource.data)
         && request.resource.data.riderId == request.auth.uid
         && validName(request.resource.data.riderName)
         && isMyPhone(request.resource.data.riderPhone)
@@ -407,6 +432,18 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['pin'])
           && request.resource.data.pin is string && request.resource.data.pin.matches('[0-9]{4}');
         allow update, delete: if false;
+      }
+
+      // কেনা জিনিসের ছবি: চালক বাজারে থাকার সময় দেন, দেখেন ক্রেতা আর অ্যাডমিন
+      match /bill/photo {
+        function trip() { return get(/databases/$(database)/documents/rides/$(rideId)).data; }
+        allow read: if signedIn() && (isAdmin() || trip().riderId == request.auth.uid || trip().driverId == request.auth.uid);
+        allow create, update: if signedIn()
+          && trip().driverId == request.auth.uid && trip().status == 'arrived' && 'errand' in trip()
+          && request.resource.data.keys().hasOnly(['data', 'at'])
+          && request.resource.data.data is bytes && request.resource.data.data.size() <= 700000
+          && request.resource.data.at == request.time;
+        allow delete: if isAdmin();
       }
 
       // রাইডের আসল পথ: চালকের অ্যাপ শুধু রাইড চলার সময় লেখে আর আগের অংশ পড়ে, পরে দেখে শুধু অ্যাডমিন।

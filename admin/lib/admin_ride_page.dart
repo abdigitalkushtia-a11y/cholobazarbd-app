@@ -1,14 +1,18 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'admin_data.dart';
+import 'admin_errand.dart';
 import 'admin_map.dart';
 import 'admin_rides.dart';
 import 'colors.dart';
 import 'map_base.dart';
 import 'ride_data.dart';
+import 'words.dart';
 
 // ধাপ ৬: একটা রাইডের সব তথ্য: ম্যাপে আসল পথ, কখন কী হলো, কে কার সাথে।
 
@@ -32,14 +36,14 @@ class _RideDetailPageState extends State<RideDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kGround,
-      appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: const Text('রাইডের বিবরণ')),
+      appBar: AppBar(backgroundColor: kCard, foregroundColor: kInk, title: Text(t('রাইডের বিবরণ', 'Ride details'))),
       body: StreamBuilder<DocumentSnapshot<Data>>(
         stream: _ride,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('রাইডটা পড়া যায়নি', style: TextStyle(color: kRed)));
+          if (snap.hasError) return Center(child: Text(t('রাইডটা পড়া যায়নি', 'Could not load the ride'), style: TextStyle(color: kRed)));
           if (!snap.hasData) return Center(child: CircularProgressIndicator(color: kAccent));
           final r = snap.data!.data();
-          if (r == null) return Center(child: Text('রাইডটা আর নেই', style: TextStyle(color: kMuted)));
+          if (r == null) return Center(child: Text(t('রাইডটা আর নেই', 'This ride no longer exists'), style: TextStyle(color: kMuted)));
           return StreamBuilder<DocumentSnapshot<Data>>(
             stream: _line,
             builder: (context, line) => SingleChildScrollView(
@@ -49,6 +53,7 @@ class _RideDetailPageState extends State<RideDetailPage> {
                 line: line.hasData ? decodeLine('${line.data!.data()?['line'] ?? ''}') : null,
                 lineFailed: line.hasError,
                 onClose: () => closeRide(context, widget.ref, r),
+                billPhoto: () => loadBillPhoto(widget.ref),
               ),
             ),
           );
@@ -59,13 +64,16 @@ class _RideDetailPageState extends State<RideDetailPage> {
 }
 
 class RideDetailView extends StatelessWidget {
-  const RideDetailView(this.r, {super.key, this.line, this.lineFailed = false, this.onClose, this.tiles = true});
+  const RideDetailView(this.r, {super.key, this.line, this.lineFailed = false, this.onClose, this.billPhoto, this.tiles = true});
   final Data r;
 
   /// আসল পথ। null = এখনো আনা হচ্ছে
   final List<LatLng>? line;
   final bool lineFailed;
   final VoidCallback? onClose;
+
+  /// বাজারের জিনিসের ছবি আনা
+  final Future<Uint8List?> Function()? billPhoto;
   final bool tiles;
 
   Marker _dot(LatLng p, Color color, IconData icon) => Marker(
@@ -101,17 +109,18 @@ class RideDetailView extends StatelessWidget {
     final path = line ?? const <LatLng>[];
     final all = [?pickup, ?drop, ...path];
     final (status, color) = rideStatus(r);
-    final parcel = parcelOf(r), order = orderOf(r);
+    final parcel = parcelOf(r), order = orderOf(r), errand = errandOf(r);
+    final fee = (errand?['fee'] as num? ?? 0).toInt(), bought = r['bill'] != null;
     final off = (r['discount'] as num? ?? 0).toInt();
     final pathNote = lineFailed
-        ? 'পথ পড়া যায়নি'
+        ? t('পথ পড়া যায়নি', 'Could not load the route')
         : line == null
-        ? 'পথ আনা হচ্ছে...'
+        ? t('পথ আনা হচ্ছে...', 'Loading the route...')
         : path.length > 1
         ? null
         : r['status'] == 'riding'
-        ? 'রাইড মাত্র শুরু হয়েছে, এক মিনিটের মধ্যে পথ দেখা যাবে'
-        : 'এই রাইডের পথ জমা নেই। শুরু হওয়ার আগে বাতিল, বা পুরোনো অ্যাপ দিয়ে করা রাইডে পথ থাকে না।';
+        ? t('রাইড মাত্র শুরু হয়েছে, এক মিনিটের মধ্যে পথ দেখা যাবে', 'The ride has just started, the route will show within a minute')
+        : t('এই রাইডের পথ জমা নেই। শুরু হওয়ার আগে বাতিল, বা পুরোনো অ্যাপ দিয়ে করা রাইডে পথ থাকে না।', 'No route is saved for this ride. Rides cancelled before the start, or made with an old app, have none.');
 
     final map = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,7 +163,7 @@ class RideDetailView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          pathNote ?? 'সবুজ দাগ = যে পথে গেছেন। সবুজ গোল = ওঠার জায়গা, লাল গোল = বুক করা গন্তব্য।',
+          pathNote ?? t('সবুজ দাগ = যে পথে গেছেন। সবুজ গোল = ওঠার জায়গা, লাল গোল = বুক করা গন্তব্য।', 'Green line = the route taken. Green dot = pickup, red dot = booked destination.'),
           style: TextStyle(fontSize: 14, color: kMuted),
         ),
       ],
@@ -172,47 +181,56 @@ class RideDetailView extends StatelessWidget {
             ],
           ),
           const Divider(height: 24),
-          _fact('কোথা থেকে', '${r['pickupName']}'),
-          _fact('কোথায়', '${r['dropName']}'),
+          _fact(t('কোথা থেকে', 'From'), '${r['pickupName']}'),
+          _fact(t('কোথায়', 'To'), '${r['dropName']}'),
           if (parcel != null) ...[
-            _fact('পার্সেল', '${parcel['what']}\n${bn(parcel['kg'])} কেজি পর্যন্ত'),
-            _fact('প্রাপক', '${parcel['toName']}\n${phoneText(parcel['toPhone'])}'),
+            _fact(t('পার্সেল', 'Parcel'), t('${parcel['what']}\n${bn(parcel['kg'])} কেজি পর্যন্ত', '${parcel['what']}\nup to ${bn(parcel['kg'])} kg')),
+            _fact(t('প্রাপক', 'Receiver'), '${parcel['toName']}\n${phoneText(parcel['toPhone'])}'),
           ],
           if (order != null) ...[
-            _fact('দোকান', '${order['name']}\n${phoneText(order['phone'])}'),
-            _fact('জিনিস', orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])} = ${taka((i['price'] as num? ?? 0) * (i['n'] as num? ?? 0))}').join('\n')),
+            _fact(t('দোকান', 'Shop'), '${order['name']}\n${phoneText(order['phone'])}'),
+            _fact(t('জিনিস', 'Items'), orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])} = ${taka((i['price'] as num? ?? 0) * (i['n'] as num? ?? 0))}').join('\n')),
           ],
-          _fact(order != null ? 'ক্রেতা' : parcel == null ? 'যাত্রী' : 'প্রেরক', '${r['riderName']}\n${phoneText(r['riderPhone'])}'),
-          _fact('চালক', r['driverName'] == null
-              ? 'কেউ নেননি'
+          if (errand != null) ...[
+            _fact(t('বাজারের লিস্ট', 'Shopping list'), errandItems(r).map((i) {
+              final n = i['price'] as num?;
+              return t('${errandLine(i)}${n == null ? '' : n > 0 ? ' = ${taka(n)}' : ' (পাওয়া যায়নি)'}', '${errandLine(i)}${n == null ? '' : n > 0 ? ' = ${taka(n)}' : ' (not found)'}');
+            }).join('\n')),
+            _fact(t('ক্রেতার সীমা', 'Customer limit'), taka(errand['limit'] as num? ?? 0)),
+            if (bought && billPhoto != null) BillPhoto(billPhoto!),
+          ],
+          _fact(order != null || errand != null ? t('ক্রেতা', 'Customer') : parcel == null ? t('যাত্রী', 'Rider') : t('প্রেরক', 'Sender'), '${r['riderName']}\n${phoneText(r['riderPhone'])}'),
+          _fact(t('চালক', 'Driver'), r['driverName'] == null
+              ? t('কেউ নেননি', 'Nobody took it')
               : '${r['driverName']}\n${phoneText(r['driverPhone'])}\n${r['driverPlate']}'),
           const Divider(height: 24),
-          _fact('বুকিং', dayClock(timeOf(r['createdAt']))),
-          for (final (key, name) in const [
-            ('cookingAt', 'দোকান নিয়েছে'),
-            ('readyAt', 'তৈরি হয়েছে'),
-            ('acceptedAt', 'চালক নিয়েছেন'),
-            ('arrivedAt', 'চালক পৌঁছেছেন'),
-            ('startedAt', 'রাইড শুরু'),
-            ('endedAt', 'রাইড শেষ'),
-            ('cancelledAt', 'বাতিল'),
+          _fact(t('বুকিং', 'Booked'), dayClock(timeOf(r['createdAt']))),
+          for (final (key, name) in [
+            ('cookingAt', t('দোকান নিয়েছে', 'Shop accepted')),
+            ('readyAt', t('তৈরি হয়েছে', 'Ready')),
+            ('acceptedAt', t('চালক নিয়েছেন', 'Driver accepted')),
+            ('arrivedAt', t('চালক পৌঁছেছেন', 'Driver arrived')),
+            ('startedAt', errand != null ? t('কেনা শেষ', 'Shopping done') : t('রাইড শুরু', 'Ride started')),
+            ('endedAt', errand != null ? t('পৌঁছে দিয়েছেন', 'Delivered') : t('রাইড শেষ', 'Ride ended')),
+            ('cancelledAt', t('বাতিল', 'Cancelled')),
           ])
             if (r[key] != null) _fact(name, clock(timeOf(r[key]))),
           const Divider(height: 24),
-          if (order != null) _fact('জিনিসের দাম', taka(goodsOf(r))),
-          _fact(order != null ? 'ডেলিভারি চার্জ' : 'ভাড়া', taka(r['fare'] as num? ?? 0)),
-          if (off > 0) _fact('ছাড় (${r['promo']})', '− ${taka(off)}'),
-          if (r['commission'] != null) _fact('আপনার কমিশন', taka(r['commission'] as num)),
-          if ((r['shopCut'] as num? ?? 0) > 0) _fact('দোকানের কমিশন', taka(r['shopCut'] as num)),
+          if (order != null || bought) _fact(t('জিনিসের দাম', 'Goods'), taka(goodsOf(r))),
+          _fact(order != null || errand != null ? t('ডেলিভারি চার্জ', 'Delivery charge') : t('ভাড়া', 'Fare'), taka((r['fare'] as num? ?? 0) - fee)),
+          if (errand != null) _fact(t('বাজার করার চার্জ', 'Shopping charge'), taka(fee)),
+          if (off > 0) _fact(t('ছাড় (${r['promo']})', 'Discount (${r['promo']})'), '− ${taka(off)}'),
+          if (r['commission'] != null) _fact(t('আপনার কমিশন', 'Your commission'), taka(r['commission'] as num)),
+          if ((r['shopCut'] as num? ?? 0) > 0) _fact(t('দোকানের কমিশন', 'Shop commission'), taka(r['shopCut'] as num)),
           const Divider(height: 24),
-          _fact('হিসাবের পথ', '${bn(r['km'])} কিমি'),
-          if (path.length > 1) _fact('আসল পথ', '${bn(lineKm(path).toStringAsFixed(1))} কিমি'),
-          if (r['driverStars'] != null) _fact('চালক পেয়েছেন', '★ ${bn(r['driverStars'])}'),
-          if (r['riderStars'] != null) _fact('যাত্রী পেয়েছেন', '★ ${bn(r['riderStars'])}'),
+          _fact(t('হিসাবের পথ', 'Distance charged'), t('${bn(r['km'])} কিমি', '${bn(r['km'])} km')),
+          if (path.length > 1) _fact(t('আসল পথ', 'Distance driven'), t('${bn(lineKm(path).toStringAsFixed(1))} কিমি', '${bn(lineKm(path).toStringAsFixed(1))} km')),
+          if (r['driverStars'] != null) _fact(t('চালক পেয়েছেন', 'Driver got'), '★ ${bn(r['driverStars'])}'),
+          if (r['riderStars'] != null) _fact(t('যাত্রী পেয়েছেন', 'Rider got'), '★ ${bn(r['riderStars'])}'),
           if (isActive(r) && onClose != null)
             TextButton(
               onPressed: onClose,
-              child: Text('আটকে গেলে বন্ধ করুন', style: TextStyle(color: kRed)),
+              child: Text(t('আটকে গেলে বন্ধ করুন', 'Close it if stuck'), style: TextStyle(color: kRed)),
             ),
         ],
       ),

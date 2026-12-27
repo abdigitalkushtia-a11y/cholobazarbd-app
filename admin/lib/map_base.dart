@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin_data.dart';
 import 'colors.dart';
+import 'words.dart';
 
 // ম্যাপের ছবি আর জায়গা খোঁজা, দুই মোবাইল অ্যাপের মতোই: আগে Barikoi, না পেলে OpenStreetMap।
 // Barikoi-র key ওয়েবসাইটের কোডে থাকে না (থাকলে যে কেউ বের করতে পারত)। থাকে Firestore-এর
@@ -202,7 +203,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
   Future<void> _search() async {
     if (busy) return;
     if (_input.text.trim().length < 2) {
-      setState(() => note = 'জায়গার নাম লিখুন');
+      setState(() => note = t('জায়গার নাম লিখুন', 'Type a place name'));
       return;
     }
     setState(() {
@@ -215,10 +216,10 @@ class _PlaceSearchState extends State<PlaceSearch> {
       if (!mounted) return;
       setState(() {
         found = list.take(6).toList();
-        note = list.isEmpty ? 'এই নামে কিছু পাওয়া যায়নি' : null;
+        note = list.isEmpty ? t('এই নামে কিছু পাওয়া যায়নি', 'Nothing found with this name') : null;
       });
     } catch (_) {
-      if (mounted) setState(() => note = 'খোঁজা যায়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন');
+      if (mounted) setState(() => note = t('খোঁজা যায়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন', 'Search failed. Check the internet and try again.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -237,7 +238,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _search(),
                 decoration: InputDecoration(
-                  hintText: 'জায়গা খুঁজুন, যেমন মজমপুর',
+                  hintText: t('জায়গা খুঁজুন, যেমন মজমপুর', 'Search a place, e.g. Mojompur'),
                   prefixIcon: Icon(Icons.search, color: kMuted),
                   filled: true,
                   fillColor: kGround,
@@ -249,7 +250,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 48)),
               onPressed: busy ? null : _search,
-              child: Text(busy ? 'খুঁজছি...' : 'খুঁজুন', style: const TextStyle(fontWeight: FontWeight.w700)),
+              child: Text(busy ? t('খুঁজছি...', 'Searching...') : t('খুঁজুন', 'Search'), style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -304,13 +305,13 @@ class _BarikoiKeyCardState extends State<BarikoiKeyCard> {
     try {
       // আগে দেখে নেওয়া key কাজ করে কি না, ভুল key জমা হয় না
       if (await fetchStyle(key) == null) {
-        note = 'এই key দিয়ে Barikoi সাড়া দেয়নি। পুরোটা কপি হয়েছে কি না দেখুন।';
+        note = t('এই key দিয়ে Barikoi সাড়া দেয়নি। পুরোটা কপি হয়েছে কি না দেখুন।', 'Barikoi did not answer with this key. Check that you copied all of it.');
       } else {
         await _keyDoc.set({'key': key, 'at': FieldValue.serverTimestamp()});
         await _useKey(key);
       }
     } catch (_) {
-      note = 'রাখা যায়নি। আবার চেষ্টা করুন।';
+      note = t('রাখা যায়নি। আবার চেষ্টা করুন।', 'Could not save. Try again.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -327,12 +328,12 @@ class _BarikoiKeyCardState extends State<BarikoiKeyCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Barikoi ম্যাপ চালু করুন',
+              Text(t('Barikoi ম্যাপ চালু করুন', 'Turn on the Barikoi map'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               const SizedBox(height: 4),
               Text(
-                'আপনার Barikoi API key একবার এখানে বসান। এটা শুধু অ্যাডমিন লগইনে পড়া যায়, ওয়েবসাইটের কোডে থাকে না। '
-                'না বসালে OpenStreetMap দিয়েই চলবে।',
+                t('আপনার Barikoi API key একবার এখানে বসান। এটা শুধু অ্যাডমিন লগইনে পড়া যায়, ওয়েবসাইটের কোডে থাকে না। '
+                'না বসালে OpenStreetMap দিয়েই চলবে।', 'Paste your Barikoi API key here once. Only an admin login can read it, it is not in the website code. Without it the map uses OpenStreetMap.'),
                 style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
               ),
               const SizedBox(height: 12),
@@ -355,7 +356,7 @@ class _BarikoiKeyCardState extends State<BarikoiKeyCard> {
                   FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: kGreen, minimumSize: const Size(0, 48)),
                     onPressed: busy ? null : _save,
-                    child: Text(busy ? 'দেখছি...' : 'রাখুন', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(busy ? t('দেখছি...', 'Checking...') : t('রাখুন', 'Save'), style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),

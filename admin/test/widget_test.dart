@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:cholobazarbd_admin/colors.dart';
+import 'package:cholobazarbd_admin/admin_errand.dart';
+import 'package:cholobazarbd_admin/words.dart';
 import 'package:cholobazarbd_admin/admin_shop_money.dart';
 import 'package:cholobazarbd_admin/admin_complaints.dart';
 import 'package:cholobazarbd_admin/admin_dashboard.dart';
@@ -463,6 +465,102 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('look'), 'dark');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('ভাষা: English বাছলে পুরো প্যানেল বদলায়, মনে থাকে, আবার বাংলা', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => english.value = false);
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const AdminApp());
+    await tester.pumpAndSettle();
+    expect(bn(24), '২৪');
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dashboard'), findsWidgets);
+    expect(find.text('ড্যাশবোর্ড'), findsNothing);
+    expect((bn(24), taka(123456)), ('24', '৳1,23,456'));
+    // মেনুর প্রতিটা অংশের শিরোনাম ইংরেজিতে
+    for (final (name, _) in sections) {
+      expect(RegExp('[ঀ-৿]').hasMatch(name), isFalse, reason: name);
+    }
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Accounts'), findsNWidgets(2));
+    english.value = false;
+    await loadLanguage();
+    expect(english.value, isTrue);
+    await tester.tap(find.text('বাংলা'));
+    await tester.pumpAndSettle();
+    expect(find.text('টাকার হিসাব'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final en in [false, true]) {
+    testWidgets('বাজারের লিস্ট: সেটিং, তালিকা, বিবরণ, ছবি (${en ? 'English, ডার্ক, মোবাইল' : 'বাংলা'})', (tester) async {
+      english.value = en;
+      Look.dark = en;
+      addTearDown(() {
+        english.value = false;
+        Look.dark = false;
+      });
+      tester.view.physicalSize = Size(en ? 360 : 1280, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final r = <String, dynamic>{
+        'status': 'arrived', 'riderName': 'Salma', 'riderPhone': '01712345678', 'driverName': 'Jamal', 'driverPhone': '01812345678',
+        'driverPlate': 'KHA 12', 'pickupName': 'Boro Bazar', 'dropName': 'Thanapara', 'km': 3.2, 'fare': 95, 'commission': 14,
+        'errand': {'limit': 700, 'fee': 30, 'items': [{'name': 'Potato', 'qty': '2 kg'}, {'name': 'Fish', 'qty': ''}]},
+      };
+      expect((serviceOf(r), goodsOf(r), paidOf(r), rideMatches(r, 'fish')), ('errand', 0, 95, true));
+      final done = {...r, 'status': 'done', 'bill': [60, 0], 'goods': 60, 'startedAt': Timestamp.now(), 'endedAt': Timestamp.now()};
+      expect((goodsOf(done), paidOf(done)), (60, 155));
+      final saved = <Map<String, dynamic>>[];
+      var asked = 0;
+      await tester.pumpWidget(MaterialApp(
+        theme: adminTheme(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(children: [
+              ErrandRulesForm(null, onSave: (d) async => saved.add(d)),
+              RideRow(r, onTap: () {}),
+              RideRow({...r, 'status': 'cancelled', 'cancelledBy': 'noShow'}, onTap: () {}),
+              RideDetailView(done, line: const [], tiles: false, billPhoto: () async {
+                asked++;
+                return null;
+              }),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pump();
+      if (en) {
+        for (final w in tester.widgetList<Text>(find.byType(Text))) {
+          expect(RegExp('[ঀ-৲৴-৿]').hasMatch(w.data ?? ''), isFalse, reason: w.data);
+        }
+      }
+      expect(find.text(t('চালক বাজার করছেন', 'Driver is shopping')), findsOneWidget);
+      expect(find.text(t('বাতিল: জিনিস পাওয়া যায়নি', 'Cancelled: goods not found')), findsOneWidget);
+      expect(find.text(en ? 'Potato, 2 kg = ৳60\nFish (not found)' : 'Potato, 2 kg = ৳৬০\nFish (পাওয়া যায়নি)'), findsOneWidget);
+      expect(find.text(taka(65)), findsOneWidget);
+      await tester.tap(find.text(t('জিনিসের ছবি দেখুন', 'See the photo of the goods')));
+      await tester.pump();
+      await tester.pump();
+      expect(asked, 1);
+      expect(find.text(t('ছবি আনা যায়নি', 'Could not load the photo')), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'x');
+      await tester.tap(find.text(t('রাখুন', 'Save')));
+      await tester.pump();
+      expect(saved, isEmpty);
+      await tester.enterText(find.byType(TextField).first, '১৫০০');
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      await tester.tap(find.text(t('রাখুন', 'Save')));
+      await tester.pump();
+      expect(saved.single, {'on': false, 'limit': 1500, 'fee': 30});
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('অ্যাডমিন প্যানেল খোলে আর ড্যাশবোর্ড দেখায়', (tester) async {
     await tester.pumpWidget(const AdminApp());

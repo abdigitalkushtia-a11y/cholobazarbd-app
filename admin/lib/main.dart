@@ -5,6 +5,7 @@ import 'admin_complaints.dart';
 import 'admin_dashboard.dart';
 import 'admin_data.dart';
 import 'admin_drivers.dart';
+import 'admin_errand.dart';
 import 'admin_map.dart';
 import 'admin_money.dart';
 import 'admin_parcel.dart';
@@ -15,29 +16,31 @@ import 'admin_shops.dart';
 import 'colors.dart';
 import 'firebase_setup.dart';
 import 'map_base.dart';
+import 'words.dart';
 
 // অ্যাডমিন প্যানেল। ধাপ ২: লগইন, টেস্ট কোড, যাত্রী-চালকের তালিকা আর চালক অনুমোদন।
 // ধাপ ৬: ড্যাশবোর্ড, লাইভ ম্যাপ, রাইডের পথ, অভিযোগ, রিপোর্ট। ধাপ ৭: টাকার হিসাব, প্রোমো, ঘোষণা।
 
 /// অ্যাডমিন প্যানেলের অংশগুলো (CLAUDE.md অনুযায়ী)
-const sections = <(String, IconData)>[
-  ('ড্যাশবোর্ড', Icons.space_dashboard_outlined),
-  ('লাইভ ম্যাপ', Icons.map_outlined),
-  ('চালক অনুমোদন', Icons.verified_user_outlined),
-  ('চালকের তালিকা', Icons.two_wheeler),
-  ('দোকান', Icons.storefront_outlined),
-  ('যাত্রীর তালিকা', Icons.people_outline),
-  ('অর্ডারের ইতিহাস', Icons.receipt_long_outlined),
-  ('ভাড়ার রেট', Icons.price_change_outlined),
-  ('টাকার হিসাব', Icons.account_balance_wallet_outlined),
-  ('অভিযোগ', Icons.report_outlined),
-  ('প্রোমো ও নোটিফিকেশন', Icons.campaign_outlined),
-  ('রিপোর্ট', Icons.bar_chart),
+List<(String, IconData)> get sections => [
+  (t('ড্যাশবোর্ড', 'Dashboard'), Icons.space_dashboard_outlined),
+  (t('লাইভ ম্যাপ', 'Live map'), Icons.map_outlined),
+  (t('চালক অনুমোদন', 'Driver approval'), Icons.verified_user_outlined),
+  (t('চালকের তালিকা', 'Drivers'), Icons.two_wheeler),
+  (t('দোকান', 'Shops'), Icons.storefront_outlined),
+  (t('যাত্রীর তালিকা', 'Riders'), Icons.people_outline),
+  (t('অর্ডারের ইতিহাস', 'Order history'), Icons.receipt_long_outlined),
+  (t('ভাড়ার রেট', 'Fare rates'), Icons.price_change_outlined),
+  (t('টাকার হিসাব', 'Accounts'), Icons.account_balance_wallet_outlined),
+  (t('অভিযোগ', 'Complaints'), Icons.report_outlined),
+  (t('প্রোমো ও নোটিফিকেশন', 'Promos and notices'), Icons.campaign_outlined),
+  (t('রিপোর্ট', 'Reports'), Icons.bar_chart),
 ];
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadLook();
+  await loadLanguage();
   runApp(AdminApp(firebase: connectFirebase()));
 }
 
@@ -59,12 +62,14 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     look.addListener(_repaint);
+    english.addListener(_repaint);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     look.removeListener(_repaint);
+    english.removeListener(_repaint);
     super.dispose();
   }
 
@@ -151,17 +156,17 @@ class _AdminHomeState extends State<AdminHome> {
         const Divider(height: 24),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-          child: Text('স্ক্রিনের রং', style: TextStyle(fontSize: 14, color: kMuted)),
+          child: Text(t('স্ক্রিনের রং', 'Screen colour'), style: TextStyle(fontSize: 14, color: kMuted)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Wrap(
             spacing: 6,
             children: [
-              for (final (m, name) in const [
-                (LookMode.light, 'লাইট'),
-                (LookMode.dark, 'ডার্ক'),
-                (LookMode.phone, 'ফোনের মতো'),
+              for (final (m, name) in [
+                (LookMode.light, t('লাইট', 'Light')),
+                (LookMode.dark, t('ডার্ক', 'Dark')),
+                (LookMode.phone, t('ফোনের মতো', 'Same as phone')),
               ])
                 ChoiceChip(
                   label: Text(name),
@@ -176,13 +181,36 @@ class _AdminHomeState extends State<AdminHome> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Text('ভাষা · Language', style: TextStyle(fontSize: 14, color: kMuted)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Wrap(
+            spacing: 6,
+            children: [
+              for (final (en, name) in const [(false, 'বাংলা'), (true, 'English')])
+                ChoiceChip(
+                  label: Text(name),
+                  selected: en == english.value,
+                  showCheckmark: false,
+                  selectedColor: kGreenLight,
+                  onSelected: (_) {
+                    if (closeDrawer) Navigator.of(context).pop();
+                    chooseLanguage(en);
+                  },
+                ),
+            ],
+          ),
+        ),
         if (widget.onLogout != null) ...[
           const SizedBox(height: 8),
           ListTile(
             minTileHeight: 48,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             leading: Icon(Icons.logout, color: kRed),
-            title: Text('লগআউট', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed)),
+            title: Text(t('লগআউট', 'Log out'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kRed)),
             onTap: widget.onLogout,
           ),
         ],
@@ -196,7 +224,7 @@ class _AdminHomeState extends State<AdminHome> {
       return [
         if (selected == 0) ...[FirebaseBadge(widget.firebase), const SizedBox(height: 12)],
         Panel(
-          child: Text('Firebase সংযোগ হলে এখানে তথ্য আসবে।', style: TextStyle(fontSize: 16, color: kMuted)),
+          child: Text(t('Firebase সংযোগ হলে এখানে তথ্য আসবে।', 'Data will show here once Firebase is connected.'), style: TextStyle(fontSize: 16, color: kMuted)),
         ),
       ];
     }
@@ -220,6 +248,8 @@ class _AdminHomeState extends State<AdminHome> {
         ParcelRateCard(),
         SizedBox(height: 12),
         ShopRateCard(),
+        SizedBox(height: 12),
+        ErrandRateCard(),
       ],
       8 => const [MoneyPage()],
       9 => const [ComplaintList()],
@@ -234,7 +264,7 @@ class _AdminHomeState extends State<AdminHome> {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final body = ListView(
       // অন্য অংশে গেলে আবার ওপর থেকে শুরু
-      key: ValueKey('$selected-${Look.dark}'),
+      key: ValueKey('$selected-${Look.dark}-${english.value}'),
       padding: const EdgeInsets.all(24),
       children: [
         Text(sections[selected].$1,
@@ -274,16 +304,16 @@ class FirebaseBadge extends StatelessWidget {
       future: firebase ?? Future.value(FirebaseStatus.notConfigured),
       builder: (context, snap) {
         final (text, color, bg, icon) = switch (snap.data) {
-          null => ('Firebase পরীক্ষা চলছে...', kMuted, Colors.white, Icons.hourglass_top),
-          FirebaseStatus.connected => ('Firebase সংযুক্ত ✓', kAccent, kGreenLight, Icons.cloud_done_outlined),
+          null => (t('Firebase পরীক্ষা চলছে...', 'Checking Firebase...'), kMuted, Colors.white, Icons.hourglass_top),
+          FirebaseStatus.connected => (t('Firebase সংযুক্ত ✓', 'Firebase connected ✓'), kAccent, kGreenLight, Icons.cloud_done_outlined),
           FirebaseStatus.notConfigured => (
-            'Firebase সেটিং নেই (FIREBASE_WEB_CONFIG Secret দেখুন)',
+            t('Firebase সেটিং নেই (FIREBASE_WEB_CONFIG Secret দেখুন)', 'Firebase settings are missing (check the FIREBASE_WEB_CONFIG secret)'),
             kAmberInk,
             kAmberBack,
             Icons.info_outline,
           ),
           FirebaseStatus.failed => (
-            'Firebase সংযোগ হয়নি',
+            t('Firebase সংযোগ হয়নি', 'Could not connect to Firebase'),
             kRed,
             kRedBack,
             Icons.cloud_off_outlined,

@@ -93,6 +93,9 @@ abstract class DriverService {
   /// পিন না মিললে [RideDenied]। মেলানো হয় সার্ভারে, এই অ্যাপ পিন জানে না।
   Future<void> start(String id, String pin);
 
+  /// বাজার কেনা শেষ: ছবি জমা, তারপর প্রতিটা জিনিসের দাম (০ = পাওয়া যায়নি) লিখে রওনা
+  Future<void> bought(BookedRide r, List<int> bill, Uint8List photo);
+
   /// রাইড শেষ, আর কমিশন সাথে সাথে পাওনায় যোগ
   Future<void> end(String id, {String? pin});
 
@@ -314,6 +317,20 @@ class FirebaseDriverService implements DriverService {
   });
 
   @override
+  Future<void> bought(BookedRide r, List<int> bill, Uint8List photo) async {
+    await _ride(r.id).collection('bill').doc('photo').set({
+      'data': Blob(photo),
+      'at': FieldValue.serverTimestamp(),
+    }).timeout(const Duration(seconds: 60));
+    await _change(r.id, {
+      'status': 'riding',
+      'startedAt': FieldValue.serverTimestamp(),
+      'bill': bill,
+      'goods': bill.fold(0, (a, n) => a + n),
+    });
+  }
+
+  @override
   Future<void> end(String id, {String? pin}) => _run((tx) async {
     final ride = BookedRide.fromDoc(await tx.get(_ride(id)));
     final rules = MoneyRules.from((await tx.get(_db.doc('settings/money'))).data());
@@ -507,13 +524,21 @@ class DemoDriverService implements DriverService {
 
   @override
   Future<void> start(String id, String pin) async {
-    if (ride?.order == null && pin != this.pin) throw RideDenied();
+    if (ride?.pinAtEnd != true && pin != this.pin) throw RideDenied();
     await _to((r) => r.copyWith(status: RideStatus.riding));
+  }
+
+  Uint8List? billPhoto;
+
+  @override
+  Future<void> bought(BookedRide r, List<int> bill, Uint8List photo) async {
+    await _to((r) => r.copyWith(status: RideStatus.riding, errand: r.errand!.withBill(bill)));
+    billPhoto = photo;
   }
 
   @override
   Future<void> end(String id, {String? pin}) => _to((r) {
-    if (r.order != null && pin != this.pin) throw RideDenied();
+    if (r.pinAtEnd && pin != this.pin) throw RideDenied();
     final done = r.copyWith(
       status: RideStatus.done,
       endedAt: DateTime.now(),

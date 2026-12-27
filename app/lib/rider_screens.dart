@@ -486,7 +486,7 @@ class SearchScreen extends StatelessWidget {
                         color: tint(0xFFDDF1E8),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(app.isParcel ? Icons.inventory_2_rounded : icon, color: kInk, size: 28),
+                      child: Icon(app.isErrand ? Icons.shopping_basket_rounded : app.isParcel ? Icons.inventory_2_rounded : icon, color: kInk, size: 28),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -494,10 +494,13 @@ class SearchScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            app.isParcel ? S.parcel : v.name,
+                            app.isErrand ? S.listBazar : app.isParcel ? S.parcel : v.name,
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
                           ),
-                          Text(app.payName, style: TextStyle(fontSize: 13, color: kMuted)),
+                          Text(
+                            app.isErrand ? '${S.goodsPrice}: ${S.upToTaka(app.ride!.errand!.limit)}' : app.payName,
+                            style: TextStyle(fontSize: 13, color: kMuted),
+                          ),
                         ],
                       ),
                     ),
@@ -1073,14 +1076,14 @@ class DoneScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              Text(app.isOrder ? S.orderArrived : app.isParcel ? S.parcelDone : S.rideFinished, textAlign: TextAlign.center, style: _title),
+              Text(app.isErrand ? S.listArrived : app.isOrder ? S.orderArrived : app.isParcel ? S.parcelDone : S.rideFinished, textAlign: TextAlign.center, style: _title),
               const SizedBox(height: 16),
 
               // মোট ভাড়া
               CardBox(
                 child: Column(
                   children: [
-                    Text(app.isOrder ? S.orderPaid : app.isParcel ? S.totalChargeCash : S.totalFareWith(app.payName), style: _muted),
+                    Text(app.isOrder || app.isErrand ? S.orderPaid : app.isParcel ? S.totalChargeCash : S.totalFareWith(app.payName), style: _muted),
                     Text(
                       taka(app.shownFare),
                       style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: kInk),
