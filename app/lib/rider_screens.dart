@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
+import 'shop_screens.dart';
 import 'booking_screens.dart';
 
 const _title = TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
@@ -64,7 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 8),
               // আমার অ্যাকাউন্ট: নাম, নম্বর আর লগআউট
               _FloatingPill(
-                onTap: () => showAccountSheet(context, profile: app.profile, onLogout: app.logout),
+                onTap: () => showMyAccount(context, app),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Icon(Icons.person_rounded, size: 22, color: kGreen, semanticLabel: S.account),

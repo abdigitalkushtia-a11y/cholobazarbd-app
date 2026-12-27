@@ -10,6 +10,7 @@ import 'admin_money.dart';
 import 'admin_parcel.dart';
 import 'admin_promo.dart';
 import 'admin_rides.dart';
+import 'admin_shops.dart';
 import 'colors.dart';
 import 'firebase_setup.dart';
 
@@ -22,6 +23,7 @@ const sections = <(String, IconData)>[
   ('লাইভ ম্যাপ', Icons.map_outlined),
   ('চালক অনুমোদন', Icons.verified_user_outlined),
   ('চালকের তালিকা', Icons.two_wheeler),
+  ('দোকান', Icons.storefront_outlined),
   ('যাত্রীর তালিকা', Icons.people_outline),
   ('অর্ডারের ইতিহাস', Icons.receipt_long_outlined),
   ('ভাড়ার রেট', Icons.price_change_outlined),
@@ -148,12 +150,13 @@ class _AdminHomeState extends State<AdminHome> {
       1 => const [LiveMapPage()],
       2 => const [DriverList(pendingOnly: true)],
       3 => const [DriverList()],
-      4 => const [RiderList()],
-      5 => const [RideList()],
-      6 => const [FareRateCard(), SizedBox(height: 12), ParcelRateCard()],
-      7 => const [MoneyPage()],
-      8 => const [ComplaintList()],
-      9 => const [PromoPage()],
+      4 => const [ShopList()],
+      5 => const [RiderList()],
+      6 => const [RideList()],
+      7 => const [FareRateCard(), SizedBox(height: 12), ParcelRateCard()],
+      8 => const [MoneyPage()],
+      9 => const [ComplaintList()],
+      10 => const [PromoPage()],
       _ => const [ReportPage()],
     };
   }

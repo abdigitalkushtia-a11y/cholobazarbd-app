@@ -5,7 +5,6 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'driver_service.dart';
-import 'photo_picker.dart';
 
 /// চালকের অ্যাপের স্ক্রিন
 enum DriverScreenId { language, login, apply, waiting, home, trip, rate, earnings, history, profile, commission, notices }

@@ -32,9 +32,6 @@ String docName(String kind) => switch (kind) {
   _ => S.docBikeReg,
 };
 
-/// ডাটাবেসের একটা ডকুমেন্ট ১ MB পর্যন্ত, তাই ছবি এর চেয়ে ছোট রাখতে হয়
-const maxPhotoBytes = 700000;
-
 /// চালকের জমা দেওয়া তথ্য
 class DriverRecord {
   const DriverRecord({required this.status, this.plate = '', this.model = '', this.reason = '', this.docs = const {}});

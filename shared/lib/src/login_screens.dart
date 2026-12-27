@@ -12,10 +12,13 @@ import 'ui.dart';
 /// Sign in আর Sign up একই পথে: পুরোনো নম্বর হলে নাম না চেয়ে সোজা ঢুকে যায়।
 /// যাত্রী আর চালক দুই অ্যাপই এটা ব্যবহার করে, [dark] = চালকের গাঢ় থিম।
 class LoginFlow extends StatefulWidget {
-  const LoginFlow({super.key, required this.auth, required this.onDone, this.dark = false, this.anyCountry = false});
+  const LoginFlow({super.key, required this.auth, required this.onDone, this.onCreated, this.dark = false, this.anyCountry = false});
 
   final AuthService auth;
   final ValueChanged<Profile> onDone;
+
+  /// নতুন অ্যাকাউন্ট খোলা হলে। না দিলে [onDone]-ই চলে।
+  final ValueChanged<Profile>? onCreated;
   final bool dark;
 
   /// সব দেশের নম্বর চলবে কি না (যাত্রীর অ্যাপ)। না হলে শুধু বাংলাদেশ।
@@ -153,7 +156,7 @@ class _LoginFlowState extends State<LoginFlow> {
     }
     _run(() async {
       final profile = await widget.auth.createProfile(n);
-      if (mounted) widget.onDone(profile);
+      if (mounted) (widget.onCreated ?? widget.onDone)(profile);
     });
   }
 
@@ -380,13 +383,22 @@ class WaitingApprovalScreen extends StatelessWidget {
 }
 
 /// যাত্রী: নিজের নাম-নম্বর আর লগআউট (নিচ থেকে ওঠা শিটে)
-void showAccountSheet(BuildContext context, {required Profile? profile, required VoidCallback onLogout}) {
+/// [more] = নাম-নম্বরের নিচে বাড়তি অংশ (যেমন যাত্রী বা দোকান বাছা)
+void showAccountSheet(
+  BuildContext context, {
+  required Profile? profile,
+  required VoidCallback onLogout,
+  WidgetBuilder? more,
+}) {
   showModalBottomSheet<void>(
     context: context,
+    // ছোট ফোনে সব না আঁটলে টেনে দেখা যায়
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -416,6 +428,7 @@ void showAccountSheet(BuildContext context, {required Profile? profile, required
                   ],
                 ),
               ),
+            if (more != null) more(ctx),
             const SizedBox(height: 16),
             PrimaryButton(
               S.logout,

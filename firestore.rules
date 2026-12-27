@@ -97,6 +97,73 @@ service cloud.firestore {
         && (!exists(driverPath(uid)) || openRecord(get(driverPath(uid)).data));
     }
 
+    // দোকান (যাত্রীর অ্যাপের দোকানদার অ্যাকাউন্ট): আবেদন করে দোকানদার, অনুমোদন দেয় শুধু অ্যাডমিন।
+    // অনুমোদনের পর দোকানদার শুধু খোলা/বন্ধ বদলাতে পারে, নাম বা কাগজ না।
+    function shopPath(uid) { return /databases/$(database)/documents/shops/$(uid); }
+    function shopDoc(uid, kind) {
+      return exists(/databases/$(database)/documents/shopDocs/$(uid)/files/$(kind));
+    }
+    function validShop(uid, d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && d.kind in ['food', 'grocery', 'pharmacy']
+        && d.at is latlng
+        && d.place is string && d.place.size() >= 1 && d.place.size() <= 120
+        && d.opens is int && d.opens >= 0 && d.opens < 1440
+        && d.closes is int && d.closes >= 0 && d.closes < 1440 && d.closes != d.opens
+        && d.open == false
+        && d.status == 'pending'
+        && d.appliedAt == request.time
+        && shopDoc(uid, 'shop') && shopDoc(uid, 'trade')
+        // ফার্মেসি হলে ড্রাগ লাইসেন্সও লাগবে
+        && ((d.kind != 'pharmacy' && d.docs == ['shop', 'trade'])
+            || (d.kind == 'pharmacy' && d.docs == ['shop', 'trade', 'drug'] && shopDoc(uid, 'drug')));
+    }
+    match /shops/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['name', 'kind', 'at', 'place', 'opens', 'closes', 'docs',
+             'open', 'status', 'appliedAt', 'createdAt', 'ownerName', 'phone'])
+        && validName(request.resource.data.ownerName)
+        && isMyPhone(request.resource.data.phone) && isBdPhone(request.resource.data.phone)
+        && request.resource.data.createdAt == request.time
+        && validShop(uid, request.resource.data);
+      allow update: if isAdmin()
+        || (isMe(uid) && resource.data.status == 'returned'
+            && onlyChanges(['name', 'kind', 'at', 'place', 'opens', 'closes', 'docs', 'open', 'status', 'appliedAt'])
+            && validShop(uid, request.resource.data))
+        || (isMe(uid) && resource.data.status == 'approved'
+            && onlyChanges(['open']) && request.resource.data.open is bool);
+      allow delete: if false;
+
+      // পণ্য ও দাম: শুধু অনুমোদিত দোকান লিখতে পারে
+      match /items/{item} {
+        function approved() { return isMe(uid) && get(shopPath(uid)).data.status == 'approved'; }
+        function itemOk() {
+          let i = request.resource.data;
+          return i.keys().hasOnly(['name', 'price', 'on', 'createdAt'])
+            && i.name is string && i.name.size() >= 2 && i.name.size() <= 60
+            && i.price is int && i.price >= 1 && i.price <= 100000
+            && i.on is bool;
+        }
+        allow read: if isMe(uid) || isAdmin();
+        allow create: if approved() && itemOk() && request.resource.data.createdAt == request.time;
+        allow update: if approved() && itemOk() && onlyChanges(['name', 'price', 'on']);
+        allow delete: if approved();
+      }
+    }
+
+    // দোকানের কাগজের ছবি: শুধু অ্যাডমিন দেখবে। যাচাই চলার সময় বা অনুমোদনের পর বদলানো যায় না।
+    match /shopDocs/{uid}/files/{kind} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isMe(uid)
+        && kind in ['shop', 'trade', 'drug']
+        && request.resource.data.keys().hasOnly(['data', 'at'])
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() <= 700000
+        && request.resource.data.at == request.time
+        && (!exists(shopPath(uid)) || get(shopPath(uid)).data.status == 'returned');
+    }
+
     // বাইকের ভাড়া ঠিক হিসাব করা কি না। রেট অ্যাডমিনের settings/fare থেকে, না থাকলে শুরুর রেট (২২, ১০, ১)।
     // অংশগুলো আলাদা করে পূর্ণ টাকা করা হয়, তাই ২ টাকা পর্যন্ত কম-বেশি মানা হয়।
     function fareMatches(r, base, perKm, perMin) {

@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cholobazarbd_driver/driver_service.dart';
 import 'package:cholobazarbd_driver/driver_state.dart';
 import 'package:cholobazarbd_driver/main.dart';
-import 'package:cholobazarbd_driver/photo_picker.dart';
 
 /// ক্যামেরা ছাড়া: ছবিগুলো আগে তোলা আছে ধরে নেয়
 class _FakePicker extends PhotoPicker {

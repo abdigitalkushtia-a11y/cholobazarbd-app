@@ -17,7 +17,7 @@ const docNames = {
   'photo': 'নিজের ছবি',
   'nidFront': 'NID সামনের পাশ',
   'nidBack': 'NID পেছনের পাশ',
-  'license': 'ড্রাইভিং লাইসেন্স',
+  'license': 'ড্রাইভিং লাইসেন্\u200Cস',
   'bike': 'বাইক ও নম্বর প্লেট',
   'bikePaper': 'রেজিস্ট্রেশনের কাগজ',
 };
@@ -174,7 +174,7 @@ class DriverChecklist extends StatelessWidget {
           for (final t in [
             'লেখা নম্বর (${d['bikePlate']}), প্লেটের নম্বর আর কাগজের নম্বর এক',
             'রেজিস্ট্রেশনের কাগজে মালিকের নাম আর NID-র নাম এক',
-            'লাইসেন্সের নাম আর NID-র নাম এক',
+            'লাইসেন্\u200Cসের নাম আর NID-র নাম এক',
             'নিজের ছবি আর NID-র ছবি একই মানুষের',
           ])
             Padding(
@@ -196,10 +196,12 @@ class DriverChecklist extends StatelessWidget {
   }
 }
 
-/// ছয়টা ছবি। চাপলে বড় হয়।
+/// কাগজের ছবি (চালকের, আর [folder] ও [names] দিলে দোকানের)। চাপলে বড় হয়।
 class DriverDocs extends StatefulWidget {
-  const DriverDocs(this.doc, {super.key});
+  const DriverDocs(this.doc, {super.key, this.folder = 'driverDocs', this.names = docNames});
   final DriverDoc doc;
+  final String folder;
+  final Map<String, String> names;
 
   @override
   State<DriverDocs> createState() => _DriverDocsState();
@@ -209,7 +211,7 @@ class _DriverDocsState extends State<DriverDocs> {
   late Future<Map<String, Uint8List>> _files = _load();
 
   Future<Map<String, Uint8List>> _load() async {
-    final q = await FirebaseFirestore.instance.collection('driverDocs/${widget.doc.id}/files').get();
+    final q = await FirebaseFirestore.instance.collection('${widget.folder}/${widget.doc.id}/files').get();
     return {
       for (final f in q.docs)
         if (f.data()['data'] case final Blob b) f.id: b.bytes,
@@ -265,7 +267,7 @@ class _DriverDocsState extends State<DriverDocs> {
                     spacing: 12,
                     runSpacing: 12,
                     children: [
-                      for (final e in docNames.entries)
+                      for (final e in widget.names.entries)
                         SizedBox(
                           width: width,
                           child: Column(
@@ -462,9 +464,10 @@ class _DriverActionsState extends State<DriverActions> {
   }
 }
 
-/// ফেরত দেওয়ার কারণ লেখা (চালক এটা অ্যাপে দেখবেন)
+/// ফেরত দেওয়ার কারণ লেখা (চালক বা দোকানদার এটা অ্যাপে দেখবেন)
 class ReasonDialog extends StatefulWidget {
-  const ReasonDialog({super.key});
+  const ReasonDialog({super.key, this.who = 'চালক', this.hint = 'যেমন: NID-র ছবি ঝাপসা, আবার তুলুন'});
+  final String who, hint;
 
   @override
   State<ReasonDialog> createState() => _ReasonDialogState();
@@ -491,8 +494,8 @@ class _ReasonDialogState extends State<ReasonDialog> {
         maxLines: 3,
         minLines: 2,
         decoration: InputDecoration(
-          hintText: 'যেমন: NID-র ছবি ঝাপসা, আবার তুলুন',
-          helperText: 'চালক এই লেখাটা দেখবেন',
+          hintText: widget.hint,
+          helperText: '${widget.who} এই লেখাটা দেখবেন',
           errorText: missing ? 'কারণটা লিখুন' : null,
         ),
       ),

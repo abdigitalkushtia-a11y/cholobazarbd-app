@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cholobazarbd/app_state.dart';
 import 'package:cholobazarbd/main.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
+
+/// ক্যামেরা ছাড়া একটা ছোট্ট ছবি দেয়
+class _FakePicker extends PhotoPicker {
+  _FakePicker(super.prefs, super.uid);
+  @override
+  Future<Uint8List?> pick(String kind, {required bool camera}) async => base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  );
+  @override
+  Future<Map<String, Uint8List>> restore(List<String> kinds) async => {};
+}
 
 Future<AppState> _start(WidgetTester tester, Map<String, Object> saved) async {
   // সাধারণ ফোনের মাপ (৩৬০ x ৮০০)
@@ -136,6 +148,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('nameField')), 'রহিম');
     await tester.tap(find.text(S.startUsing));
     await tester.pumpAndSettle();
+    expect(app.screen, Screen.accountType); // যাত্রী আগে থেকেই বাছা
+    await tester.tap(find.text(S.next));
+    await tester.pumpAndSettle();
     expect(app.screen, Screen.home);
     expect(app.profile!.phone, '01712345678');
 
@@ -187,6 +202,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('nameField')), 'Ravi');
       await tester.tap(find.text(S.startUsing));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.next));
       await tester.pumpAndSettle();
       expect(app.screen, Screen.home);
       expect(app.profile!.phone, '+919876543210');
@@ -397,6 +414,144 @@ void main() {
     expect(find.text(S.parcelLine('কাপড়', 5)), findsOneWidget);
     expect(find.textContaining('০১৯১২৩৪৫৬৭৮'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  for (final bangla in [true, false]) {
+    testWidgets('দোকানদার: ধরন বাছা, আবেদন, ফেরত, অনুমোদন, পণ্য (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      tester.view.physicalSize = const Size(640, 1136); // ছোট ফোন, ৩২০ চওড়া
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(() => S.bangla = true);
+      SharedPreferences.setMockInitialValues({'language': bangla ? 'bn' : 'en'});
+      final prefs = await SharedPreferences.getInstance();
+      final store = DemoShopStore();
+      final app = AppState(prefs, auth: DemoAuthService(), shops: store);
+      await tester.pumpWidget(CholoBazarBDApp(app));
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      // নতুন অ্যাকাউন্ট
+      await tester.enterText(find.byKey(const Key('phoneField')), '01712345678');
+      await tap(find.text(S.next));
+      await tester.enterText(find.byKey(const Key('codeField')), DemoAuthService.demoCode);
+      await tap(find.text(S.verify));
+      await tester.enterText(find.byKey(const Key('nameField')), 'রহিম উদ্দিন');
+      await tap(find.text(S.startUsing));
+      expect(app.screen, Screen.accountType);
+      await tap(find.text(S.shopType));
+      app.picker = _FakePicker(prefs, app.profile!.uid);
+      await tap(find.text(S.next));
+      expect((app.screen, app.shopMode), (Screen.shop, true));
+
+      // আবেদন: খালি আটকায়, ম্যাপ থেকে ফিরলে লেখা থাকে
+      await tap(find.text(S.submitApplication));
+      expect(find.text(S.shopNameMissing), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('shopName')), 'রহিম ফার্মেসি');
+      await tap(find.text(S.shopPharmacy));
+      expect(find.text(S.docDrug), findsOneWidget);
+      await tap(find.text(S.submitApplication));
+      expect(find.text(S.shopPlaceMissing), findsOneWidget);
+      await tap(find.text(S.shopPlaceLabel));
+      expect(app.screen, Screen.pickOnMap);
+      expect(find.text(S.shopPlacePick), findsOneWidget);
+      app.back();
+      await tester.pumpAndSettle();
+      expect(app.screen, Screen.shop);
+      await tap(find.text(S.shopPlaceLabel));
+      await tap(find.text(S.confirmPlace));
+      expect((app.screen, app.draftName, app.draftPlace != null), (Screen.shop, 'রহিম ফার্মেসি', true));
+      await tap(find.text(S.submitApplication));
+      expect(find.text(S.shopDocsMissing), findsOneWidget);
+      for (final d in shopDocKinds('pharmacy')) {
+        await tap(find.text(shopDocName(d)));
+        await tap(find.text(S.fromCamera));
+      }
+      store.fail = true;
+      await tap(find.text(S.submitApplication));
+      expect(find.text(S.submitFailed), findsOneWidget);
+      store.fail = false;
+      await tap(find.text(S.submitApplication));
+      expect(store.sent, ['shop', 'trade', 'drug']);
+      expect((store.shop!.kind, store.shop!.opens, store.shop!.closes), ('pharmacy', 600, 1320));
+      expect(find.text(S.shopWaitingTitle), findsOneWidget);
+
+      // অপেক্ষার সময় যাত্রী হিসেবে, আবার দোকান হিসেবে
+      await tap(find.text(S.useAsCustomer));
+      expect((app.screen, app.shopMode), (Screen.home, false));
+      await tap(find.bySemanticsLabel(S.account));
+      await tap(find.text(S.asShop));
+      expect(find.text(S.shopWaitingTitle), findsOneWidget);
+
+      Shop with_(ShopStatus s, [String reason = '']) => Shop(
+        name: 'রহিম ফার্মেসি',
+        kind: 'pharmacy',
+        place: store.shop!.place,
+        opens: 600,
+        closes: 1320,
+        status: s,
+        reason: reason,
+        docs: const {'shop', 'trade', 'drug'},
+      );
+      store.put(with_(ShopStatus.returned, 'ছবি ঝাপসা'));
+      await tester.pumpAndSettle();
+      expect(find.text('ছবি ঝাপসা'), findsOneWidget);
+      expect((app.draftName, app.draftKind), ('রহিম ফার্মেসি', 'pharmacy'));
+      store.put(with_(ShopStatus.approved));
+      await tester.pumpAndSettle();
+      expect(find.text(S.shopClosedNow), findsOneWidget);
+      await tap(find.byType(Switch));
+      expect(find.text(S.shopOpenNow), findsOneWidget);
+
+      // পণ্য: ভুল আটকায়, যোগ, বদল, শেষ, মোছা
+      await tap(find.text(S.tabItems));
+      expect(find.text(S.noItems), findsOneWidget);
+      await tap(find.text(S.addItem));
+      await tap(find.text(S.save));
+      expect(find.text(S.itemNameMissing), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('itemName')), 'নাপা, ১০টা');
+      await tester.enterText(find.byKey(const Key('itemPrice')), '০');
+      await tap(find.text(S.save));
+      expect(find.text(S.itemPriceWrong), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('itemPrice')), '১২');
+      await tap(find.text(S.save));
+      expect(find.text(taka(12)), findsOneWidget);
+      await tap(find.byType(Switch));
+      expect(find.text(S.itemOff), findsOneWidget);
+      await tap(find.text('নাপা, ১০টা'));
+      await tester.enterText(find.byKey(const Key('itemPrice')), '15');
+      await tap(find.text(S.save));
+      expect(find.text(taka(15)), findsOneWidget);
+      expect(find.text(S.itemOff), findsOneWidget); // দাম বদলালেও "শেষ" থাকে
+      await tap(find.text('নাপা, ১০টা'));
+      await tap(find.text(S.deleteItem));
+      await tap(find.text(S.yesDelete));
+      expect(find.text(S.noItems), findsOneWidget);
+
+      // ভাষা বদলালে দোকানেই ফেরে, লগআউটে সব মোছে
+      app.go(Screen.language);
+      app.setLanguage(bangla);
+      expect(app.screen, Screen.shop);
+      await app.logout();
+      await tester.pumpAndSettle();
+      expect((app.screen, app.shop, app.shopMode), (Screen.login, null, false));
+    });
+  }
+
+  testWidgets('দোকান হিসেবে চালানো অ্যাকাউন্ট খুললে দোকানেই ঢোকে; বিদেশি নম্বরে দোকান হয় না', (tester) async {
+    SharedPreferences.setMockInitialValues({'language': 'bn', 'shop_mode_x': true});
+    const p = Profile(uid: 'x', name: 'রহিম', phone: '+919876543210');
+    final app = AppState(await SharedPreferences.getInstance(), auth: DemoAuthService(signedInAs: p), profile: p);
+    await tester.pumpWidget(CholoBazarBDApp(app));
+    await tester.pumpAndSettle();
+    expect(app.screen, Screen.shop);
+    expect(find.text(S.shopBdOnly), findsOneWidget);
+    expect((S.clock(600), S.clock(1320), S.clock(0)), ('সকাল ১০:০০', 'রাত ১০:০০', 'রাত ১২:০০'));
   });
 
   testWidgets('আগের বুকিং চললে অ্যাপ খুললে সেটাই দেখায়', (tester) async {

@@ -44,9 +44,9 @@ class NumberCard extends StatelessWidget {
 
 /// null = এখনো আসেনি বা পড়া যায়নি, তখন "—"
 class DashboardData {
-  const DashboardData({this.today, this.online, this.running, this.stuck, this.pending, this.complaints});
+  const DashboardData({this.today, this.online, this.running, this.stuck, this.pending, this.shops, this.complaints});
   final RideSums? today;
-  final int? online, running, stuck, pending, complaints;
+  final int? online, running, stuck, pending, shops, complaints;
 }
 
 class Dashboard extends StatefulWidget {
@@ -66,7 +66,7 @@ class _DashboardState extends State<Dashboard> {
   Timer? _tick;
   late DateTime _day;
   List<Data>? _today, _active;
-  int? _online, _pending, _complaints;
+  int? _online, _pending, _shops, _complaints;
 
   @override
   void initState() {
@@ -78,6 +78,11 @@ class _DashboardState extends State<Dashboard> {
       _db.collection('drivers').where('status', isEqualTo: 'pending').limit(100).snapshots(),
       (q) => _pending = q.docs.length,
       () => _pending = null,
+    );
+    _listen(
+      _db.collection('shops').where('status', isEqualTo: 'pending').limit(100).snapshots(),
+      (q) => _shops = q.docs.length,
+      () => _shops = null,
     );
     _listen(
       _db.collection('complaints').where('status', isEqualTo: 'new').limit(100).snapshots(),
@@ -131,6 +136,7 @@ class _DashboardState extends State<Dashboard> {
         running: active?.length,
         stuck: active?.where((r) => isStuck(r, now)).length,
         pending: _pending,
+        shops: _shops,
         complaints: _complaints,
       ),
       open: widget.open,
@@ -187,6 +193,7 @@ class DashboardView extends StatelessWidget {
             children: [
               const Text('আপনার অপেক্ষায়', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kInk)),
               _todo('নতুন চালকের আবেদন', d.pending, 'টা', 'চালক অনুমোদন'),
+              _todo('নতুন দোকানের আবেদন', d.shops, 'টা', 'দোকান'),
               _todo('নতুন অভিযোগ', d.complaints, 'টা', 'অভিযোগ'),
               _todo('অনেকক্ষণ আটকে থাকা রাইড', d.stuck, 'টা', 'অর্ডারের ইতিহাস'),
             ],

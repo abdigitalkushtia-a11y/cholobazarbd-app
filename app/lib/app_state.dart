@@ -24,6 +24,8 @@ enum Screen {
   notices,
   services,
   orders,
+  accountType,
+  shop,
 }
 
 class Vehicle {
@@ -67,8 +69,9 @@ const demoPin = '4827';
 /// যাত্রীর অ্যাপের অবস্থা। আসল অ্যাপে তথ্যগুলো সার্ভার থেকে আসবে।
 class AppState extends ChangeNotifier {
   /// [auth] না দিলে (পরীক্ষায়) ডেমো লগইন, আগে থেকেই লগইন করা অবস্থায়।
-  AppState(this._prefs, {AuthService? auth, Profile? profile, GeoService? geo, RideStore? rides})
-    : geo = geo ?? DemoGeoService(),
+  AppState(this._prefs, {AuthService? auth, Profile? profile, GeoService? geo, RideStore? rides, ShopStore? shops})
+    : shops = shops ?? DemoShopStore(),
+      geo = geo ?? DemoGeoService(),
       rides = rides ?? DemoRideStore(),
       auth = auth ?? DemoAuthService(signedInAs: demoProfile),
       profile = auth == null ? demoProfile : profile {
@@ -78,8 +81,9 @@ class AppState extends ChangeNotifier {
       screen = Screen.language;
     } else {
       S.bangla = saved == 'bn';
-      screen = this.profile == null ? Screen.login : Screen.home;
+      screen = _root;
     }
+    if (shopMode) watchShop();
   }
 
   static const demoProfile = Profile(uid: 'demo', name: '[যাত্রী]', phone: '01700000000');
@@ -120,16 +124,143 @@ class AppState extends ChangeNotifier {
   void setLanguage(bool bangla) {
     S.bangla = bangla;
     _prefs.setString(_langKey, bangla ? 'bn' : 'en');
-    go(profile == null ? Screen.login : Screen.home);
+    go(_root);
+  }
+
+  /// লগইন, যাত্রীর হোম, না দোকান
+  Screen get _root => profile == null ? Screen.login : (shopMode ? Screen.shop : Screen.home);
+
+  // ---------- দোকানদার অ্যাকাউন্ট ----------
+  final ShopStore shops;
+  late PhotoPicker picker = PhotoPicker(_prefs, profile?.uid ?? '');
+
+  /// এই ফোনে এই অ্যাকাউন্ট দোকান হিসেবে চলছে
+  bool get shopMode => profile != null && (_prefs.getBool('shop_mode_${profile!.uid}') ?? false);
+
+  Shop? shop;
+
+  /// সার্ভার থেকে দোকানের অবস্থা জানা গেছে (shop null হলে আবেদনই হয়নি)
+  bool shopKnown = false;
+  bool shopFailed = false;
+  int shopTab = 0;
+
+  /// null = এখনো আসেনি
+  List<ShopItem>? shopItems;
+
+  /// আবেদনের জন্য তোলা ছবি
+  final Map<String, Uint8List> shopPhotos = {};
+  bool _shopPicking = false;
+  StreamSubscription<Shop?>? _shopSub;
+  StreamSubscription<List<ShopItem>>? _itemSub;
+
+  bool get pickingShop => _shopPicking;
+
+  void setShopMode(bool on) {
+    _prefs.setBool('shop_mode_${profile!.uid}', on);
+    on ? watchShop() : _stopShop();
+    go(on ? Screen.shop : Screen.home);
+  }
+
+  void openShopTab(int i) {
+    shopTab = i;
+    notifyListeners();
+  }
+
+  void watchShop() {
+    _stopShop();
+    final uid = profile!.uid;
+    void fail(Object _) {
+      shopFailed = true;
+      notifyListeners();
+    }
+
+    _shopSub = shops.watch(uid).listen((s) {
+      shop = s;
+      shopKnown = true;
+      if (s?.status == ShopStatus.approved) {
+        _itemSub ??= shops.items(uid).listen((l) {
+          shopItems = l;
+          notifyListeners();
+        }, onError: fail);
+      }
+      notifyListeners();
+    }, onError: fail);
+    notifyListeners();
+  }
+
+  void _stopShop() {
+    _shopSub?.cancel();
+    _itemSub?.cancel();
+    _shopSub = null;
+    _itemSub = null;
+    shop = null;
+    shopItems = null;
+    shopKnown = shopFailed = false;
+    shopTab = 0;
+  }
+
+  // আবেদনের খসড়া: আগে ফোনের, তারপর ফেরত আসা আবেদনের, তারপর শুরুর মান
+  String _draft(String field, Object? saved, String start) {
+    final d = picker.draft(field);
+    return d.isNotEmpty ? d : '${saved ?? start}';
+  }
+
+  void saveShopDraft(String field, String value) {
+    picker.saveDraft(field, value);
+  }
+
+  String get draftName => _draft('name', shop?.name, '');
+  String get draftKind => _draft('kind', shop?.kind, shopKinds.first);
+  int get draftOpens => int.parse(_draft('opens', shop?.opens, '600'));
+  int get draftCloses => int.parse(_draft('closes', shop?.closes, '1320'));
+  Place? get draftPlace {
+    final p = picker.draft('place').split('|');
+    if (p.length < 3) return shop?.place;
+    return Place(LatLng(double.parse(p[0]), double.parse(p[1])), p.sublist(2).join('|'));
+  }
+
+  /// ম্যাপে দোকানের জায়গা বাছা। লোকেশন জানা থাকলে সেখান থেকে শুরু।
+  Future<void> pickShopPlace() async {
+    if (draftPlace == null && me == null) await locate();
+    if (_disposed || screen != Screen.shop) return;
+    _shopPicking = true;
+    go(Screen.pickOnMap);
+  }
+
+  Future<void> applyShop(Shop s) async {
+    await shops.apply(profile!, s);
+    shopPhotos.clear();
+    await picker.clear();
+  }
+
+  /// দোকানের একটা কাজ। না হলে বার্তা ফেরত দেয়।
+  Future<String?> shopWork(Future<void> Function() job) async {
+    try {
+      await job();
+      return null;
+    } catch (_) {
+      return S.actionFailed;
+    }
   }
 
   /// লগইন শেষ (পুরোনো নম্বর বা নতুন নাম দেওয়া)
   void onLogin(Profile p) {
     profile = p;
-    go(Screen.home);
+    picker = PhotoPicker(_prefs, p.uid);
+    if (shopMode) watchShop();
+    go(_root);
+  }
+
+  /// নতুন অ্যাকাউন্ট: আগে জানতে চাওয়া যাত্রী, না দোকানদার
+  void onNewAccount(Profile p) {
+    onLogin(p);
+    go(Screen.accountType);
   }
 
   Future<void> logout() async {
+    // আগে শোনা বন্ধ, নইলে লগআউটের পর সার্ভার "অনুমতি নেই" বলে
+    _stopShop();
+    shopPhotos.clear();
     await auth.signOut();
     profile = null;
     cart.clear();
@@ -195,7 +326,7 @@ class AppState extends ChangeNotifier {
   int _quoteNo = 0;
 
   /// ম্যাপ আর খোঁজা কোন জায়গার আশেপাশে হবে
-  LatLng get around => pickup?.point ?? me ?? kushtiaCenter;
+  LatLng get around => _shopPicking ? draftPlace?.point ?? me ?? kushtiaCenter : pickup?.point ?? me ?? kushtiaCenter;
 
   // ---------- পার্সেল ----------
   /// এখনকার বুকিংটা পার্সেলের
@@ -616,6 +747,11 @@ class AppState extends ChangeNotifier {
 
   /// তালিকা বা ম্যাপ থেকে একটা জায়গা বাছা হলো
   void placeChosen(Place p) {
+    if (_shopPicking) {
+      _shopPicking = false;
+      saveShopDraft('place', '${p.point.latitude}|${p.point.longitude}|${p.title}');
+      return go(Screen.shop);
+    }
     if (choosingPickup) {
       pickup = p;
     } else {
@@ -733,12 +869,16 @@ class AppState extends ChangeNotifier {
     // আসল রাইডের মাঝে ব্যাক কাজ করে না, আগে বাতিল করতে হবে
     if (waitingLive && const [Screen.search, Screen.track, Screen.ride].contains(screen)) return;
     if (screen == Screen.done) return _leaveRide();
+    if (_shopPicking) {
+      _shopPicking = false;
+      return go(Screen.shop);
+    }
     go(switch (screen) {
       Screen.pickOnMap => Screen.destination,
       Screen.fare || Screen.destination when parcelMode => Screen.parcel,
       Screen.fare => Screen.destination,
       Screen.parcel => Screen.services,
-      _ => Screen.home,
+      _ => _root,
     });
   }
 
@@ -799,6 +939,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _endTrip();
+    _stopShop();
     _timer?.cancel();
     super.dispose();
   }

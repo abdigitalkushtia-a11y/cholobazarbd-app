@@ -202,9 +202,9 @@ class PersonRow extends StatelessWidget {
 
 /// তালিকা দেখানোর সাধারণ অংশ
 class LiveList extends StatelessWidget {
-  const LiveList({super.key, required this.query, required this.empty, required this.row});
+  const LiveList({super.key, required this.query, required this.empty, required this.row, this.unit = ' জন'});
   final Query<Map<String, dynamic>> query;
-  final String empty;
+  final String empty, unit;
   final Widget Function(QueryDocumentSnapshot<Map<String, dynamic>>) row;
 
   @override
@@ -226,7 +226,7 @@ class LiveList extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('মোট ${docs.length} জন', style: const TextStyle(fontSize: 14, color: kMuted)),
+              Text('মোট ${docs.length}$unit', style: const TextStyle(fontSize: 14, color: kMuted)),
               const SizedBox(height: 4),
               for (final d in docs) row(d),
             ],

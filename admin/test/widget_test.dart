@@ -12,6 +12,7 @@ import 'package:cholobazarbd_admin/admin_money.dart';
 import 'package:cholobazarbd_admin/admin_parcel.dart';
 import 'package:cholobazarbd_admin/admin_promo.dart';
 import 'package:cholobazarbd_admin/admin_ride_page.dart';
+import 'package:cholobazarbd_admin/admin_shops.dart';
 import 'package:cholobazarbd_admin/ride_data.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show GeoPoint, Timestamp;
 import 'package:latlong2/latlong.dart';
@@ -241,13 +242,52 @@ void main() {
 
       String? opened;
       await show(DashboardView(
-        DashboardData(today: RideSums([ride('done')]), online: 7, running: 3, stuck: 0, pending: 2),
+        DashboardData(today: RideSums([ride('done')]), online: 7, running: 3, stuck: 0, pending: 2, shops: 3),
         open: (s) => opened = s,
       ));
       expect(find.text('২টা'), findsOneWidget);
       expect(find.text('—'), findsOneWidget); // অভিযোগের সংখ্যা এখনো আসেনি
       await tester.tap(find.text('নতুন চালকের আবেদন'));
       expect(opened, 'চালক অনুমোদন');
+      await tester.tap(find.text('নতুন দোকানের আবেদন'));
+      expect(opened, 'দোকান');
+      expect(sections.map((s) => s.$1), containsAll(['দোকান', 'চালক অনুমোদন', 'অভিযোগ', 'অর্ডারের ইতিহাস']));
+
+      final shop = {
+        'name': 'রহিম ফার্মেসি',
+        'kind': 'pharmacy',
+        'ownerName': 'রহিম উদ্দিন',
+        'phone': '01712345678',
+        'at': const GeoPoint(23.905, 89.12),
+        'place': 'মজমপুর গেট, কুষ্টিয়া',
+        'opens': 600,
+        'closes': 1320,
+        'status': 'pending',
+      };
+      expect(shopDocNames(shop).keys, ['shop', 'trade', 'drug']);
+      expect(shopDocNames({'kind': 'food'}).keys, ['shop', 'trade']);
+      await show(ShopRow(shop, onTap: () => opened = 'row'));
+      await tester.tap(find.text('রহিম ফার্মেসি'));
+      expect(opened, 'row');
+      await show(ShopFacts(shop, tiles: false));
+      expect(find.text('সময়: ১০:০০ AM – ১০:০০ PM'), findsOneWidget);
+      var approved = false;
+      String? why;
+      Widget actions(String status) => ShopActions({...shop, 'status': status},
+          key: ValueKey(status), onApprove: () async => approved = true, onReturn: (r) async => why = r);
+      await show(actions('pending'));
+      await tester.tap(find.text('অনুমোদন দিন'));
+      await tester.pump();
+      expect(approved, isTrue);
+      await show(actions('approved'));
+      expect(find.text('অনুমোদন দিন'), findsNothing);
+      await tester.tap(find.text('অনুমোদন তুলে নিন (কারণ লিখে)'));
+      await tester.pumpAndSettle();
+      expect(find.text('দোকানদার এই লেখাটা দেখবেন'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'লাইসেন্সের মেয়াদ শেষ');
+      await tester.tap(find.text('ফেরত দিন'));
+      await tester.pumpAndSettle();
+      expect(why, 'লাইসেন্সের মেয়াদ শেষ');
 
       await show(LiveMapView(
         tiles: false,

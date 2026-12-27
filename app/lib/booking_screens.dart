@@ -268,7 +268,12 @@ class _PickOnMapScreenState extends State<PickOnMapScreen> {
           child: Column(
             children: [
               Text(
-                app.choosingPickup ? S.whereFrom : S.enterDestination,
+                app.pickingShop
+                    ? S.shopPlacePick
+                    : app.choosingPickup
+                    ? S.whereFrom
+                    : S.enterDestination,
+                textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
               ),
               Text(S.moveMapHint, style: _muted),

@@ -561,12 +561,93 @@ class S {
   static String get bikeModel => _t('মোটরসাইকেল · ১২৫ সিসি', 'Motorcycle · 125 cc');
   static String get documents => _t('কাগজপত্র', 'Documents');
   static String get docNid => _t('জাতীয় পরিচয়পত্র (NID)', 'National ID (NID)');
-  static String get docLicense => _t('ড্রাইভিং লাইসেন্স', 'Driving licence');
+  static String get docLicense => _t('ড্রাইভিং লাইসেন্\u200Cস', 'Driving licence');
   static String get docBikePaper => _t('বাইকের রেজিস্ট্রেশন', 'Bike registration');
   static String get docPhoto => _t('নিজের ছবি', 'Your photo');
   static String get docApproved => _t('অনুমোদিত', 'Approved');
   static String get docsPrivateNote =>
       _t('আপনার কাগজ শুধু অ্যাডমিন দেখতে পারেন, যাত্রীরা না', 'Only the admin can see your documents, not passengers');
+
+  // ---------- দোকানদার অ্যাকাউন্ট ----------
+  static String get whoAreYou => _t('আপনি কে?', 'Who are you?');
+  static String get customerType => _t('যাত্রী বা ক্রেতা', 'Rider or customer');
+  static String get customerTypeSub => _t('রাইড নেব, অর্ডার করব', 'I will take rides and order');
+  static String get shopType => _t('দোকানদার', 'Shopkeeper');
+  static String get shopTypeSub => _t('জিনিস বা খাবার বিক্রি করব', 'I will sell goods or food');
+  static String get typeLater =>
+      _t('পরে "আমার অ্যাকাউন্ট" থেকেও দোকান খোলা যাবে', 'You can also open a shop later from "My account"');
+  static String get useAs => _t('এখন কোন হিসেবে চালাবেন?', 'Use the app as');
+  static String get asCustomer => _t('যাত্রী', 'Customer');
+  static String get asShop => _t('দোকান', 'Shop');
+  static String get useAsCustomer => _t('যাত্রী হিসেবে চালান', 'Use as a customer');
+  static String get shopFood => _t('রেস্টুরেন্ট', 'Restaurant');
+  static String get shopGrocery => _t('মুদি দোকান', 'Grocery');
+  static String get shopPharmacy => _t('ফার্মেসি', 'Pharmacy');
+  static String get docShop => _t('দোকানের ছবি', 'Shop photo');
+  static String get docTrade => _t('ট্রেড লাইসেন্\u200Cস', 'Trade licence');
+  static String get docDrug => _t('ড্রাগ লাইসেন্\u200Cস', 'Drug licence');
+  static String get shopApplyTitle => _t('দোকানের আবেদন', 'Shop application');
+  static String get shopKindLabel => _t('কীসের দোকান', 'Type of shop');
+  static String get shopNameLabel => _t('দোকানের নাম', 'Shop name');
+  static String get shopPlaceLabel => _t('দোকানের জায়গা', 'Shop location');
+  static String get shopPlacePick => _t('ম্যাপে দোকানের ওপর পিন রাখুন', 'Put the pin on your shop');
+  static String get opensAt => _t('খোলে', 'Opens');
+  static String get closesAt => _t('বন্ধ হয়', 'Closes');
+  static String get shopNameMissing => _t('দোকানের নাম লিখুন', 'Enter the shop name');
+  static String get shopPlaceMissing => _t('ম্যাপে দোকানের জায়গা দিন', 'Set the shop location on the map');
+  static String get shopHoursSame =>
+      _t('খোলা আর বন্ধের সময় আলাদা দিন', 'Opening and closing times must be different');
+  static String get shopDocsMissing => _t('সবগুলো ছবি দিতে হবে', 'All the photos are needed');
+  static String get shopDocsPrivate => _t('লাইসেন্\u200Cসের ছবি শুধু অ্যাডমিন দেখবেন', 'Only the admin can see the licence photos');
+  static String get shopBdOnly =>
+      _t('দোকান খুলতে বাংলাদেশি নম্বরের অ্যাকাউন্ট লাগবে', 'You need an account with a Bangladeshi number to open a shop');
+  static String get shopWaitingTitle => _t('আবেদন জমা হয়েছে', 'Application sent');
+  static String get shopWaitingBody =>
+      _t('অ্যাডমিন দেখে অনুমোদন দিলে দোকান চালু হবে', 'Your shop will open once the admin approves it');
+  static String get shopLoadFailed => _t('দোকানের তথ্য আনা যায়নি', "Couldn't load your shop");
+  static String get tabOrders => _t('অর্ডার', 'Orders');
+  static String get tabItems => _t('পণ্য', 'Products');
+  static String get shopOpenNow => _t('দোকান খোলা', 'Shop is open');
+  static String get shopClosedNow => _t('দোকান বন্ধ', 'Shop is closed');
+  static String get noShopOrders => _t('এখনো কোনো অর্ডার নেই', 'No orders yet');
+  static String get shopOrdersSoon => _t(
+    'ক্রেতার অর্ডার নেওয়া শিগগির চালু হবে। এখন পণ্য আর দাম বসিয়ে রাখুন।',
+    'Customer orders are coming soon. For now, add your products and prices.',
+  );
+  static String get myItems => _t('আমার পণ্য', 'My products');
+  static String get noItems => _t('এখনো কোনো পণ্য নেই', 'No products yet');
+  static String get addItem => _t('নতুন পণ্য যোগ করুন', 'Add a product');
+  static String get editItem => _t('পণ্য বদলান', 'Edit product');
+  static String get itemName => _t('পণ্যের নাম', 'Product name');
+  static String get itemNameHint => _t('যেমন: চাল মিনিকেট, ১ কেজি', 'e.g. Miniket rice, 1 kg');
+  static String get itemPrice => _t('দাম (টাকা)', 'Price (taka)');
+  static String get itemNameMissing => _t('পণ্যের নাম লিখুন', 'Enter the product name');
+  static String get itemPriceWrong =>
+      _t('১ থেকে ১,০০,০০০ টাকার মধ্যে পূর্ণ সংখ্যা দিন', 'Enter a whole number from 1 to 100,000');
+  static String get itemOn => _t('আছে', 'In stock');
+  static String get itemOff => _t('শেষ', 'Out');
+  static String get save => _t('রাখুন', 'Save');
+  static String get deleteItem => _t('পণ্যটা মুছুন', 'Delete product');
+  static String deleteItemAsk(String name) => _t('"$name" মুছে ফেলবেন?', 'Delete "$name"?');
+  static String get no => _t('না', 'No');
+  static String get yesDelete => _t('হ্যাঁ, মুছুন', 'Yes, delete');
+
+  /// রাত ১২টা থেকে মিনিট → "সকাল ১০:০০"
+  static String clock(int minutes) {
+    final h = minutes ~/ 60, m = (minutes % 60).toString().padLeft(2, '0');
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    if (!bangla) return '$h12:$m ${h < 12 ? 'am' : 'pm'}';
+    final part = switch (h) {
+      < 4 => 'রাত',
+      < 6 => 'ভোর',
+      < 12 => 'সকাল',
+      < 15 => 'দুপুর',
+      < 18 => 'বিকেল',
+      < 20 => 'সন্ধ্যা',
+      _ => 'রাত',
+    };
+    return '$part ${digits('$h12:$m')}';
+  }
 
   // ---------- কমিশন পরিশোধ ----------
   static String get commissionExplain => _t(

@@ -10,6 +10,7 @@ import 'food_screens.dart';
 import 'notices_screen.dart';
 import 'rider_screens.dart';
 import 'services_screens.dart';
+import 'shop_screens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +25,18 @@ Future<void> main() async {
   // আগে লগইন করা থাকলে সোজা হোমে, না থাকলে লগইনের পাতায়
   final auth = AuthService.auto();
   final profile = await auth.restore();
-  runApp(CholoBazarBDApp(AppState(prefs, auth: auth, profile: profile, geo: LiveGeoService(), rides: RideStore.auto())));
+  runApp(
+    CholoBazarBDApp(
+      AppState(
+        prefs,
+        auth: auth,
+        profile: profile,
+        geo: LiveGeoService(),
+        rides: RideStore.auto(),
+        shops: ShopStore.auto(),
+      ),
+    ),
+  );
 }
 
 class CholoBazarBDApp extends StatefulWidget {
@@ -49,7 +61,7 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
       case Screen.language:
         return LanguageScreen(appName: S.appName, onChoose: app.setLanguage);
       case Screen.login:
-        return LoginFlow(auth: app.auth, anyCountry: true, onDone: app.onLogin);
+        return LoginFlow(auth: app.auth, anyCountry: true, onDone: app.onLogin, onCreated: app.onNewAccount);
       case Screen.home:
         return HomeScreen(app);
       case Screen.destination:
@@ -80,6 +92,10 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
         return ServicesScreen(app);
       case Screen.orders:
         return OrdersScreen(app);
+      case Screen.accountType:
+        return AccountTypeScreen(app);
+      case Screen.shop:
+        return ShopScreen(app);
     }
   }
 
@@ -98,13 +114,22 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: PopScope(
             // ফোনের ব্যাক বাটন চাপলে হোমে ফিরবে
-            canPop: app.screen == Screen.home || app.screen == Screen.language || app.screen == Screen.login,
+            canPop: const [
+              Screen.home,
+              Screen.language,
+              Screen.login,
+              Screen.accountType,
+              Screen.shop,
+            ].contains(app.screen),
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) app.back();
             },
             child: Scaffold(
               backgroundColor: kGround,
-              bottomNavigationBar: app.screen == Screen.home || app.screen == Screen.services ? HomeTabs(app) : null,
+              bottomNavigationBar: app.screen == Screen.home || app.screen == Screen.services ? HomeTabs(app)
+                  : app.screen == Screen.shop && app.shop?.status == ShopStatus.approved
+                  ? ShopTabs(app)
+                  : null,
               body: SafeArea(
                 // কম্পিউটারের ব্রাউজারে খুললেও ফোনের মাপে দেখাবে
                 child: Center(
