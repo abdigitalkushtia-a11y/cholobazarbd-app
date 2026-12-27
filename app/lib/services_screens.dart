@@ -5,6 +5,7 @@ import 'app_state.dart';
 import 'booking_screens.dart';
 import 'errand_screens.dart';
 import 'market_screens.dart';
+import 'medicine_screens.dart';
 import 'rider_screens.dart';
 
 TextStyle get _title => TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: kInk, height: 1.3);
@@ -54,7 +55,6 @@ class ServicesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void soon() => showDemoNote(context, S.soonNote);
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -100,7 +100,7 @@ class ServicesScreen extends StatelessWidget {
                 children: [
                   ServiceTile(S.bazar, Icons.shopping_basket_rounded, tint(0xFFDDF1E8), true, () => app.openMarket('grocery')),
                   ServiceTile(S.food, Icons.restaurant_rounded, tint(0xFFFDE5E1), true, () => app.openMarket('food')),
-                  ServiceTile(S.medicine, Icons.medication_rounded, tint(0xFFE3ECFA), false, soon, note: S.soon),
+                  ServiceTile(S.medicine, Icons.medication_rounded, tint(0xFFE3ECFA), true, () => app.openMarket('pharmacy')),
                 ],
               ),
             ],
@@ -354,6 +354,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             (_Kind.parcel, S.parcel),
             (_Kind.shop, S.shopWord),
             (_Kind.errand, S.bazar),
+            (_Kind.medicine, S.medicine),
           ])
             ChoiceChip(
               label: Text(name),
@@ -401,10 +402,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 }
 
-enum _Kind { ride, parcel, shop, errand }
+enum _Kind { ride, parcel, shop, errand, medicine }
 
 _Kind _kindOf(BookedRide r) => r.errand != null
     ? _Kind.errand
+    : r.order?.med == true
+    ? _Kind.medicine
     : r.order != null
     ? _Kind.shop
     : r.parcel != null
@@ -448,6 +451,7 @@ class _OrderCard extends StatelessWidget {
                   _Kind.parcel => Icons.inventory_2_rounded,
                   _Kind.shop => Icons.storefront_rounded,
                   _Kind.errand => Icons.shopping_basket_rounded,
+                  _Kind.medicine => Icons.medication_rounded,
                 },
                 color: kInk,
                 size: 28,
@@ -460,6 +464,8 @@ class _OrderCard extends StatelessWidget {
                     Text(
                       r.errand != null
                           ? r.errand!.items.map((i) => i.name).join(', ')
+                          : r.order?.med == true
+                          ? '${S.medicine} · ${r.order!.name}'
                           : r.order != null
                           ? '${r.order!.name} · ${S.items(r.order!.count)}'
                           : r.parcel == null
@@ -538,9 +544,9 @@ class _OrderDetail extends StatelessWidget {
           if (r.errand case final e?) ...[
             ErrandLines(e),
             ErrandCharges(r),
-            if (e.bought) BillPhotoButton(rides, r.id),
+            if (e.bought) PhotoButton(S.seePhoto, () => rides.billPhoto(r.id)),
           ],
-          if (o != null) ...[OrderLines(o.items), MoneyRow(S.deliveryCharge, r.fare)],
+          if (o != null) ...[if (o.med) MedicineFold(rides, r) else OrderLines(o.items), MoneyRow(S.deliveryCharge, r.fare)],
           if (r.discount > 0) ...[
             _row(S.fareWord, taka(r.fare)),
             _row('${S.discountWord} (${r.promo})', '− ${taka(r.discount)}'),

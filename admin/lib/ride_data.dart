@@ -31,8 +31,9 @@ DateTime dayStart(DateTime d, [int back = 0]) => DateTime(d.year, d.month, d.day
 
 LatLng? pointOf(Object? g) => g is GeoPoint ? LatLng(g.latitude, g.longitude) : null;
 
-// placed আর cooking শুধু দোকানের অর্ডারে: দোকানের উত্তরের অপেক্ষা, আর তৈরি হচ্ছে
-const activeStatuses = ['placed', 'cooking', 'searching', 'accepted', 'arrived', 'riding'];
+// placed আর cooking শুধু দোকানের অর্ডারে: দোকানের উত্তরের অপেক্ষা, আর তৈরি হচ্ছে।
+// priced শুধু ওষুধে: ফার্মেসি দাম জানিয়েছে, ক্রেতার উত্তরের অপেক্ষা।
+const activeStatuses = ['placed', 'priced', 'cooking', 'searching', 'accepted', 'arrived', 'riding'];
 bool isActive(Data r) => activeStatuses.contains(r['status']);
 
 /// অস্বাভাবিক দেরি: ১০ মিনিটের বেশি চালক খোঁজা বা দোকানের উত্তর নেই, বা ৩ ঘণ্টার বেশি শেষ না হওয়া
@@ -40,7 +41,7 @@ bool isStuck(Data r, DateTime now) {
   // দোকানের অর্ডারে চালক খোঁজা শুরু হয় তৈরি হওয়ার পর
   final made = r['status'] == 'searching' ? timeOf(r['readyAt']) ?? timeOf(r['createdAt']) : timeOf(r['createdAt']);
   if (made == null || !isActive(r)) return false;
-  return now.difference(made) > (r['status'] == 'searching' || r['status'] == 'placed' ? const Duration(minutes: 10) : const Duration(hours: 3));
+  return now.difference(made) > (const ['searching', 'placed', 'priced'].contains(r['status']) ? const Duration(minutes: 10) : const Duration(hours: 3));
 }
 
 /// নাম, ফোন, বাইকের নম্বর বা জায়গার নামে খোঁজা
@@ -96,8 +97,11 @@ int paidOf(Data r) => (r['fare'] as num? ?? 0).toInt() - (r['discount'] as num? 
   );
 }
 
-/// 'errand', 'shop', 'parcel' বা 'ride'
-String serviceOf(Data r) => errandOf(r) != null ? 'errand' : orderOf(r) != null ? 'shop' : (parcelOf(r) != null ? 'parcel' : 'ride');
+/// ওষুধের অর্ডার। নাম আর প্রেসক্রিপশন থাকে আলাদা জায়গায় (rides/{id}/medicine)।
+bool isMedicine(Data r) => r['med'] == true;
+
+/// 'medicine', 'errand', 'shop', 'parcel' বা 'ride'
+String serviceOf(Data r) => isMedicine(r) ? 'medicine' : errandOf(r) != null ? 'errand' : orderOf(r) != null ? 'shop' : (parcelOf(r) != null ? 'parcel' : 'ride');
 
 /// শেষ হওয়া অর্ডারের সংখ্যা, লেনদেন আর কমিশনের যোগফল
 ({int done, int money, int commission}) orderSums(Iterable<Data> all) {

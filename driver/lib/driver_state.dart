@@ -489,7 +489,7 @@ class DriverState extends ChangeNotifier {
     if (trip?.id != r.id) return;
     trip = r;
     switch (r.status) {
-      case RideStatus.placed || RideStatus.cooking || RideStatus.searching:
+      case RideStatus.placed || RideStatus.priced || RideStatus.cooking || RideStatus.searching:
         return;
       case RideStatus.accepted:
         tripStep = TripStep.toPickup;

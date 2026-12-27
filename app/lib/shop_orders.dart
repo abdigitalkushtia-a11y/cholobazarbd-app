@@ -3,6 +3,7 @@ import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
 import 'market_screens.dart';
+import 'medicine_screens.dart';
 
 // দোকানদারের দিক: চলতি অর্ডার আর মাসের হিসাব
 
@@ -100,7 +101,7 @@ class _ShopOrderCardState extends State<ShopOrderCard> {
   Widget build(BuildContext context) {
     final o = r.order!, st = r.status, finder = app.finderOf(r.id);
     final hasDriver = st == RideStatus.accepted || st == RideStatus.arrived || st == RideStatus.riding;
-    final fresh = st == RideStatus.placed;
+    final fresh = st == RideStatus.placed, med = o.med;
     final mine = _myTotal;
     return Container(
       padding: const EdgeInsets.all(16),
@@ -117,8 +118,9 @@ class _ShopOrderCardState extends State<ShopOrderCard> {
               Expanded(
                 child: Text(
                   switch (st) {
-                    RideStatus.placed => S.newOrder,
-                    RideStatus.cooking => S.preparing,
+                    RideStatus.placed => med ? S.medNewOrder : S.newOrder,
+                    RideStatus.priced => S.medBuyerWait,
+                    RideStatus.cooking => med ? S.medPack : S.preparing,
                     RideStatus.searching => finder?.noDriver ?? false ? S.noDriverTitle : S.orderSearching,
                     RideStatus.accepted => S.orderToShop,
                     RideStatus.arrived => S.orderAtShop,
@@ -141,11 +143,31 @@ class _ShopOrderCardState extends State<ShopOrderCard> {
               style: _muted,
             ),
           const SizedBox(height: 8),
-          OrderLines(o.items),
-          Divider(height: 14, color: kLine),
-          MoneyRow(S.goodsPrice, o.goods, big: true),
+          if (med)
+            // দাম বসানোর পর তালিকা বদলায়, তাই তখন নতুন করে আনা
+            MedicineFold(
+              app.rides,
+              r,
+              key: ValueKey(fresh),
+              builder: fresh
+                  ? (l) => MedicinePricing(
+                      l.items,
+                      limit: app.medicineRules?.limit ?? const ShopRules().limit,
+                      busy: busy,
+                      onSend: (items) => _do(() => app.rides.priceMedicine(r.id, items)),
+                      onRefuse: (why) => _do(() => app.rides.shopCancel(r.id, why: why)),
+                    )
+                  : null,
+            )
+          else
+            OrderLines(o.items),
+          if (!med || !fresh) ...[
+            Divider(height: 14, color: kLine),
+            MoneyRow(med ? S.medPrice : S.goodsPrice, o.goods, big: true),
+          ],
+          if (med && (st == RideStatus.cooking || st == RideStatus.searching)) Text(S.medSealNote, style: _muted),
           // দাম সার্ভার মেলাতে পারে না, তাই এখানে সতর্ক করা
-          if (fresh && app.shopItems != null && mine != o.goods)
+          if (fresh && !med && app.shopItems != null && mine != o.goods)
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(top: 6),
@@ -165,7 +187,10 @@ class _ShopOrderCardState extends State<ShopOrderCard> {
               child: Text(S.takeFromDriver(o.goods), style: _strong),
             ),
           const SizedBox(height: 8),
-          if (busy)
+          // দাম বসানোর ঘরের নিজের বোতাম আছে
+          if (med && fresh)
+            const SizedBox.shrink()
+          else if (busy)
             SizedBox(height: 56, child: Center(child: CircularProgressIndicator(color: kAccent)))
           else
             ...switch (st) {
@@ -181,6 +206,7 @@ class _ShopOrderCardState extends State<ShopOrderCard> {
                   ],
                 ),
               ],
+              RideStatus.priced => [Center(child: _text(S.refuse, _refuse))],
               RideStatus.cooking => [
                 PrimaryButton(S.readyCall, onTap: () => _do(() => app.rides.shopReady(r.id))),
                 Center(child: _text(S.refuse, _refuse)),
@@ -285,7 +311,7 @@ class _ShopSalesState extends State<ShopSales> {
                     ],
                   ),
                   if (r.endedAt != null) Text(S.dayTime(r.endedAt!), style: _muted),
-                  Text(r.order!.items.map((i) => '${i.name} × ${digits(i.n)}').join(', '), style: _muted),
+                  if (!r.order!.med) Text(r.order!.items.map((i) => '${i.name} × ${digits(i.n)}').join(', '), style: _muted),
                 ],
               ),
             ),

@@ -202,17 +202,27 @@ service cloud.firestore {
     // প্রতিটা জিনিসের দাম এখানে মেলানো যায় না; দোকানের অ্যাপ নিজের দামের সাথে মিলিয়ে সতর্ক করে।
     function shopRules() { return /databases/$(database)/documents/settings/shop; }
     function shopSet(name, start) { return exists(shopRules()) ? get(shopRules()).data[name] : start; }
+    // ওষুধ: শুধু অনুমোদিত ফার্মেসি, শুরুতে দাম নেই। নাম আর প্রেসক্রিপশন থাকে rides/{id}/medicine-এ, রাইডের ভেতরে নয়,
+    // কারণ রাইড চালকও পড়েন। অ্যাডমিন settings/medicine-এ চালু না করা পর্যন্ত বন্ধ।
+    function medRules() { return /databases/$(database)/documents/settings/medicine; }
+    function medSet(name, start) { return exists(medRules()) ? get(medRules()).data[name] : start; }
+    function basketOk(r, s) {
+      return 'med' in r
+        ? r.med == true && s.kind == 'pharmacy' && r.order.items.size() == 0 && r.order.goods == 0
+          && medSet('on', false) == true
+        : s.kind in ['food', 'grocery'] && r.order.items.size() >= 1 && r.order.items.size() <= 30
+          && r.order.goods >= 1 && r.order.goods <= shopSet('limit', 1000) && shopSet('on', true) == true;
+    }
     function orderOk(r) {
       let s = get(shopPath(r.shopId)).data;
       return r.shopId != request.auth.uid
         && !('parcel' in r) && !('promo' in r)
-        && s.status == 'approved' && s.open == true && s.kind in ['food', 'grocery']
+        && s.status == 'approved' && s.open == true
         && r.pickup == s.at
         && r.order.keys().hasOnly(['name', 'phone', 'items', 'goods'])
         && r.order.name == s.name && r.order.phone == s.phone
-        && r.order.items is list && r.order.items.size() >= 1 && r.order.items.size() <= 30
-        && r.order.goods is int && r.order.goods >= 1 && r.order.goods <= shopSet('limit', 1000)
-        && shopSet('on', true) == true;
+        && r.order.items is list && r.order.goods is int
+        && basketOk(r, s);
     }
 
     // লিস্ট দিয়ে বাজার: ওঠার জায়গা বাজার, ভাড়া = বাইকের ভাড়া + বাজার করার চার্জ। দাম চালক কেনার পর লেখেন।
@@ -251,6 +261,7 @@ service cloud.firestore {
     // রাইড: শুধু সেই রাইডের যাত্রী, চালক আর অ্যাডমিন দেখবে। যে চালককে এখন জিজ্ঞেস করা হচ্ছে (offerTo), সেও দেখবে।
     // ধাপ: searching → accepted → arrived → riding → done, অথবা cancelled।
     // দোকানের অর্ডারে শুরুতে আরো দুটো: placed (দোকান দেখবে) → cooking (তৈরি হচ্ছে) → searching …
+    // ওষুধে placed-এর পর priced (ফার্মেসি দাম জানিয়েছে), তারপর ক্রেতা মেনে নিলে cooking।
     match /rides/{rideId} {
       function was() { return resource.data; }
       function now() { return request.resource.data; }
@@ -258,6 +269,8 @@ service cloud.firestore {
       function isStars(n) { return n is int && n >= 1 && n <= 5; }
       function isOrder() { return 'shopId' in was(); }
       function isErrand() { return 'errand' in was(); }
+      function isMed() { return 'med' in was(); }
+      function medPart(part) { return /databases/$(database)/documents/rides/$(rideId)/medicine/$(part); }
       function pinOk() {
         return now().pinTry == get(/databases/$(database)/documents/rides/$(rideId)/secret/pin).data.pin;
       }
@@ -276,7 +289,7 @@ service cloud.firestore {
       // দোকানের অর্ডার ক্রেতা বাতিল করতে পারেন দোকান নেওয়ার আগে, বা ৪৫ মিনিটেও চালক না পেলে
       function riderCanStop() {
         return isOrder()
-          ? (was().status == 'placed'
+          ? (was().status in ['placed', 'priced']
               || (was().status in ['cooking', 'searching'] && request.time > was().createdAt + duration.value(45, 'm')))
           // বাজারে পৌঁছানোর পর চালক নিজের টাকায় কিনছেন, তাই তখন আর বাতিল নয়
           : was().status in (isErrand() ? ['searching', 'accepted'] : ['searching', 'accepted', 'arrived']);
@@ -285,22 +298,37 @@ service cloud.firestore {
       // দোকান: অর্ডার নেওয়া, চালক ডাকা, চালককে জিনিস দেওয়ার আগে বাদ, ক্রেতাকে না পেলে জিনিস ফেরত নেওয়া
       function shopMay() {
         return isOrder() && was().shopId == request.auth.uid && (
-          (moves(['placed'], 'cooking')
+          (moves(['placed'], 'cooking') && !isMed()
             && onlyChanges(['status', 'cookingAt', 'shopCut']) && now().cookingAt == request.time
             && now().shopCut is int && now().shopCut == partOf(was().order.goods, shopSet('percent', 0)))
+          || (isMed() && prices())
           || (moves(['cooking'], 'searching')
             && onlyChanges(['status', 'readyAt']) && now().readyAt == request.time)
           || asks()
-          || (onlyChanges(['status', 'cancelledAt', 'cancelledBy']) && now().cancelledAt == request.time
-            && ((moves(['placed', 'cooking', 'searching', 'accepted', 'arrived'], 'cancelled')
+          || (onlyChanges(['status', 'cancelledAt', 'cancelledBy', 'cancelWhy']) && now().cancelledAt == request.time
+            && now().get('cancelWhy', 'noStock') in ['needRx', 'unclear', 'noStock']
+            && ((moves(['placed', 'priced', 'cooking', 'searching', 'accepted', 'arrived'], 'cancelled')
                   && now().cancelledBy == 'shop')
               || (moves(['riding'], 'cancelled') && now().cancelledBy == 'returned'))));
+      }
+
+      // ফার্মেসি দাম জানাল: মোট দাম সীমার মধ্যে, আর লিস্টে প্রতিটা দাম একই সাথে বসানো
+      function prices() {
+        return moves(['placed'], 'priced')
+          && onlyChanges(['status', 'pricedAt', 'order', 'shopCut']) && now().pricedAt == request.time
+          && now().order.diff(was().order).affectedKeys().hasOnly(['goods'])
+          && now().order.goods is int && now().order.goods >= 1 && now().order.goods <= medSet('limit', 1000)
+          && now().shopCut is int && now().shopCut == partOf(now().order.goods, medSet('percent', 0))
+          && getAfter(medPart('list')).data.priced == true;
       }
 
       // যাত্রী: চালককে জিজ্ঞেস করা, রাইড শুরুর আগে বাতিল, শেষে চালককে একবার রেটিং
       function riderMay() {
         return was().riderId == request.auth.uid && (
           (!isOrder() && asks())
+          // ওষুধের দাম মেনে নেওয়া
+          || (isMed() && moves(['priced'], 'cooking') && onlyChanges(['status', 'cookingAt'])
+            && now().cookingAt == request.time)
           || (now().status == 'cancelled' && riderCanStop()
             && onlyChanges(['status', 'cancelledAt', 'cancelledBy'])
             && now().cancelledAt == request.time
@@ -380,7 +408,7 @@ service cloud.firestore {
       // আটকে থাকা রাইড অ্যাডমিন বন্ধ করতে পারে
       function adminCloses() {
         return isAdmin()
-          && moves(['placed', 'cooking', 'searching', 'accepted', 'arrived', 'riding'], 'cancelled')
+          && moves(['placed', 'priced', 'cooking', 'searching', 'accepted', 'arrived', 'riding'], 'cancelled')
           && onlyChanges(['status', 'cancelledAt', 'cancelledBy'])
           && now().cancelledBy == 'admin' && now().cancelledAt == request.time;
       }
@@ -394,7 +422,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['riderId', 'riderName', 'riderPhone', 'vehicle', 'pay', 'status',
              'pickup', 'pickupName', 'drop', 'dropName', 'km', 'minutes', 'fare', 'createdAt', 'promo', 'discount', 'parcel',
-             'shopId', 'order', 'errand'])
+             'shopId', 'order', 'errand', 'med'])
+        && ('med' in request.resource.data ? 'shopId' in request.resource.data && existsAfter(medPart('list')) : true)
         && ('shopId' in request.resource.data
               ? request.resource.data.status == 'placed' && orderOk(request.resource.data)
               : request.resource.data.status == 'searching' && !('order' in request.resource.data))
@@ -432,6 +461,34 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['pin'])
           && request.resource.data.pin is string && request.resource.data.pin.matches('[0-9]{4}');
         allow update, delete: if false;
+      }
+
+      // ওষুধের লিস্ট (list) আর প্রেসক্রিপশন (rx)। চালক কখনো দেখেন না। ফার্মেসি দেখে অর্ডার চলা পর্যন্ত।
+      // ক্রেতা দেন শুধু অর্ডার করার মুহূর্তে, ফার্মেসি দাম বসায় একবার, দাম জানানোর মুহূর্তে।
+      match /medicine/{part} {
+        function tripPath() { return /databases/$(database)/documents/rides/$(rideId); }
+        function m() { return request.resource.data; }
+        function seen(trip) {
+          return trip.riderId == request.auth.uid
+            || (trip.get('shopId', '') == request.auth.uid && !(trip.status in ['done', 'cancelled']));
+        }
+        function asked() {
+          return part == 'list'
+            ? m().keys().hasOnly(['items', 'rx']) && m().items is list && m().items.size() <= 20
+              && m().rx == existsAfter(medPart('rx')) && (m().rx || m().items.size() >= 1)
+            : part == 'rx' && m().keys().hasOnly(['data', 'at']) && m().at == request.time
+              && m().data is bytes && m().data.size() <= 700000;
+        }
+        allow get: if isAdmin() || (signedIn() && seen(get(tripPath()).data));
+        allow create: if signedIn() && !exists(tripPath())
+          && getAfter(tripPath()).data.riderId == request.auth.uid
+          && getAfter(tripPath()).data.med == true && asked();
+        allow update: if signedIn() && part == 'list'
+          && get(tripPath()).data.shopId == request.auth.uid
+          && get(tripPath()).data.status == 'placed' && getAfter(tripPath()).data.status == 'priced'
+          && onlyChanges(['items', 'priced']) && m().priced == true
+          && m().items is list && m().items.size() >= 1 && m().items.size() <= 30;
+        allow delete: if isAdmin();
       }
 
       // কেনা জিনিসের ছবি: চালক বাজারে থাকার সময় দেন, দেখেন ক্রেতা আর অ্যাডমিন

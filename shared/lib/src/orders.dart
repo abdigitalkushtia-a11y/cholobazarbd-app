@@ -29,8 +29,12 @@ class ShopOrder {
     required this.items,
     required this.goods,
     this.cut = 0,
+    this.med = false,
   });
   final String shopId;
+
+  /// ওষুধের অর্ডার: [items] খালি থাকে (নাম আলাদা জায়গায়), আর ফার্মেসি দাম বসানোর আগে [goods] ০
+  final bool med;
 
   /// দোকানের নাম আর ফোন
   final String name, phone;
@@ -62,8 +66,12 @@ class ShopOrder {
       items: [for (final i in (o['items'] is List ? o['items'] as List : const [])) OrderItem.from(i)],
       goods: o['goods'] is num ? (o['goods'] as num).toInt() : 0,
       cut: d['shopCut'] is num ? (d['shopCut'] as num).toInt() : 0,
+      med: d['med'] == true,
     );
   }
+
+  ShopOrder priced(int goods) =>
+      ShopOrder(shopId: shopId, name: name, phone: phone, items: items, goods: goods, cut: cut, med: med);
 }
 
 /// দোকান থেকে অর্ডারের নিয়ম (settings/shop)। শুরুর মান firestore.rules আর অ্যাডমিন প্যানেলেও একই রাখতে হবে।

@@ -269,11 +269,6 @@ void main() {
       await tester.tap(find.text(S.tabServices));
       await tester.pumpAndSettle();
       expect(find.text(S.vehicleName('bike')), findsNothing);
-      await tester.tap(find.text(S.medicine));
-      await tester.pump();
-      expect(find.text(S.soonNote), findsOneWidget);
-      ScaffoldMessenger.of(tester.element(find.text(S.medicine))).clearSnackBars();
-      await tester.pumpAndSettle();
       await tester.tap(find.text(S.parcel));
       await tester.pumpAndSettle();
       expect(app.screen, Screen.parcel);
@@ -454,9 +449,9 @@ void main() {
       await tap(find.text(S.asShop));
       expect(find.text(S.shopWaitingTitle), findsOneWidget);
 
-      Shop with_(ShopStatus s, [String reason = '']) => Shop(
+      Shop with_(ShopStatus s, [String reason = '', String kind = 'pharmacy']) => Shop(
         name: 'রহিম ফার্মেসি',
-        kind: 'pharmacy',
+        kind: kind,
         place: store.shop!.place,
         opens: 600,
         closes: 1320,
@@ -474,7 +469,10 @@ void main() {
       await tap(find.byType(Switch));
       expect(find.text(S.shopOpenNow), findsOneWidget);
 
-      // পণ্য: ভুল আটকায়, যোগ, বদল, শেষ, মোছা
+      // পণ্য: ভুল আটকায়, যোগ, বদল, শেষ, মোছা। ফার্মেসির পণ্য নেই, তাই মুদি দোকান দিয়ে।
+      expect(find.text(S.tabItems), findsNothing);
+      store.put(with_(ShopStatus.approved, '', 'grocery'));
+      await tester.pumpAndSettle();
       await tap(find.text(S.tabItems));
       expect(find.text(S.noItems), findsOneWidget);
       await tap(find.text(S.addItem));
@@ -1105,6 +1103,204 @@ void main() {
     expect(Errand.from({}), isNull);
     final odd = Errand.from({'errand': {'items': ['x', {'name': 5}], 'limit': 'y'}, 'bill': 3})!;
     expect((odd.items.length, odd.limit, odd.bought, odd.priceOf(7)), (2, 0, false, 0));
+  });
+
+  for (final (bangla, dark) in [(true, false), (false, true)]) {
+    testWidgets('ওষুধ কেনা: ফার্মেসি, ছবি, নাম, দাম, মানা, পিন, শেষ, ইতিহাস (${bangla ? 'বাংলা' : 'English, ডার্ক'})', (tester) async {
+      final rides = DemoRideStore(live: true)..medicines = const ShopRules(on: false);
+      final app = await startWith(tester, rides: rides);
+      await small(tester);
+      app.picker = _FakePicker(await SharedPreferences.getInstance(), app.profile!.uid);
+      app.setLanguage(bangla);
+      app.setLook(dark ? LookMode.dark : LookMode.light);
+      addTearDown(() {
+        S.bangla = true;
+        Look.dark = false;
+      });
+      (app.shops as DemoShopStore).market = {
+        shopNamed('p1', 'সেবা ফার্মেসি অ্যান্ড সার্জিক্যাল', kind: 'pharmacy'): const [],
+        shopNamed('s1', 'হোটেল'): const [],
+      };
+      Future<void> tap(Finder f) async {
+        await tester.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
+        await settle(tester);
+        await tester.tap(f);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+      Future<void> press(Finder f) async {
+        await tester.tap(f);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      app.go(Screen.services);
+      await settle(tester);
+      await tap(find.text(S.medicine));
+      expect(find.text(S.medicineOff), findsOneWidget); // প্যানেলে চালু না করা পর্যন্ত বন্ধ
+      expect(find.text('সেবা ফার্মেসি অ্যান্ড সার্জিক্যাল'), findsNothing);
+      app.back();
+      rides.medicines = const ShopRules(limit: 500);
+      await settle(tester);
+      await tap(find.text(S.medicine));
+      expect(find.text('হোটেল'), findsNothing);
+      await press(find.text('সেবা ফার্মেসি অ্যান্ড সার্জিক্যাল'));
+      expect(app.screen, Screen.medicine);
+      await press(find.text(S.medSend));
+      expect(find.text(S.medEmpty), findsOneWidget); // ছবি বা নাম ছাড়া যায় না
+      expect(rides.current, isNull);
+      await press(find.text(S.rxAdd));
+      await press(find.text(S.fromCamera));
+      expect(app.medPhoto, isNotNull);
+      expect(find.text(S.medEmpty), findsNothing);
+      await tester.scrollUntilVisible(find.byKey(const Key('med0')), 150, scrollable: find.byType(Scrollable).first);
+      await tester.enterText(find.byKey(const Key('med0')), 'নাপা ৫০০');
+      await tester.enterText(find.byKey(const Key('medQty0')), '১০টা');
+      await tap(find.text(S.medAnother));
+      await tester.enterText(find.byKey(const Key('med1')), 'এন্টাসিড');
+      await settle(tester);
+      // জায়গা বেছে ফিরলে লেখা আর ছবি থাকে
+      await tap(find.text(S.deliverHere));
+      await press(find.text(S.confirmPlace));
+      expect(app.screen, Screen.medicine);
+      expect((app.medItems.length, app.medPhoto != null), (2, true));
+      await tester.scrollUntilVisible(find.text(S.deliveryCharge), 150, scrollable: find.byType(Scrollable).first);
+      expect(find.text(taka(65)), findsOneWidget);
+      await press(find.text(S.medSend));
+      expect(app.screen, Screen.order);
+      final o = rides.current!.order!;
+      expect((o.shopId, o.med, o.goods, o.items.length), ('p1', true, 0, 0)); // অর্ডারের ভেতরে ওষুধের নাম নেই
+      expect((app.medItems.length, app.medPhoto), (0, null));
+      expect(find.text(S.medWaiting), findsOneWidget);
+      await tap(find.text(S.rxSee));
+      Navigator.of(tester.element(find.byType(Dialog)), rootNavigator: true).pop();
+      await settle(tester);
+      expect(find.text(S.medPriceLater), findsOneWidget);
+
+      await rides.priceMedicine(rides.current!.id, const [MedicineItem('নাপা ৫০০', '১০টা', 12), MedicineItem('এন্টাসিড', '', 0)]);
+      await settle(tester);
+      expect(find.text(S.medPriced, skipOffstage: false), findsOneWidget);
+      await tester.scrollUntilVisible(find.text(taka(77)), 150, scrollable: find.byType(Scrollable).first);
+      expect(find.text(S.medNone), findsOneWidget);
+      await tester.scrollUntilVisible(find.text(S.cancelOrder), 150, scrollable: find.byType(Scrollable).first);
+      await press(find.text(S.medConfirm));
+      expect(rides.current!.status, RideStatus.cooking);
+      expect(find.text(S.cancelOrder), findsNothing);
+      expect(find.text(S.medConfirm), findsNothing);
+      rides.change(rides.current!.copyWith(
+        status: RideStatus.riding, driverId: 'd', driverName: 'জামাল', driverPhone: '01812345678', driverPlate: 'হ-১২'));
+      await settle(tester);
+      expect(find.text(S.orderPin, skipOffstage: false), findsOneWidget);
+      rides.change(rides.current!.copyWith(status: RideStatus.done));
+      await settle(tester);
+      expect(app.screen, Screen.done);
+      expect(find.text(taka(77)), findsOneWidget);
+      rides.past = [rides.current!];
+      expect(await app.finishRide(), isNull);
+      app.go(Screen.orders);
+      await settle(tester);
+      await tester.ensureVisible(find.text(S.medicine));
+      await press(find.text(S.medicine));
+      await press(find.textContaining('সেবা ফার্মেসি'));
+      expect(find.text(MedicineItem('নাপা ৫০০', '১০টা').line), findsOneWidget);
+      expect(find.text(S.rxSee), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('ফার্মেসি: দাম, নেই, যোগ, সীমা, না দেওয়ার কারণ (${bangla ? 'বাংলা' : 'English, ডার্ক'})', (tester) async {
+      final rides = DemoRideStore(live: true)
+        ..medicines = const ShopRules(limit: 500)
+        ..asked = const MedicineList(rx: true, items: [MedicineItem('নাপা ৫০০', '১০টা'), MedicineItem('এন্টাসিড', '')]);
+      final app = await startWith(tester, rides: rides);
+      tester.view.physicalSize = const Size(640, 3000);
+      tester.view.devicePixelRatio = 2;
+      app.setLanguage(bangla);
+      app.setLook(dark ? LookMode.dark : LookMode.light);
+      addTearDown(() {
+        S.bangla = true;
+        Look.dark = false;
+      });
+      (app.shops as DemoShopStore).shop = shopNamed('demo', 'সেবা ফার্মেসি', kind: 'pharmacy');
+      BookedRide order(String id) => BookedRide(
+        id: id, pickup: Place(const LatLng(23.905, 89.121), 'সেবা ফার্মেসি'), drop: Place(kushtiaCenter, 'থানাপাড়া'), km: 1, minutes: 5, fare: 37,
+        status: RideStatus.placed, riderId: 'r', riderName: 'সালমা', riderPhone: '01712345678', createdAt: DateTime.now(),
+        order: const ShopOrder(shopId: 'demo', name: 'সেবা ফার্মেসি', phone: '01712345678', goods: 0, items: [], med: true),
+      );
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await settle(tester);
+        await tester.tap(f);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      app.setShopMode(true);
+      await settle(tester);
+      expect(find.text(S.tabItems), findsNothing); // ফার্মেসির পণ্যের তালিকা নেই
+      rides.putOrders([order('A')]);
+      await settle(tester);
+      expect(find.text(S.medNewOrder), findsOneWidget);
+      expect(find.text(S.takeOrder), findsNothing);
+      expect(find.text(S.rxSee), findsOneWidget);
+      await tap(find.text(S.medSendPrice));
+      expect(find.text(S.medPriceMissing), findsOneWidget);
+      await tap(find.byKey(const Key('none0')));
+      await tap(find.byKey(const Key('none1')));
+      await tap(find.text(S.medSendPrice));
+      expect(find.text(S.medAllNone), findsOneWidget);
+      await tap(find.byKey(const Key('none0')));
+      await tester.enterText(find.byKey(const Key('medPrice0')), '১২');
+      // নতুন অর্ডার এলে লেখা দাম আগের অর্ডারেই থাকে
+      rides.putOrders([order('Z'), order('A')]);
+      await settle(tester);
+      expect(find.descendant(of: find.byKey(const ValueKey('A')), matching: find.text('১২')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const ValueKey('Z')), matching: find.text('১২')), findsNothing);
+      rides.putOrders([order('A')]);
+      await settle(tester);
+      expect(find.text('১২'), findsOneWidget);
+      await tap(find.text(S.medAddRow));
+      await tester.enterText(find.byKey(const Key('addMed2')), 'সেকলো ২০');
+      await tester.enterText(find.byKey(const Key('medPrice2')), '600');
+      await tap(find.text(S.medSendPrice));
+      expect(find.text(S.overLimit(500)), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('medPrice2')), '140');
+      await tap(find.text(S.medSendPrice));
+      expect([for (final i in rides.asked.items) (i.name, i.price)], [('নাপা ৫০০', 12), ('এন্টাসিড', 0), ('সেকলো ২০', 140)]);
+      expect(rides.orders.single.order!.goods, 152);
+      expect(find.text(S.medBuyerWait), findsOneWidget);
+      expect(find.text(S.medSendPrice), findsNothing);
+      rides.putOrders([order('A').copyWith(status: RideStatus.cooking, order: order('A').order!.priced(152))]);
+      await settle(tester);
+      expect(find.text(S.medPack), findsOneWidget);
+      expect(find.text(S.medSealNote), findsOneWidget);
+      expect(find.text(S.readyCall), findsOneWidget);
+      rides.putOrders([order('B')]);
+      await settle(tester);
+      await tap(find.text(S.medCannot));
+      await tap(find.text(S.medReason('needRx')));
+      expect((rides.orders.length, rides.refusedWhy), (0, 'needRx'));
+      await tap(find.text(S.tabSales));
+      expect(find.text(S.medSetPrices), findsNothing);
+      app.setShopMode(false);
+      await tester.pump(const Duration(seconds: 30));
+    });
+  }
+
+  testWidgets('ফার্মেসি না দিলে হোমে কারণ দেখায়', (tester) async {
+    final rides = DemoRideStore(live: true);
+    final app = await startWith(tester, rides: rides);
+    rides.current = BookedRide(
+      id: 'o', pickup: Place(kushtiaCenter, 'ফার্মেসি'), drop: Place(kushtiaCenter, 'বাড়ি'), km: 1, minutes: 5, fare: 37,
+      status: RideStatus.placed, riderId: app.profile!.uid,
+      order: const ShopOrder(shopId: 's', name: 'ফার্মেসি', phone: '01812345678', goods: 0, items: [], med: true),
+    );
+    app.enterHome();
+    await settle(tester);
+    expect(app.screen, Screen.order);
+    rides.change(rides.current!.copyWith(status: RideStatus.cancelled, cancelledBy: 'shop', cancelWhy: 'needRx'));
+    await settle(tester);
+    expect(find.text(S.medRefused('needRx')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('দোকান অর্ডার বাদ দিলে হোমে কারণ দেখায়', (tester) async {

@@ -59,6 +59,9 @@ class PhotoPicker {
     return out;
   }
 
+  /// একটা ছবি আর লাগবে না
+  Future<void> forget(String kind) async => _prefs.remove(_key('file_$kind'));
+
   /// জমা হয়ে গেলে খসড়া আর দরকার নেই
   Future<void> clear() async {
     for (final k in _prefs.getKeys().where((k) => k.startsWith('apply_${_uid}_')).toList()) {

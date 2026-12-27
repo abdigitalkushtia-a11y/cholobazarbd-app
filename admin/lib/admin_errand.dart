@@ -143,8 +143,11 @@ class _ErrandRulesFormState extends State<ErrandRulesForm> {
 
 /// কেনা জিনিসের ছবি। চাপলে তবেই আনে, তালিকা খুললেই যেন ডাটা খরচ না হয়।
 class BillPhoto extends StatefulWidget {
-  const BillPhoto(this.load, {super.key});
+  const BillPhoto(this.load, {super.key, this.label});
   final Future<Uint8List?> Function() load;
+
+  /// না দিলে "জিনিসের ছবি দেখুন"
+  final String? label;
 
   @override
   State<BillPhoto> createState() => _BillPhotoState();
@@ -161,7 +164,7 @@ class _BillPhotoState extends State<BillPhoto> {
             photo = widget.load();
           }),
           icon: const Icon(Icons.photo_outlined),
-          label: Text(t('জিনিসের ছবি দেখুন', 'See the photo of the goods')),
+          label: Text(widget.label ?? t('জিনিসের ছবি দেখুন', 'See the photo of the goods')),
         )
       : FutureBuilder<Uint8List?>(
           future: photo,

@@ -11,6 +11,7 @@ export 'src/language_screen.dart';
 export 'src/login_screens.dart';
 export 'src/logo.dart';
 export 'src/errand.dart';
+export 'src/medicine.dart';
 export 'src/look.dart';
 export 'src/map_view.dart';
 export 'src/orders.dart';

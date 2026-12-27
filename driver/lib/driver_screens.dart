@@ -455,7 +455,7 @@ class _RequestCardState extends State<_RequestCard> {
       child: Column(
         children: [
           Text(
-            d.errand != null ? S.newList(d.errand!.items.length) : d.order != null ? S.newOrder : d.parcel == null ? S.newRequest : S.newParcel,
+            d.errand != null ? S.newList(d.errand!.items.length) : d.order != null ? (d.order!.med ? S.medPacket : S.newOrder) : d.parcel == null ? S.newRequest : S.newParcel,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
           ),
           const SizedBox(height: 12),
@@ -517,7 +517,7 @@ class _RequestCardState extends State<_RequestCard> {
                 if (d.order case final o?) ...[
                   const SizedBox(height: 8),
                   Text(
-                    o.items.map((i) => '${i.name} × ${digits(i.n)}').join(', '),
+                    o.med ? S.medPacketNote : o.items.map((i) => '${i.name} × ${digits(i.n)}').join(', '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kAmberInk),
@@ -682,8 +682,8 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
           }
         : order != null
         ? switch (step) {
-            TripStep.toPickup => S.goingToShop,
-            TripStep.waiting => S.takeFromShop,
+            TripStep.toPickup => order.med ? S.goingToPharmacy : S.goingToShop,
+            TripStep.waiting => order.med ? S.takePacket : S.takeFromShop,
             TripStep.riding => S.goodsGoing,
           }
         : switch (step) {
@@ -756,10 +756,10 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                   // কেনার বোতামটা দামের ঘরগুলোর সাথেই আছে (ErrandBuy)
                   TripStep.waiting when errand != null => const SizedBox.shrink(),
                   TripStep.riding when errand != null => PrimaryButton(S.goodsGiven, color: kGo, onTap: _deliver),
-                  TripStep.toPickup => PrimaryButton(order != null ? S.reachedShop : parcel == null ? S.arrivedAtPickup : S.reachedSender, color: kGo, onTap: () => _act(d.arriveAtPickup())),
-                  TripStep.waiting when order != null => PrimaryButton(S.gotGoods, color: kGo, onTap: () => _act(d.takeGoods())),
+                  TripStep.toPickup => PrimaryButton(order != null ? (order.med ? S.reachedPharmacy : S.reachedShop) : parcel == null ? S.arrivedAtPickup : S.reachedSender, color: kGo, onTap: () => _act(d.arriveAtPickup())),
+                  TripStep.waiting when order != null => PrimaryButton(order.med ? S.gotPacket : S.gotGoods, color: kGo, onTap: () => _act(d.takeGoods())),
                   TripStep.waiting => PrimaryButton(parcel == null ? S.startWithPin : S.startParcel, color: kGo, onTap: _start),
-                  TripStep.riding when order != null => PrimaryButton(S.goodsGiven, color: kGo, onTap: _deliver),
+                  TripStep.riding when order != null => PrimaryButton(order.med ? S.packetGiven : S.goodsGiven, color: kGo, onTap: _deliver),
                   TripStep.riding => PrimaryButton(parcel == null ? S.endRide : S.parcelGiven, color: kGo, onTap: () => _act(d.endRide())),
                 },
               ],
@@ -965,7 +965,7 @@ class _OrderMoney extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      _row(S.payShop, d.order!.goods),
+      _row(d.order!.med ? S.payPharmacy : S.payShop, d.order!.goods),
       _row(S.takeFromBuyer, d.cash, big: true),
       _row(S.deliveryCharge, d.fare),
     ],
@@ -986,13 +986,13 @@ class _OrderCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.storefront_rounded, color: kAmber, size: 24),
+            Icon(o.med ? Icons.medication_rounded : Icons.storefront_rounded, color: kAmber, size: 24),
             const SizedBox(width: 12),
             Expanded(
               child: Text(o.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
             ),
             IconButton.filled(
-              tooltip: S.callShop,
+              tooltip: o.med ? S.callPharmacy : S.callShop,
               style: IconButton.styleFrom(
                 backgroundColor: kLine,
                 foregroundColor: kAccent,
@@ -1003,7 +1003,16 @@ class _OrderCard extends StatelessWidget {
             ),
           ],
         ),
-        if (atShop)
+        // কী ওষুধ তা চালকের কাছে আসেই না
+        if (o.med)
+          Row(
+            children: [
+              Icon(Icons.lock_rounded, size: 18, color: kAmberInk),
+              const SizedBox(width: 8),
+              Expanded(child: Text(S.medPacketNote, style: TextStyle(fontSize: 15, color: kAmberInk))),
+            ],
+          )
+        else if (atShop)
           for (final i in o.items)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),

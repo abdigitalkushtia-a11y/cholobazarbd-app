@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cholobazarbd_shared/cholobazarbd_shared.dart';
 
 import 'app_state.dart';
+import 'medicine_screens.dart';
 
 // ক্রেতার দিক: দোকানের তালিকা, দোকানের পণ্য, অর্ডার করার পাতা, আর চলতি অর্ডার
 
@@ -97,7 +98,9 @@ class _MarketScreenState extends State<MarketScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final app = widget.app, now = DateTime.now(), all = app.market;
+    final app = widget.app, now = DateTime.now(), pharmacy = app.marketKind == 'pharmacy', all = app.market;
+    // ওষুধ চালু কি না জানা পর্যন্ত অপেক্ষা
+    final off = pharmacy && app.medicineRules?.on == false, loading = all == null || (pharmacy && app.medicineRules == null);
     final near = [
       for (final s in all ?? const <Shop>[])
         if ((app.metersToShop(s) ?? 0) <= marketRadius) s,
@@ -114,7 +117,7 @@ class _MarketScreenState extends State<MarketScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        _Header(app.marketKind == 'food' ? S.foodShops : S.groceryShops, app, subtitle: app.deliverTo?.title),
+        _Header(pharmacy ? S.pharmacies : app.marketKind == 'food' ? S.foodShops : S.groceryShops, app, subtitle: app.deliverTo?.title),
         const SizedBox(height: 14),
         if (app.marketKind == 'grocery') ...[
           Material(
@@ -143,11 +146,17 @@ class _MarketScreenState extends State<MarketScreen> {
           ),
           const SizedBox(height: 14),
         ],
+        if (off)
+          Padding(
+            padding: const EdgeInsets.all(30),
+            child: Text(S.medicineOff, textAlign: TextAlign.center, style: _strong),
+          )
+        else ...[
         TextField(
           onChanged: (t) => setState(() => find = t),
           style: TextStyle(fontSize: 16, color: kInk),
           decoration: InputDecoration(
-            hintText: S.searchShop,
+            hintText: pharmacy ? S.searchPharmacy : S.searchShop,
             hintStyle: TextStyle(color: kMuted),
             prefixIcon: Icon(Icons.search_rounded, color: kMuted),
             filled: true,
@@ -156,14 +165,15 @@ class _MarketScreenState extends State<MarketScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        ..._waiting(failed: app.marketFailed, loading: all == null, again: app.watchMarket),
-        if (all != null && !app.marketFailed && shown.isEmpty)
+        ..._waiting(failed: app.marketFailed, loading: loading, again: app.watchMarket),
+        if (!loading && !app.marketFailed && shown.isEmpty)
           Padding(
             padding: const EdgeInsets.all(30),
-            child: Text(near.isEmpty ? S.noShops : S.noShopFound, textAlign: TextAlign.center, style: _muted),
+            child: Text(near.isEmpty ? (pharmacy ? S.noPharmacies : S.noShops) : S.noShopFound, textAlign: TextAlign.center, style: _muted),
           ),
-        if (!app.marketFailed)
+        if (!loading && !app.marketFailed)
           for (final s in shown) ...[_ShopCard(app, s, now), const SizedBox(height: 10)],
+        ],
       ],
     );
   }
@@ -192,10 +202,10 @@ class _ShopCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: tint(s.kind == 'food' ? 0xFFFDE5E1 : 0xFFDDF1E8),
+                  color: tint(s.kind == 'food' ? 0xFFFDE5E1 : s.kind == 'pharmacy' ? 0xFFE3ECFA : 0xFFDDF1E8),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(s.kind == 'food' ? Icons.restaurant_rounded : Icons.storefront_rounded, color: kInk),
+                child: Icon(s.kind == 'food' ? Icons.restaurant_rounded : s.kind == 'pharmacy' ? Icons.medication_rounded : Icons.storefront_rounded, color: kInk),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -466,12 +476,12 @@ class OrderScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = app.ride!, o = r.order!;
+    final r = app.ride!, o = r.order!, med = o.med, priced = r.status == RideStatus.priced;
     final riding = r.status == RideStatus.riding, away = app.metersToGo;
     final driver = riding || r.status == RideStatus.accepted || r.status == RideStatus.arrived;
     // কত নম্বর ধাপ পর্যন্ত শেষ
     final reached = switch (r.status) {
-      RideStatus.placed => 0,
+      RideStatus.placed || RideStatus.priced => 0,
       RideStatus.cooking => 1,
       RideStatus.searching || RideStatus.accepted || RideStatus.arrived => 2,
       _ => 3,
@@ -481,8 +491,9 @@ class OrderScreen extends StatelessWidget {
       children: [
         Text(
           switch (r.status) {
-            RideStatus.placed => S.orderWaiting,
-            RideStatus.cooking => S.orderCooking,
+            RideStatus.placed => med ? S.medWaiting : S.orderWaiting,
+            RideStatus.priced => S.medPriced,
+            RideStatus.cooking => med ? S.medPacking : S.orderCooking,
             RideStatus.searching => S.orderSearching,
             RideStatus.accepted => S.orderToShop,
             RideStatus.arrived => S.orderAtShop,
@@ -490,7 +501,7 @@ class OrderScreen extends StatelessWidget {
           },
           style: _title,
         ),
-        Text(r.status == RideStatus.placed ? S.orderWaitingHint : o.name, style: _muted),
+        Text(r.status == RideStatus.placed ? (med ? S.medWaitingHint : S.orderWaitingHint) : o.name, style: _muted),
         const SizedBox(height: 14),
         if (riding && app.waitingLive) ...[
           SizedBox(
@@ -502,8 +513,11 @@ class OrderScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        StepList([S.stepTaken, S.stepReady, S.stepComing, S.stepGot], reached),
-        const SizedBox(height: 12),
+        // দাম জানানোর পর হিসাবটাই আগে, ধাপ পরে
+        if (!priced) ...[
+          StepList([med ? S.stepMedPrice : S.stepTaken, med ? S.stepMedPacked : S.stepReady, S.stepComing, S.stepGot], reached),
+          const SizedBox(height: 12),
+        ],
         if (driver) ...[
           DriverPinCard(app),
           const SizedBox(height: 12),
@@ -515,18 +529,42 @@ class OrderScreen extends StatelessWidget {
               Row(
                 children: [
                   Expanded(child: Text(o.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _strong)),
-                  _call(context, S.callShop, o.phone),
+                  _call(context, med ? S.callPharmacy : S.callShop, o.phone),
                 ],
               ),
-              OrderLines(o.items),
+              if (med) MedicineSummary(app) else OrderLines(o.items),
+              if (med && o.goods > 0) MoneyRow(S.medPrice, o.goods),
               MoneyRow(S.deliveryCharge, r.fare),
-              Divider(height: 16, color: kLine),
-              MoneyRow('${S.total} · ${S.payName('cash')}', r.toPay, big: true),
-              Text(S.payOnHand, style: _muted),
+              if (med && o.goods == 0)
+                Text(S.medPriceLater, style: _muted)
+              else ...[
+                Divider(height: 16, color: kLine),
+                MoneyRow('${S.total} · ${S.payName('cash')}', r.toPay, big: true),
+                Text(S.payOnHand, style: _muted),
+              ],
             ],
           ),
         ),
         const SizedBox(height: 8),
+        if (priced) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: kGreenLight, borderRadius: BorderRadius.circular(12)),
+            child: Text(S.medPriceFinal, style: TextStyle(fontSize: 15, color: kAccent)),
+          ),
+          const SizedBox(height: 12),
+          if (app.confirming)
+            SizedBox(height: 56, child: Center(child: CircularProgressIndicator(color: kAccent)))
+          // তালিকা না দেখে যেন কেউ মেনে না নেন
+          else if (app.medList?.items.any((i) => i.price != null) ?? false)
+            PrimaryButton(
+              S.medConfirm,
+              onTap: () async {
+                final problem = await app.confirmMedicine();
+                if (problem != null && context.mounted) showDemoNote(context, problem);
+              },
+            ),
+        ],
         if (r.buyerCanCancel)
           Center(
             child: TextButton(

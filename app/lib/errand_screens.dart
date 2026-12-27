@@ -331,17 +331,17 @@ class ErrandCharges extends StatelessWidget {
   }
 }
 
-/// চালকের তোলা জিনিসের ছবি, চাপলে তবেই আনে
-class BillPhotoButton extends StatelessWidget {
-  const BillPhotoButton(this.rides, this.id, {super.key});
-  final RideStore rides;
-  final String id;
+/// সার্ভারে রাখা একটা ছবি (জিনিসের বা প্রেসক্রিপশনের), চাপলে তবেই আনে
+class PhotoButton extends StatelessWidget {
+  const PhotoButton(this.label, this.load, {super.key});
+  final String label;
+  final Future<Uint8List?> Function() load;
 
   @override
   Widget build(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(minimumSize: const Size(0, 48), foregroundColor: kAccent),
     onPressed: () {
-      final photo = rides.billPhoto(id);
+      final photo = load();
       showDialog<void>(
         context: context,
         builder: (context) => Dialog(
@@ -359,7 +359,7 @@ class BillPhotoButton extends StatelessWidget {
       );
     },
     icon: const Icon(Icons.photo_rounded),
-    label: Text(S.seePhoto, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+    label: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
   );
 }
 
@@ -417,7 +417,7 @@ class ErrandTripScreen extends StatelessWidget {
                 big: true,
               ),
               Text(e.bought ? S.payOnHand : S.lessIfLess, style: _muted),
-              if (e.bought) BillPhotoButton(app.rides, r.id),
+              if (e.bought) PhotoButton(S.seePhoto, () => app.rides.billPhoto(r.id)),
             ],
           ),
         ),

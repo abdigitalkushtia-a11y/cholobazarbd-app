@@ -522,6 +522,52 @@ void main() {
     });
   }
 
+  for (final (bangla, light) in [(true, false), (false, true)]) {
+    testWidgets('ওষুধের প্যাকেট: নাম দেখায় না, টাকা ঠিক (${bangla ? 'বাংলা' : 'English, লাইট'})', (tester) async {
+      final (d, service) = await live(tester);
+      tester.view.physicalSize = const Size(640, 1136);
+      tester.view.devicePixelRatio = 2;
+      S.bangla = bangla;
+      d.setLook(light ? LookMode.light : LookMode.dark);
+      addTearDown(() => S.bangla = true);
+      await d.toggleOnline();
+      await settle(tester);
+      service.offerStream.add(BookedRide(
+        id: 'm1', pickup: booked.pickup, drop: booked.drop, km: booked.km, minutes: booked.minutes, fare: 45,
+        riderId: 'r', riderName: 'সালমা', riderPhone: '01712345678',
+        order: const ShopOrder(shopId: 's', name: 'সেবা ফার্মেসি', phone: '01912345678', goods: 152, items: [], med: true),
+      ));
+      await settle(tester);
+      expect(find.text(S.medPacket), findsOneWidget);
+      expect(find.text(S.medPacketNote), findsOneWidget);
+      expect(find.text(taka(197)), findsOneWidget);
+      Future<void> tap(String text) async {
+        await tester.ensureVisible(find.text(text));
+        await tester.pump();
+        await tester.tap(find.text(text));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      await tap(S.accept);
+      expect(find.text(S.goingToPharmacy), findsOneWidget);
+      await tap(S.reachedPharmacy);
+      expect(find.text(S.takePacket), findsOneWidget);
+      expect(find.text(S.payPharmacy), findsOneWidget);
+      await tap(S.gotPacket);
+      await tester.enterText(find.byType(TextField), '4729');
+      await settle(tester);
+      await tap(S.packetGiven);
+      expect(service.ride!.status, RideStatus.done);
+      expect(await d.finishWithRating(5), isNull);
+      await settle(tester);
+      d.go(DriverScreenId.history);
+      await settle(tester);
+      expect(find.textContaining(S.medicine), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
   for (final bangla in [true, false]) {
     testWidgets('পার্সেল: রিকোয়েস্ট, টাকা নেওয়া, প্রাপককে দেওয়া (${bangla ? 'বাংলা' : 'English'})', (tester) async {
       final (d, service) = await live(tester);

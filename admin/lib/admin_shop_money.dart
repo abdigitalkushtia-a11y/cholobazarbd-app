@@ -8,18 +8,21 @@ import 'colors.dart';
 import 'ride_data.dart';
 import 'words.dart';
 
-// দোকান থেকে অর্ডারের নিয়ম (settings/shop) আর একটা দোকানের বিক্রি ও কমিশনের হিসাব।
+// দোকান থেকে অর্ডার (settings/shop) আর ওষুধের (settings/medicine) নিয়ম, আর একটা দোকানের বিক্রি ও কমিশনের হিসাব।
 // শুরুর মান shared/lib/src/orders.dart আর firestore.rules-এও একই।
 
 class ShopRateCard extends StatefulWidget {
-  const ShopRateCard({super.key});
+  const ShopRateCard({super.key, this.med = false});
+
+  /// true = ওষুধের নিয়ম
+  final bool med;
 
   @override
   State<ShopRateCard> createState() => _ShopRateCardState();
 }
 
 class _ShopRateCardState extends State<ShopRateCard> {
-  final _doc = FirebaseFirestore.instance.doc('settings/shop');
+  late final _doc = FirebaseFirestore.instance.doc(widget.med ? 'settings/medicine' : 'settings/shop');
   late Future<DocumentSnapshot<Data>> _saved = _load();
 
   Future<DocumentSnapshot<Data>> _load() => _doc.get(const GetOptions(source: Source.server));
@@ -31,19 +34,20 @@ class _ShopRateCardState extends State<ShopRateCard> {
       if (snap.hasError) {
         return Panel(
           child: Row(children: [
-            Expanded(child: Text(t('দোকানের সেটিং পড়া যায়নি', 'Could not load the shop settings'), style: TextStyle(color: kRed))),
+            Expanded(child: Text(widget.med ? t('ওষুধের সেটিং পড়া যায়নি', 'Could not load the medicine settings') : t('দোকানের সেটিং পড়া যায়নি', 'Could not load the shop settings'), style: TextStyle(color: kRed))),
             TextButton(onPressed: () => setState(() => _saved = _load()), child: Text(t('আবার চেষ্টা করুন', 'Try again'))),
           ]),
         );
       }
       if (!snap.hasData) return Panel(child: Center(child: CircularProgressIndicator(color: kAccent)));
-      return ShopRulesForm(snap.data!.data(), onSave: _doc.set);
+      return ShopRulesForm(snap.data!.data(), med: widget.med, onSave: _doc.set);
     },
   );
 }
 
 class ShopRulesForm extends StatefulWidget {
-  const ShopRulesForm(this.saved, {super.key, required this.onSave});
+  const ShopRulesForm(this.saved, {super.key, this.med = false, required this.onSave});
+  final bool med;
 
   /// null = এখনো কিছু বসানো হয়নি, শুরুর মান চলছে
   final Data? saved;
@@ -54,7 +58,8 @@ class ShopRulesForm extends StatefulWidget {
 }
 
 class _ShopRulesFormState extends State<ShopRulesForm> {
-  late bool on = widget.saved?['on'] as bool? ?? true;
+  // ওষুধ শুরুতে বন্ধ, অ্যাডমিন নিজে চালু করবেন
+  late bool on = widget.saved?['on'] as bool? ?? !widget.med;
   late final _limit = TextEditingController(text: '${widget.saved?['limit'] ?? 1000}');
   late final _percent = TextEditingController(text: '${widget.saved?['percent'] ?? 0}');
   bool busy = false;
@@ -79,7 +84,9 @@ class _ShopRulesFormState extends State<ShopRulesForm> {
     });
     try {
       await widget.onSave({'on': on, 'limit': l, 'percent': p});
-      note = on ? t('রাখা হয়েছে ✓ দোকানের অর্ডার চালু আছে', 'Saved ✓ Shop orders are on') : t('রাখা হয়েছে ✓ দোকানের অর্ডার এখন বন্ধ', 'Saved ✓ Shop orders are off now');
+      note = widget.med
+          ? on ? t('রাখা হয়েছে ✓ ওষুধ ডেলিভারি চালু আছে', 'Saved ✓ Medicine delivery is on') : t('রাখা হয়েছে ✓ ওষুধ ডেলিভারি এখন বন্ধ', 'Saved ✓ Medicine delivery is off now')
+          : on ? t('রাখা হয়েছে ✓ দোকানের অর্ডার চালু আছে', 'Saved ✓ Shop orders are on') : t('রাখা হয়েছে ✓ দোকানের অর্ডার এখন বন্ধ', 'Saved ✓ Shop orders are off now');
     } catch (_) {
       note = t('রাখা যায়নি। ইন্টারনেট দেখে আবার চাপুন।', 'Could not save. Check the internet and press again.');
     }
@@ -103,7 +110,7 @@ class _ShopRulesFormState extends State<ShopRulesForm> {
       children: [
         Row(
           children: [
-            Expanded(child: Text(t('দোকান থেকে অর্ডার', 'Orders from shops'), style: cardTitle)),
+            Expanded(child: Text(widget.med ? t('ওষুধ ডেলিভারি', 'Medicine delivery') : t('দোকান থেকে অর্ডার', 'Orders from shops'), style: cardTitle)),
             Text(on ? t('চালু', 'On') : t('বন্ধ', 'Off'), style: TextStyle(fontWeight: FontWeight.w700, color: on ? kAccent : kRed)),
             const SizedBox(width: 8),
             Switch(
@@ -117,14 +124,16 @@ class _ShopRulesFormState extends State<ShopRulesForm> {
           ],
         ),
         Text(
-          t('ডেলিভারি চার্জ = বাইকের ভাড়া। জিনিসের দাম চালক আগে নিজের পকেট থেকে দোকানে দেন, তাই এক অর্ডারে একটা সীমা থাকে। '
+          widget.med ? t('শুধু অনুমোদিত ফার্মেসি ওষুধ দিতে পারে, দাম বসায় ফার্মেসি। দামটা চালক আগে নিজের পকেট থেকে দেন, তাই এক অর্ডারে একটা সীমা থাকে। '
+          'আসল গ্রাহকের জন্য চালুর আগে ওষুধ প্রশাসন অফিসে নিয়ম জেনে নিন।', 'Only approved pharmacies can supply medicine, and they set the price. The driver first pays from their own pocket, so each order has a limit. Check the rules with the drug administration office before opening this to real customers.')
+          : t('ডেলিভারি চার্জ = বাইকের ভাড়া। জিনিসের দাম চালক আগে নিজের পকেট থেকে দোকানে দেন, তাই এক অর্ডারে একটা সীমা থাকে। '
           'দোকানের কমিশন বসে জিনিসের দামের ওপর, দোকান অর্ডার নেওয়ার সময়।', 'Delivery charge = bike fare. The driver first pays the shop from their own pocket, so each order has a limit. The shop commission is taken on the price of the goods when the shop accepts the order.'),
           style: TextStyle(fontSize: 14, height: 1.5, color: kMuted),
         ),
         const SizedBox(height: 16),
         Wrap(spacing: 12, runSpacing: 12, children: [
           _field(_limit, t('এক অর্ডারে সর্বোচ্চ দাম', 'Highest price per order'), prefix: '৳ '),
-          _field(_percent, t('দোকানের কমিশন', 'Shop commission'), suffix: '%'),
+          _field(_percent, widget.med ? t('ফার্মেসির কমিশন', 'Pharmacy commission') : t('দোকানের কমিশন', 'Shop commission'), suffix: '%'),
         ]),
         const SizedBox(height: 14),
         FilledButton(

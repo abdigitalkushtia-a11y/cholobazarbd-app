@@ -9,6 +9,7 @@ import 'app_state.dart';
 import 'booking_screens.dart';
 import 'errand_screens.dart';
 import 'market_screens.dart';
+import 'medicine_screens.dart';
 import 'notices_screen.dart';
 import 'rider_screens.dart';
 import 'services_screens.dart';
@@ -96,6 +97,8 @@ class _CholoBazarBDAppState extends State<CholoBazarBDApp> with WidgetsBindingOb
         return MarketScreen(app);
       case Screen.store:
         return StoreScreen(app);
+      case Screen.medicine:
+        return MedicineScreen(app);
       case Screen.cart:
         return CartScreen(app);
       case Screen.order:

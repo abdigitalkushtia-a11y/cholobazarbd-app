@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin_data.dart';
 import 'admin_errand.dart';
+import 'admin_medicine.dart';
 import 'admin_map.dart';
 import 'admin_rides.dart';
 import 'colors.dart';
@@ -54,6 +55,12 @@ class _RideDetailPageState extends State<RideDetailPage> {
                 lineFailed: line.hasError,
                 onClose: () => closeRide(context, widget.ref, r),
                 billPhoto: () => loadBillPhoto(widget.ref),
+                medicine: MedicineFacts(
+                  // দাম বসলে তালিকা নতুন করে আনা
+                  key: ValueKey(r['pricedAt']),
+                  list: () => loadMedicine(widget.ref),
+                  photo: () => loadPrescription(widget.ref),
+                ),
               ),
             ),
           );
@@ -64,7 +71,7 @@ class _RideDetailPageState extends State<RideDetailPage> {
 }
 
 class RideDetailView extends StatelessWidget {
-  const RideDetailView(this.r, {super.key, this.line, this.lineFailed = false, this.onClose, this.billPhoto, this.tiles = true});
+  const RideDetailView(this.r, {super.key, this.line, this.lineFailed = false, this.onClose, this.billPhoto, this.medicine, this.tiles = true});
   final Data r;
 
   /// আসল পথ। null = এখনো আনা হচ্ছে
@@ -74,6 +81,9 @@ class RideDetailView extends StatelessWidget {
 
   /// বাজারের জিনিসের ছবি আনা
   final Future<Uint8List?> Function()? billPhoto;
+
+  /// ওষুধের অর্ডারে নাম, দাম আর প্রেসক্রিপশন
+  final Widget? medicine;
   final bool tiles;
 
   Marker _dot(LatLng p, Color color, IconData icon) => Marker(
@@ -188,8 +198,8 @@ class RideDetailView extends StatelessWidget {
             _fact(t('প্রাপক', 'Receiver'), '${parcel['toName']}\n${phoneText(parcel['toPhone'])}'),
           ],
           if (order != null) ...[
-            _fact(t('দোকান', 'Shop'), '${order['name']}\n${phoneText(order['phone'])}'),
-            _fact(t('জিনিস', 'Items'), orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])} = ${taka((i['price'] as num? ?? 0) * (i['n'] as num? ?? 0))}').join('\n')),
+            _fact(isMedicine(r) ? t('ফার্মেসি', 'Pharmacy') : t('দোকান', 'Shop'), '${order['name']}\n${phoneText(order['phone'])}'),
+            if (isMedicine(r)) ?medicine else _fact(t('জিনিস', 'Items'), orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])} = ${taka((i['price'] as num? ?? 0) * (i['n'] as num? ?? 0))}').join('\n')),
           ],
           if (errand != null) ...[
             _fact(t('বাজারের লিস্ট', 'Shopping list'), errandItems(r).map((i) {
@@ -206,7 +216,8 @@ class RideDetailView extends StatelessWidget {
           const Divider(height: 24),
           _fact(t('বুকিং', 'Booked'), dayClock(timeOf(r['createdAt']))),
           for (final (key, name) in [
-            ('cookingAt', t('দোকান নিয়েছে', 'Shop accepted')),
+            ('pricedAt', t('দাম জানিয়েছে', 'Price sent')),
+            ('cookingAt', isMedicine(r) ? t('ক্রেতা মেনেছেন', 'Customer agreed') : t('দোকান নিয়েছে', 'Shop accepted')),
             ('readyAt', t('তৈরি হয়েছে', 'Ready')),
             ('acceptedAt', t('চালক নিয়েছেন', 'Driver accepted')),
             ('arrivedAt', t('চালক পৌঁছেছেন', 'Driver arrived')),
@@ -216,7 +227,7 @@ class RideDetailView extends StatelessWidget {
           ])
             if (r[key] != null) _fact(name, clock(timeOf(r[key]))),
           const Divider(height: 24),
-          if (order != null || bought) _fact(t('জিনিসের দাম', 'Goods'), taka(goodsOf(r))),
+          if (goodsOf(r) > 0) _fact(t('জিনিসের দাম', 'Goods'), taka(goodsOf(r))),
           _fact(order != null || errand != null ? t('ডেলিভারি চার্জ', 'Delivery charge') : t('ভাড়া', 'Fare'), taka((r['fare'] as num? ?? 0) - fee)),
           if (errand != null) _fact(t('বাজার করার চার্জ', 'Shopping charge'), taka(fee)),
           if (off > 0) _fact(t('ছাড় (${r['promo']})', 'Discount (${r['promo']})'), '− ${taka(off)}'),

@@ -250,6 +250,8 @@ class _AdminHomeState extends State<AdminHome> {
         ShopRateCard(),
         SizedBox(height: 12),
         ErrandRateCard(),
+        SizedBox(height: 12),
+        ShopRateCard(med: true),
       ],
       8 => const [MoneyPage()],
       9 => const [ComplaintList()],

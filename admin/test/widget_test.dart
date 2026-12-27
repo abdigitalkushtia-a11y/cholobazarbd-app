@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:cholobazarbd_admin/colors.dart';
 import 'package:cholobazarbd_admin/admin_errand.dart';
+import 'package:cholobazarbd_admin/admin_medicine.dart';
 import 'package:cholobazarbd_admin/words.dart';
 import 'package:cholobazarbd_admin/admin_shop_money.dart';
 import 'package:cholobazarbd_admin/admin_complaints.dart';
@@ -388,6 +389,65 @@ void main() {
     expect(sent, {'on': false, 'extra5': 30, 'extra10': 50});
     expect(find.textContaining('এখন বন্ধ'), findsOneWidget);
   });
+
+  for (final en in [false, true]) {
+    testWidgets('ওষুধ: সেটিং শুরুতে বন্ধ, তালিকা, বিবরণ (${en ? 'English, ডার্ক, মোবাইল' : 'বাংলা'})', (tester) async {
+      english.value = en;
+      Look.dark = en;
+      addTearDown(() {
+        english.value = false;
+        Look.dark = false;
+      });
+      tester.view.physicalSize = Size(en ? 360 : 1280, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final r = <String, dynamic>{
+        'status': 'priced', 'riderName': 'Salma', 'riderPhone': '01712345678', 'pickupName': 'Seba Pharmacy', 'dropName': 'Thanapara',
+        'km': 3.2, 'fare': 45, 'shopId': 's', 'med': true, 'pricedAt': Timestamp.now(),
+        'order': {'name': 'Seba Pharmacy', 'phone': '01812345678', 'goods': 152, 'items': <dynamic>[]},
+      };
+      expect((serviceOf(r), isActive(r), goodsOf(r), paidOf(r)), ('medicine', true, 152, 197));
+      final old = Timestamp.fromDate(DateTime.now().subtract(const Duration(hours: 5)));
+      expect(isStuck({...r, 'createdAt': old}, DateTime.now()), isTrue);
+      Map<String, dynamic>? sent;
+      var photos = 0;
+      await tester.pumpWidget(MaterialApp(
+        theme: adminTheme(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(children: [
+              ShopRulesForm(null, med: true, onSave: (d) async => sent = d),
+              RideRow(r, onTap: () {}),
+              RideDetailView(r, line: const [], tiles: false, medicine: MedicineFacts(
+                list: () async => {'rx': true, 'items': [{'name': 'Napa 500', 'qty': '10 pcs', 'price': 12}, {'name': 'Antacid', 'qty': '', 'price': 0}]},
+                photo: () async {
+                  photos++;
+                  return null;
+                },
+              )),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text(en ? 'Medicine order' : 'ওষুধের অর্ডার'), findsOneWidget);
+      expect(find.textContaining('Napa 500, 10 pcs = '), findsOneWidget);
+      expect(find.text(en ? 'Antacid (not available)' : 'Antacid (নেই)'), findsOneWidget);
+      if (en) {
+        for (final w in tester.widgetList<Text>(find.byType(Text))) {
+          expect(RegExp('[ঀ-৲৴-৿]').hasMatch(w.data ?? ''), isFalse, reason: w.data);
+        }
+      }
+      await tester.tap(find.text(en ? 'See the prescription' : 'প্রেসক্রিপশন দেখুন'));
+      await tester.pumpAndSettle();
+      expect(photos, 1);
+      await tester.tap(find.text(en ? 'Save' : 'রাখুন'));
+      await tester.pump();
+      expect(sent, {'on': false, 'limit': 1000, 'percent': 0});
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('দোকানের সেটিং আর হিসাব', (tester) async {
     Map<String, dynamic>? sent;

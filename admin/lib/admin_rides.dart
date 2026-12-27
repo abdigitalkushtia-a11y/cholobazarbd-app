@@ -271,6 +271,7 @@ class _RideListState extends State<RideList> {
                 ('parcel', t('পার্সেল', 'Parcel')),
                 ('shop', t('দোকান', 'Shop')),
                 ('errand', t('বাজার', 'Bazar')),
+                ('medicine', t('ওষুধ', 'Medicine')),
               ])
                 ChoiceChip(
                   label: Text(name),
@@ -372,6 +373,7 @@ class OrderSumsBar extends StatelessWidget {
 /// রাইডের অবস্থা বাংলায়
 (String, Color) rideStatus(Map<String, dynamic> r) => switch (r['status']) {
   'placed' => (t('দোকানের উত্তরের অপেক্ষা', 'Waiting for the shop'), kAccent),
+  'priced' => (t('ক্রেতার উত্তরের অপেক্ষায়', 'Waiting for the customer'), kAccent),
   'cooking' => (t('দোকানে তৈরি হচ্ছে', 'Shop is getting it ready'), kAccent),
   'searching' => (t('চালক খোঁজা হচ্ছে', 'Looking for a driver'), kAccent),
   'accepted' when r['errand'] != null => (t('চালক বাজারে যাচ্ছেন', 'Driver going to the market'), kAccent),
@@ -453,7 +455,10 @@ class RideRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kAccent)),
-                  if (order != null)
+                  if (isMedicine(r))
+                    Text(t('ওষুধের অর্ডার', 'Medicine order'),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kAccent))
+                  else if (order != null)
                     Text(t('দোকান: ${orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])}').join(', ')}', 'Shop: ${orderItems(r).map((i) => '${i['name']} × ${bn(i['n'])}').join(', ')}'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

@@ -23,6 +23,7 @@ enum Screen {
   parcel,
   market,
   store,
+  medicine,
   cart,
   order,
   errand,
@@ -174,6 +175,7 @@ class AppState extends ChangeNotifier {
           shopItems = l;
           notifyListeners();
         }, onError: fail);
+        if (s!.kind == 'pharmacy' && medicineRules == null) _loadMedicineRules();
         _orderSub ??= rides.shopOrders(uid).listen(_ordersChanged, onError: fail);
       }
       keepAwake(s?.status == ShopStatus.approved && s!.open);
@@ -474,6 +476,8 @@ class AppState extends ChangeNotifier {
     rating = 0;
     ridePin = '';
     driverStars = null;
+    medList = null;
+    _medListOf = '';
     _loadPin(r.id);
     _rideSub = rides.watch(r.id).listen(_rideChanged, onError: (_) {});
     _rideChanged(r);
@@ -532,9 +536,10 @@ class AppState extends ChangeNotifier {
     ride = r;
     _finder?.update(r);
     final order = r.order != null, errand = r.errand != null;
+    loadMedList();
     final Screen to;
     switch (r.status) {
-      case RideStatus.placed || RideStatus.cooking:
+      case RideStatus.placed || RideStatus.priced || RideStatus.cooking:
         to = Screen.order;
       case RideStatus.searching when order:
         to = Screen.order;
@@ -553,6 +558,7 @@ class AppState extends ChangeNotifier {
         _homeNote = switch (r.cancelledBy) {
           'noShow' when order => S.orderNotReady,
           'noShow' when errand => S.listNotBought,
+          'shop' when r.order?.med == true => S.medRefused(r.cancelWhy),
           'shop' => S.orderRefused,
           'returned' => S.orderReturned,
           'noShow' => S.noShowForRider,
@@ -594,7 +600,7 @@ class AppState extends ChangeNotifier {
   Future<String?> searchAgain() async => _finder?.again();
 
   // ---------- দোকান থেকে কেনা ----------
-  /// 'food' বা 'grocery'
+  /// 'food', 'grocery' বা 'pharmacy'
   String marketKind = 'food';
 
   /// null = এখনো আসেনি
@@ -644,6 +650,7 @@ class AppState extends ChangeNotifier {
   void watchMarket() {
     _marketSub?.cancel();
     marketFailed = false;
+    if (marketKind == 'pharmacy') _loadMedicineRules();
     _marketSub = shops.list(marketKind).listen((l) {
       market = [for (final s in l) if (s.id != profile?.uid) s];
       // খোলা দোকানটা এর মধ্যে বন্ধ হলে সেটাও দেখা যায়
@@ -657,6 +664,7 @@ class AppState extends ChangeNotifier {
   }
 
   void openStore(Shop s) {
+    if (s.kind == 'pharmacy') return openMedicine(s);
     store = s;
     storeItems = null;
     watchStore();
@@ -751,13 +759,14 @@ class AppState extends ChangeNotifier {
       orderProblem = S.shopTooFar;
     } else {
       try {
-        final rules = await rides.shopRules(), rates = await rides.rates();
+        final med = store!.kind == 'pharmacy';
+        final rules = await (med ? rides.medicineRules() : rides.shopRules()), rates = await rides.rates();
         final r = await geo.route(a.point, b.point);
         if (no != _orderQuoteNo) return;
         shopRules = rules;
         orderRoute = r;
         orderQuote = rates.quote(r);
-        if (!rules.on) orderProblem = S.ordersOff;
+        if (!rules.on) orderProblem = med ? S.medicineOff : S.ordersOff;
       } catch (_) {
         if (no != _orderQuoteNo) return;
         orderProblem = S.routeFailed;
@@ -772,13 +781,15 @@ class AppState extends ChangeNotifier {
     final s = store;
     if (s == null) return null;
     if (!s.openAt(DateTime.now())) return S.shopNowClosed;
-    if (cartTotal > shopRules.limit) return S.overLimit(shopRules.limit);
+    if (s.kind != 'pharmacy' && cartTotal > shopRules.limit) return S.overLimit(shopRules.limit);
     return orderProblem;
   }
 
   Future<void> placeOrder() async {
     final p = profile, s = store, b = deliverTo, r = orderRoute, q = orderQuote;
-    if (booking || p == null || s == null || b == null || r == null || q == null || !cartHere || orderStop != null) return;
+    if (booking || p == null || s == null || b == null || r == null || q == null || orderStop != null) return;
+    final med = s.kind == 'pharmacy';
+    if (med ? !medReady : !cartHere) return;
     booking = true;
     bookError = null;
     notifyListeners();
@@ -796,15 +807,18 @@ class AppState extends ChangeNotifier {
         b,
         r,
         q,
-        order: ShopOrder(shopId: s.id, name: s.name, phone: s.phone, items: [...cart.values], goods: cartTotal),
+        order: med
+            ? ShopOrder(shopId: s.id, name: s.name, phone: s.phone, items: const [], goods: 0, med: true)
+            : ShopOrder(shopId: s.id, name: s.name, phone: s.phone, items: [...cart.values], goods: cartTotal),
+        medicine: med ? MedicineAsk(items: medItems, photo: medPhoto) : null,
       );
-      cart.clear();
+      med ? _clearMedicine() : cart.clear();
       pay = 'cash';
       rides.live ? _showRide(booked) : _demoOrder(booked);
     } on FareChanged {
       // দোকান এর মধ্যে বন্ধ, বা চার্জ, সীমা বদলেছে
       await quoteOrder();
-      bookError = S.orderDenied;
+      bookError = med ? S.medDenied : S.orderDenied;
     } catch (_) {
       bookError = S.bookFailed;
     } finally {
@@ -817,7 +831,31 @@ class AppState extends ChangeNotifier {
   void _demoOrder(BookedRide r) {
     rating = 0;
     ride = r;
+    medList = null;
+    _medListOf = '';
     go(Screen.order);
+    loadMedList();
+    r.order!.med ? _demoPrice(r) : _demoSteps(r);
+  }
+
+  /// ফার্মেসি দাম জানাল, এরপর ক্রেতার উত্তরের অপেক্ষা
+  void _demoPrice(BookedRide r) {
+    _timer = Timer(const Duration(seconds: 4), () async {
+      if (ride?.id != r.id || screen != Screen.order) return;
+      final asked = (await rides.medicineList(r.id)).items;
+      medList = MedicineList(
+        rx: medList?.rx ?? false,
+        items: [
+          for (final i in asked.isEmpty ? [MedicineItem(S.medItemHint, S.medQtyHint)] : asked)
+            MedicineItem(i.name, i.qty, 40),
+        ],
+      );
+      ride = ride!.copyWith(status: RideStatus.priced, order: r.order!.priced(medList!.goods));
+      notifyListeners();
+    });
+  }
+
+  void _demoSteps(BookedRide r) {
     final steps = [RideStatus.cooking, RideStatus.searching, RideStatus.accepted, RideStatus.riding, RideStatus.done];
     _timer = Timer.periodic(const Duration(seconds: 4), (t) {
       if (ride?.id != r.id || screen != Screen.order) return t.cancel();
@@ -825,6 +863,115 @@ class AppState extends ChangeNotifier {
       ride = ride!.copyWith(status: next);
       next == RideStatus.done ? go(Screen.done) : notifyListeners();
     });
+  }
+
+  // ---------- ওষুধ ----------
+  /// null = এখনো জানা যায়নি
+  ShopRules? medicineRules;
+
+  /// ওষুধের নাম আর কয়টা, যেমন লেখা হয়েছে
+  List<(String, String)> medRows = [('', '')];
+  Uint8List? medPhoto;
+  List<MedicineItem> get medItems => [
+    for (final (name, qty) in medRows)
+      if (name.trim().isNotEmpty) MedicineItem(name.trim(), qty.trim()),
+  ];
+  bool get medReady => medPhoto != null || medItems.isNotEmpty;
+
+  /// চলতি অর্ডারের ওষুধ, দাম বসলে দামসহ
+  MedicineList? medList;
+  bool medListFailed = false, confirming = false;
+  String _medListOf = '';
+
+  void _loadMedicineRules() {
+    rides.medicineRules().then((r) {
+      medicineRules = r;
+      notifyListeners();
+    }, onError: (Object _) {
+      marketFailed = true;
+      notifyListeners();
+    });
+  }
+
+  void openMedicine(Shop s) {
+    store = s;
+    bookError = null;
+    go(Screen.medicine);
+    quoteOrder();
+    // ক্যামেরা খুললে Android অ্যাপ বন্ধ করে দিতে পারে, তাই তোলা ছবিটা ফিরিয়ে আনা
+    if (medPhoto == null) {
+      picker.restore(const ['rx']).then((found) {
+        medPhoto ??= found['rx'];
+        notifyListeners();
+      }, onError: (Object _) {});
+    }
+  }
+
+  /// ছবি নেওয়া। না হলে বার্তা ফেরত দেয়।
+  Future<String?> pickRx({required bool camera}) async {
+    try {
+      final bytes = await picker.pick('rx', camera: camera);
+      if (bytes == null) return null;
+      if (bytes.length > maxPhotoBytes) return S.photoTooBig;
+      medPhoto = bytes;
+      notifyListeners();
+      return null;
+    } catch (_) {
+      return S.photoFailed;
+    }
+  }
+
+  void removeRx() {
+    medPhoto = null;
+    picker.forget('rx');
+    notifyListeners();
+  }
+
+  void _clearMedicine() {
+    medRows = [('', '')];
+    medPhoto = null;
+    picker.forget('rx');
+  }
+
+  /// ওষুধের তালিকা আনা: অর্ডার খুললে একবার, আর ফার্মেসি দাম বসালে আরেকবার
+  Future<void> loadMedList({bool again = false}) async {
+    final r = ride;
+    if (r?.order?.med != true) return;
+    final key = '${r!.id}${r.status == RideStatus.placed ? '' : '+'}';
+    if (key == _medListOf && !again) return;
+    _medListOf = key;
+    medListFailed = false;
+    if (again) notifyListeners();
+    try {
+      final l = await rides.medicineList(r.id);
+      if (_medListOf != key) return;
+      medList = l;
+    } catch (_) {
+      if (_medListOf != key) return;
+      medListFailed = true;
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  /// ক্রেতা দাম মেনে নিলেন। না হলে বার্তা ফেরত দেয়।
+  Future<String?> confirmMedicine() async {
+    final r = ride;
+    if (r == null || confirming) return null;
+    if (!rides.live) {
+      _demoSteps(r);
+      return null;
+    }
+    confirming = true;
+    notifyListeners();
+    try {
+      await rides.confirmMedicine(r.id);
+      return null;
+    } catch (_) {
+      return S.medConfirmFailed;
+    } finally {
+      confirming = false;
+      notifyListeners();
+    }
   }
 
   // ---------- লিস্ট দিয়ে বাজার ----------
@@ -1087,7 +1234,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     // কার্ট খোলার পর জায়গা জানা গেলে তখন চার্জ হিসাব
     if (screen == Screen.errandSend && !errandQuoting && errandQuote == null && deliverTo != null) quoteErrand();
-    if (screen == Screen.cart && !orderQuoting && orderQuote == null && deliverTo != null) quoteOrder();
+    if ((screen == Screen.cart || screen == Screen.medicine) && !orderQuoting && orderQuote == null && deliverTo != null) quoteOrder();
   }
 
   /// লোকেশনের বার্তায় চাপলে: আটকানো থাকলে সেটিং খোলে, নইলে আবার চেষ্টা
@@ -1128,6 +1275,7 @@ class AppState extends ChangeNotifier {
     if (_deliverPicking) {
       _deliverPicking = false;
       _deliverTo = p;
+      if (store?.kind == 'pharmacy') return openMedicine(store!);
       return openCart();
     }
     if (errandPick case final market?) {
@@ -1258,7 +1406,7 @@ class AppState extends ChangeNotifier {
     }
     if (_deliverPicking) {
       _deliverPicking = false;
-      return go(Screen.cart);
+      return go(store?.kind == 'pharmacy' ? Screen.medicine : Screen.cart);
     }
     if (errandPick != null && screen == Screen.destination) {
       errandPick = null;
@@ -1266,7 +1414,7 @@ class AppState extends ChangeNotifier {
     }
     go(switch (screen) {
       Screen.market || Screen.orders => Screen.services,
-      Screen.store => Screen.market,
+      Screen.store || Screen.medicine => Screen.market,
       Screen.errand => Screen.market,
       Screen.errandSend => Screen.errand,
       Screen.cart => Screen.store,
@@ -1288,6 +1436,10 @@ class AppState extends ChangeNotifier {
     _endTrip();
     _clearParcel();
     _clearErrand();
+    medRows = [('', '')];
+    medPhoto = null;
+    medList = null;
+    _medListOf = '';
     ride = null;
     pickup = null;
     drop = null;

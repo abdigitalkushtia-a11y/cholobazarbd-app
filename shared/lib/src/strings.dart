@@ -451,6 +451,83 @@ class S {
   static String get shopWord => _t('দোকান', 'Shop');
   static String get itemsWord => _t('জিনিস', 'Items');
 
+  // ---------- ওষুধ ----------
+  static String get pharmacies => _t('ফার্মেসি', 'Pharmacies');
+  static String get noPharmacies => _t('কাছে এখনো কোনো ফার্মেসি নেই', 'No pharmacies nearby yet');
+  static String get searchPharmacy => _t('ফার্মেসি খুঁজুন', 'Search pharmacies');
+  static String get medicineOff => _t('ওষুধ ডেলিভারি শিগগির চালু হবে', 'Medicine delivery is coming soon');
+  static String get rxTitle => _t('প্রেসক্রিপশনের ছবি', 'Prescription photo');
+  static String get rxAdd => _t('ছবি তুলুন বা বাছুন', 'Take or choose a photo');
+  static String get rxChange => _t('ছবি বদলান', 'Change the photo');
+  static String get rxRemove => _t('ছবি সরান', 'Remove the photo');
+  static String get rxPrivate =>
+      _t('ছবি দেখবে শুধু এই ফার্মেসি আর অ্যাডমিন, চালক না', 'Only this pharmacy and the admin see it, not the driver');
+  static String get rxSee => _t('প্রেসক্রিপশন দেখুন', 'See the prescription');
+  static String get medNames => _t('ওষুধের নাম', 'Medicine names');
+  static String get medNamesHint => _t('ছবি দিলে নাম না লিখলেও চলবে', 'You can skip the names if you add a photo');
+  static String get medItem => _t('ওষুধ', 'Medicine');
+  static String get medItemHint => _t('নাপা ৫০০', 'Napa 500');
+  static String get medAnother => _t('আরেকটা ওষুধ', 'Another medicine');
+  static String get medPriceBox => _t('দাম কত', 'Price');
+  static String get medQtyHint => _t('১০টা', '10 pcs');
+  static String get medNeedsRx =>
+      _t('অ্যান্টিবায়োটিকের মতো ওষুধে প্রেসক্রিপশন লাগবেই', 'Medicines such as antibiotics need a prescription');
+  static String get medEmpty => _t('প্রেসক্রিপশনের ছবি দিন বা ওষুধের নাম লিখুন', 'Add a prescription photo or write the medicine names');
+  static String get medPriceLater => _t('ওষুধের দাম ফার্মেসি জানাবে', 'The pharmacy will tell you the price');
+  static String get medSend => _t('ফার্মেসিতে পাঠান', 'Send to the pharmacy');
+  static String get medDenied => _t(
+    'ফার্মেসি এর মধ্যে বন্ধ হয়েছে বা চার্জ বদলেছে। দেখে আবার চাপুন।',
+    'The pharmacy has closed or the charge has changed. Check and try again.',
+  );
+  static String get medPrice => _t('ওষুধের দাম', 'Medicines');
+  static String get medWaiting => _t('ফার্মেসি দেখছে', 'The pharmacy is checking');
+  static String get medWaitingHint => _t('দাম জানালে এখানেই দেখবেন', 'You will see the price here');
+  static String get medPriced => _t('ফার্মেসি দাম জানিয়েছে', 'The pharmacy sent the price');
+  static String get medPriceFinal => _t('এই দামই চূড়ান্ত, পরে আর বাড়বে না', 'This price is final and will not go up');
+  static String get medConfirm => _t('ঠিক আছে, পাঠান', 'OK, send it');
+  static String get medConfirmFailed => _t('পাঠানো যায়নি। ইন্টারনেট দেখে আবার চাপুন।', "Couldn't send. Check the internet and try again.");
+  static String get medPacking => _t('ফার্মেসি প্যাকেট তৈরি করছে', 'The pharmacy is packing it');
+  static String get stepMedPrice => _t('দাম নিশ্চিত হয়েছে', 'Price confirmed');
+  static String get stepMedPacked => _t('প্যাকেট তৈরি', 'Packed');
+  static String get medNone => _t('নেই', 'Not available');
+  static String get medListFailed => _t('ওষুধের তালিকা আনা যায়নি', "Couldn't load the medicine list");
+  static String get callPharmacy => _t('ফার্মেসিতে কল', 'Call the pharmacy');
+  static String medRefused(String why) => switch (why) {
+    'needRx' => _t('এই ওষুধে প্রেসক্রিপশন লাগবে, তাই ফার্মেসি অর্ডারটা নেয়নি', "This needs a prescription, so the pharmacy didn't take the order"),
+    'unclear' => _t('প্রেসক্রিপশনের ছবি পড়া যায়নি। পরিষ্কার ছবি দিয়ে আবার পাঠান।', "The prescription photo couldn't be read. Send a clear one again."),
+    '' => _t('ফার্মেসি অর্ডারটা নিতে পারেনি', "The pharmacy couldn't take the order"),
+    _ => _t('ফার্মেসিতে ওষুধগুলো নেই', "The pharmacy doesn't have these medicines"),
+  };
+
+  // ফার্মেসির দিক
+  static String get medNewOrder => _t('নতুন ওষুধের অর্ডার', 'New medicine order');
+  static String get medSetPrices => _t('প্রতিটার দাম লিখুন, না থাকলে "নেই" চাপুন', 'Enter each price, or press "Not available"');
+  static String get medAddRow => _t('প্রেসক্রিপশন দেখে যোগ করুন', 'Add from the prescription');
+  static String get medSendPrice => _t('দাম পাঠান', 'Send the price');
+  static String get medPriceMissing =>
+      _t('প্রতিটা ওষুধের নাম আর দাম লিখুন, না থাকলে "নেই" চাপুন', 'Fill in every name and price, or press "Not available"');
+  static String get medAllNone => _t('অন্তত একটা ওষুধের দাম দিন, নইলে "দেওয়া যাবে না" চাপুন', 'Price at least one medicine, or press "Can\'t supply"');
+  static String get medCannot => _t('দেওয়া যাবে না', "Can't supply");
+  static String get medWhy => _t('কেন দেওয়া যাবে না?', "Why can't you supply it?");
+  static String medReason(String why) => switch (why) {
+    'needRx' => _t('প্রেসক্রিপশন লাগবে', 'Needs a prescription'),
+    'unclear' => _t('ছবি পড়া যাচ্ছে না', "Can't read the photo"),
+    _ => _t('ওষুধ নেই', 'Not in stock'),
+  };
+  static String get medBuyerWait => _t('ক্রেতার উত্তরের অপেক্ষা', 'Waiting for the customer');
+  static String get medPack => _t('প্যাকেট তৈরি করুন', 'Pack the order');
+  static String get medSealNote => _t('প্যাকেট সিল করে চালককে দিন', 'Seal the packet before giving it to the driver');
+
+  // চালকের দিক
+  static String get medPacket => _t('ওষুধের প্যাকেট', 'Medicine packet');
+  static String get payPharmacy => _t('ফার্মেসিকে দেবেন', 'Pay the pharmacy');
+  static String get goingToPharmacy => _t('ফার্মেসিতে যাচ্ছেন', 'Going to the pharmacy');
+  static String get takePacket => _t('ফার্মেসি থেকে প্যাকেট নিন', 'Take the packet from the pharmacy');
+  static String get reachedPharmacy => _t('ফার্মেসিতে পৌঁছেছি', 'I reached the pharmacy');
+  static String get gotPacket => _t('টাকা দিয়ে প্যাকেট নিয়েছি', 'Paid and got the packet');
+  static String get packetGiven => _t('প্যাকেট দিয়েছি', 'Handed over the packet');
+  static String get medPacketNote => _t('সিল করা প্যাকেট, খুলবেন না', 'Sealed packet, do not open it');
+
   // ---------- লিস্ট দিয়ে বাজার ----------
   static String get listBazar => _t('লিস্ট দিয়ে বাজার', 'Bazar by list');
   static String get listBazarSub => _t('যা লাগবে লিখুন, চালক কিনে এনে দেবেন', 'Write what you need and a driver will buy it');
@@ -780,8 +857,8 @@ class S {
   static String get shopClosedNow => _t('দোকান বন্ধ', 'Shop is closed');
   static String get noShopOrders => _t('এখনো কোনো অর্ডার নেই', 'No orders yet');
   static String get shopOrdersSoon => _t(
-    'ওষুধের অর্ডার নেওয়া শিগগির চালু হবে। এখন পণ্য আর দাম বসিয়ে রাখুন।',
-    'Medicine orders are coming soon. For now, add your products and prices.',
+    'ওষুধের অর্ডার নেওয়া শিগগির চালু হবে।',
+    'Medicine orders are coming soon.',
   );
   static String get myItems => _t('আমার পণ্য', 'My products');
   static String get noItems => _t('এখনো কোনো পণ্য নেই', 'No products yet');

@@ -11,6 +11,7 @@ import 'auth.dart';
 import 'complaint.dart';
 import 'errand.dart';
 import 'geo.dart';
+import 'medicine.dart';
 import 'money.dart';
 import 'orders.dart';
 import 'parcel.dart';
@@ -40,13 +41,14 @@ class FareQuote {
 }
 
 /// রাইডের অবস্থা (firestore.rules-এও একই নাম)।
-/// placed (দোকানের উত্তরের অপেক্ষা) আর cooking (দোকান তৈরি করছে) শুধু দোকানের অর্ডারে।
-enum RideStatus { placed, cooking, searching, accepted, arrived, riding, done, cancelled }
+/// placed (দোকানের উত্তরের অপেক্ষা) আর cooking (দোকান তৈরি করছে) শুধু দোকানের অর্ডারে,
+/// আর priced (ফার্মেসি দাম জানিয়েছে, ক্রেতার উত্তরের অপেক্ষা) শুধু ওষুধের অর্ডারে।
+enum RideStatus { placed, priced, cooking, searching, accepted, arrived, riding, done, cancelled }
 
 /// শেষ হওয়া রাইডের মাস, যেমন 2026-12
 String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
-const activeRideStatuses = ['placed', 'cooking', 'searching', 'accepted', 'arrived', 'riding'];
+const activeRideStatuses = ['placed', 'priced', 'cooking', 'searching', 'accepted', 'arrived', 'riding'];
 
 /// জমা দেওয়া একটা রাইড
 class BookedRide {
@@ -68,6 +70,7 @@ class BookedRide {
     this.offerTo = '',
     this.tried = const [],
     this.cancelledBy = '',
+    this.cancelWhy = '',
     this.createdAt,
     this.offerAt,
     this.arrivedAt,
@@ -99,6 +102,9 @@ class BookedRide {
 
   /// 'rider', 'noShow' (যাত্রী আসেননি), 'admin', 'shop' (দোকান বাদ দিয়েছে) বা 'returned' (ক্রেতাকে পাওয়া যায়নি, জিনিস দোকানে ফেরত)
   final String cancelledBy;
+
+  /// ফার্মেসি কেন দিতে পারেনি ([medicineReasons]), না বললে খালি
+  final String cancelWhy;
   final DateTime? createdAt, offerAt, arrivedAt, endedAt;
 
   /// চালক যে তারা পেয়েছেন, আর যাত্রী যে তারা পেয়েছেন
@@ -133,7 +139,7 @@ class BookedRide {
   /// লিস্টের বাজার বাতিল করা যায় চালক বাজারে পৌঁছানোর আগে পর্যন্ত, তারপর তিনি নিজের টাকায় কেনা শুরু করেন
   bool get buyerCanCancel => switch (status) {
     RideStatus.searching || RideStatus.accepted when errand != null => true,
-    RideStatus.placed => true,
+    RideStatus.placed || RideStatus.priced => true,
     RideStatus.cooking || RideStatus.searching =>
       createdAt != null && DateTime.now().difference(createdAt!) > orderPatience,
     _ => false,
@@ -166,6 +172,7 @@ class BookedRide {
       offerTo: text('offerTo'),
       tried: [for (final t in (d['tried'] as List? ?? const [])) '$t'],
       cancelledBy: text('cancelledBy'),
+      cancelWhy: text('cancelWhy'),
       createdAt: time('createdAt'),
       offerAt: time('offerAt'),
       arrivedAt: time('arrivedAt'),
@@ -197,6 +204,8 @@ class BookedRide {
     int? discount,
     int? commission,
     Errand? errand,
+    ShopOrder? order,
+    String? cancelWhy,
   }) => BookedRide(
     id: id,
     pickup: pickup,
@@ -215,7 +224,8 @@ class BookedRide {
     discount: discount ?? this.discount,
     commission: commission ?? this.commission,
     parcel: parcel,
-    order: order,
+    order: order ?? this.order,
+    cancelWhy: cancelWhy ?? this.cancelWhy,
     errand: errand ?? this.errand,
     status: status ?? this.status,
     driverId: driverId ?? this.driverId,
@@ -303,7 +313,23 @@ abstract class RideStore {
     Parcel? parcel,
     ShopOrder? order,
     Errand? errand,
+    MedicineAsk? medicine,
   });
+
+  // ---------- ওষুধ ----------
+  Future<ShopRules> medicineRules();
+
+  /// ওষুধের নাম আর ফার্মেসির বসানো দাম
+  Future<MedicineList> medicineList(String id);
+
+  /// প্রেসক্রিপশনের ছবি, না থাকলে null
+  Future<Uint8List?> prescription(String id);
+
+  /// ফার্মেসি দাম জানাল
+  Future<void> priceMedicine(String id, List<MedicineItem> items);
+
+  /// ক্রেতা দাম মেনে নিলেন
+  Future<void> confirmMedicine(String id);
 
   /// লিস্ট দিয়ে বাজার চালু কি না, সীমা আর চার্জ
   Future<ErrandRules> errandRules();
@@ -324,7 +350,8 @@ abstract class RideStore {
   Future<void> shopReady(String id);
 
   /// দোকান বাদ দিল। [returned] = চালক ক্রেতাকে না পেয়ে জিনিস ফেরত দিয়েছেন
-  Future<void> shopCancel(String id, {bool returned = false});
+  /// [why] = ওষুধ না দেওয়ার কারণ
+  Future<void> shopCancel(String id, {bool returned = false, String? why});
 
   /// এই দোকানের এক মাসের শেষ হওয়া অর্ডার, [month] যেমন 2026-12
   Stream<List<BookedRide>> shopSales(String uid, String month);
@@ -439,6 +466,7 @@ class FirebaseRideStore implements RideStore {
     Parcel? parcel,
     ShopOrder? order,
     Errand? errand,
+    MedicineAsk? medicine,
   }) async {
     final off = promo?.discount(quote.total) ?? 0;
     final ref = _db.collection('rides').doc();
@@ -466,7 +494,17 @@ class FirebaseRideStore implements RideStore {
           if (order != null) 'shopId': order.shopId,
           if (order != null) 'order': order.toMap(),
           if (errand != null) 'errand': errand.toMap(),
+          if (medicine != null) 'med': true,
         });
+        if (medicine != null) {
+          tx.set(_medicine(ref.id, 'list'), {
+            'items': [for (final i in medicine.items) i.toMap()],
+            'rx': medicine.photo != null,
+          });
+          if (medicine.photo case final photo?) {
+            tx.set(_medicine(ref.id, 'rx'), {'data': Blob(photo), 'at': FieldValue.serverTimestamp()});
+          }
+        }
         if (off > 0) {
           tx.set(_db.doc('promoUses/${rider.uid}_${promo!.code}'), {
             'uid': rider.uid,
@@ -476,7 +514,8 @@ class FirebaseRideStore implements RideStore {
           });
         }
         tx.set(_pinDoc(ref.id), {'pin': _newPin()});
-      }, timeout: _wait);
+        // প্রেসক্রিপশনের ছবি ধীর নেটে যেতে বেশি সময় লাগে
+      }, timeout: medicine?.photo == null ? _wait : const Duration(seconds: 60));
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') throw FareChanged();
       rethrow;
@@ -500,6 +539,41 @@ class FirebaseRideStore implements RideStore {
       createdAt: DateTime.now(),
     );
   }
+
+  DocumentReference<Map<String, dynamic>> _medicine(String id, String part) => _db.doc('rides/$id/medicine/$part');
+
+  @override
+  Future<ShopRules> medicineRules() async =>
+      medicineRulesFrom((await _db.doc('settings/medicine').get(_server).timeout(_wait)).data());
+
+  @override
+  Future<MedicineList> medicineList(String id) async =>
+      MedicineList.from((await _medicine(id, 'list').get(_server).timeout(_wait)).data());
+
+  @override
+  Future<Uint8List?> prescription(String id) async =>
+      ((await _medicine(id, 'rx').get().timeout(const Duration(seconds: 40))).data()?['data'] as Blob?)?.bytes;
+
+  @override
+  Future<void> priceMedicine(String id, List<MedicineItem> items) async {
+    final goods = items.fold(0, (a, i) => a + (i.price ?? 0)), cut = (await medicineRules()).cut(goods);
+    await _db.runTransaction((tx) async {
+      tx.update(_db.doc('rides/$id'), {
+        'status': 'priced',
+        'pricedAt': FieldValue.serverTimestamp(),
+        'order.goods': goods,
+        'shopCut': cut,
+      });
+      tx.update(_medicine(id, 'list'), {
+        'items': [for (final i in items) i.toMap()],
+        'priced': true,
+      });
+    }, timeout: _wait);
+  }
+
+  @override
+  Future<void> confirmMedicine(String id) =>
+      _set(id, {'status': 'cooking', 'cookingAt': FieldValue.serverTimestamp()});
 
   @override
   Future<ErrandRules> errandRules() async =>
@@ -550,7 +624,8 @@ class FirebaseRideStore implements RideStore {
   Future<void> shopReady(String id) => _set(id, {'status': 'searching', 'readyAt': FieldValue.serverTimestamp()});
 
   @override
-  Future<void> shopCancel(String id, {bool returned = false}) => _set(id, {
+  Future<void> shopCancel(String id, {bool returned = false, String? why}) => _set(id, {
+    'cancelWhy': ?why,
     'status': 'cancelled',
     'cancelledAt': FieldValue.serverTimestamp(),
     'cancelledBy': returned ? 'returned' : 'shop',
@@ -653,6 +728,31 @@ class DemoRideStore implements RideStore {
   ParcelRules parcels = const ParcelRules();
   List<BookedRide> past = const [];
 
+  // ওষুধ
+  ShopRules medicines = const ShopRules();
+  MedicineList asked = const MedicineList();
+  Uint8List? rxPhoto;
+  String? refusedWhy;
+
+  @override
+  Future<ShopRules> medicineRules() async => medicines;
+
+  @override
+  Future<MedicineList> medicineList(String id) async => asked;
+
+  @override
+  Future<Uint8List?> prescription(String id) async => rxPhoto;
+
+  @override
+  Future<void> priceMedicine(String id, List<MedicineItem> items) async {
+    asked = MedicineList(items: items, rx: asked.rx);
+    BookedRide next(BookedRide r) => r.copyWith(status: RideStatus.priced, order: r.order!.priced(asked.goods));
+    orders.any((r) => r.id == id) ? _move(id, next) : change(next(current!));
+  }
+
+  @override
+  Future<void> confirmMedicine(String id) async => change(current!.copyWith(status: RideStatus.cooking));
+
   ErrandRules errands = const ErrandRules();
   Uint8List? photo;
 
@@ -691,8 +791,10 @@ class DemoRideStore implements RideStore {
   Future<void> shopReady(String id) async => _move(id, (r) => r.copyWith(status: RideStatus.searching));
 
   @override
-  Future<void> shopCancel(String id, {bool returned = false}) async =>
-      putOrders([for (final r in orders) if (r.id != id) r]);
+  Future<void> shopCancel(String id, {bool returned = false, String? why}) async {
+    refusedWhy = why;
+    putOrders([for (final r in orders) if (r.id != id) r]);
+  }
 
   @override
   Future<ParcelRules> parcelRules() async => parcels;
@@ -738,8 +840,13 @@ class DemoRideStore implements RideStore {
     Parcel? parcel,
     ShopOrder? order,
     Errand? errand,
-  }) async =>
-      current = BookedRide(
+    MedicineAsk? medicine,
+  }) async {
+    if (medicine != null) {
+      asked = MedicineList(items: medicine.items, rx: medicine.photo != null);
+      rxPhoto = medicine.photo;
+    }
+    return current = BookedRide(
         errand: errand,
         parcel: parcel,
         order: order,
@@ -757,6 +864,7 @@ class DemoRideStore implements RideStore {
         riderName: rider.name,
         riderPhone: rider.phone,
       );
+  }
 
   @override
   Future<void> cancel(String id) async {

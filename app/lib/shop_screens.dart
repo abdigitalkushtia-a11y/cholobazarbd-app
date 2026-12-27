@@ -22,6 +22,29 @@ InputDecoration _box(String label, {String? hint, String? error, Color? fill}) =
   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
 );
 
+/// true = ক্যামেরা, false = গ্যালারি, null = কোনোটাই না
+Future<bool?> askCamera(BuildContext context) => showModalBottomSheet<bool>(
+  context: context,
+  backgroundColor: kCard,
+  builder: (ctx) => SafeArea(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (icon, label, value) in [
+          (Icons.photo_camera_rounded, S.fromCamera, true),
+          (Icons.photo_library_rounded, S.fromGallery, false),
+        ])
+          ListTile(
+            minTileHeight: 60,
+            leading: Icon(icon, color: kAccent),
+            title: Text(label, style: TextStyle(fontSize: 16, color: kInk)),
+            onTap: () => Navigator.pop(ctx, value),
+          ),
+      ],
+    ),
+  ),
+);
+
 /// একটা বাছাই: আইকন, নাম, ছোট ব্যাখ্যা
 class _Choice extends StatelessWidget {
   const _Choice(this.icon, this.title, this.sub, {required this.on, required this.onTap});
@@ -328,27 +351,7 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
   }
 
   Future<void> _photo(String doc) async {
-    final camera = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: kCard,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (icon, label, value) in [
-              (Icons.photo_camera_rounded, S.fromCamera, true),
-              (Icons.photo_library_rounded, S.fromGallery, false),
-            ])
-              ListTile(
-                minTileHeight: 60,
-                leading: Icon(icon, color: kAccent),
-                title: Text(label, style: TextStyle(fontSize: 16, color: kInk)),
-                onTap: () => Navigator.pop(ctx, value),
-              ),
-          ],
-        ),
-      ),
-    );
+    final camera = await askCamera(context);
     if (camera == null) return;
     String? problem;
     try {
@@ -566,14 +569,16 @@ class _ShopApplyScreenState extends State<ShopApplyScreen> {
 class ShopTabs extends StatelessWidget {
   const ShopTabs(this.app, {super.key});
   final AppState app;
+  bool get _pharmacy => app.shop?.kind == 'pharmacy';
 
   @override
   Widget build(BuildContext context) => NavigationBar(
     height: 68,
     backgroundColor: kCard,
     indicatorColor: kGreenLight,
-    selectedIndex: app.shopTab,
-    onDestinationSelected: app.openShopTab,
+    // ফার্মেসির পণ্যের তালিকা নেই, দাম বসে প্রতি অর্ডারে
+    selectedIndex: _pharmacy && app.shopTab == 2 ? 1 : app.shopTab,
+    onDestinationSelected: (i) => app.openShopTab(_pharmacy && i == 1 ? 2 : i),
     destinations: [
       NavigationDestination(
         icon: Badge(
@@ -583,7 +588,7 @@ class ShopTabs extends StatelessWidget {
         ),
         label: S.tabOrders,
       ),
-      NavigationDestination(icon: const Icon(Icons.inventory_rounded), label: S.tabItems),
+      if (!_pharmacy) NavigationDestination(icon: const Icon(Icons.inventory_rounded), label: S.tabItems),
       NavigationDestination(icon: const Icon(Icons.bar_chart_rounded), label: S.tabSales),
     ],
   );
@@ -639,7 +644,7 @@ class _ShopHome extends StatelessWidget {
         Text(S.noShopOrders, textAlign: TextAlign.center, style: _strong),
         const SizedBox(height: 4),
       ],
-      Text(s.kind == 'pharmacy' ? S.shopOrdersSoon : S.keepOpen, textAlign: TextAlign.center, style: _muted),
+      Text(s.kind == 'pharmacy' && app.medicineRules?.on != true ? S.shopOrdersSoon : S.keepOpen, textAlign: TextAlign.center, style: _muted),
     ],
   );
 }
