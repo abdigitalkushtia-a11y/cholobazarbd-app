@@ -9,6 +9,7 @@ import 'package:maplibre/maplibre.dart' show MapStyle;
 
 import 'geo.dart';
 import 'ui.dart';
+import 'vehicles.dart';
 
 /// Barikoi ম্যাপের নকশা, লাইট বা ডার্ক। অ্যাপ খোলার পর একেকটা একবারই নামায়, যাতে ফ্রি সীমা কম খরচ হয়।
 /// key না থাকলে বা না পেলে null, তখন OpenStreetMap দেখায়।
@@ -48,6 +49,7 @@ class LiveMap extends StatefulWidget {
     this.drop,
     this.route = const [],
     this.bike,
+    this.vehicle = 'bike',
     this.onMoved,
     this.padding = const EdgeInsets.fromLTRB(48, 72, 48, 56),
   });
@@ -62,8 +64,9 @@ class LiveMap extends StatefulWidget {
   final LatLng? drop;
   final List<LatLng> route;
 
-  /// চালকের বাইক
+  /// চালকের গাড়ি কোথায়, আর কী গাড়ি
   final LatLng? bike;
+  final String vehicle;
 
   /// ম্যাপ সরালে মাঝখানের জায়গা জানায়
   final ValueChanged<LatLng>? onMoved;
@@ -202,7 +205,7 @@ class _LiveMapState extends State<LiveMap> {
                     shape: BoxShape.circle,
                     border: Border.all(color: kCard, width: 3),
                   ),
-                  child: const Icon(Icons.two_wheeler, size: 24, color: Colors.white),
+                  child: Icon(vehicleIcon(widget.vehicle), size: 24, color: Colors.white),
                 ),
               ),
           ],

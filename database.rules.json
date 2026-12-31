@@ -20,6 +20,8 @@
         "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
         "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
         "at": { ".validate": "newData.val() === now" },
+        // কী চালান: অটো বা কার। না থাকলে বাইক।
+        "v": { ".validate": "newData.val() === 'auto' || newData.val() === 'car'" },
         "$other": { ".validate": false }
       }
     },
@@ -33,6 +35,8 @@
         "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
         "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
         "at": { ".validate": "newData.val() === now" },
+        // কী চালান: অটো বা কার। না থাকলে বাইক।
+        "v": { ".validate": "newData.val() === 'auto' || newData.val() === 'car'" },
         "$other": { ".validate": false }
       }
     },

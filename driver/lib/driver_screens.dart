@@ -455,7 +455,7 @@ class _RequestCardState extends State<_RequestCard> {
       child: Column(
         children: [
           Text(
-            d.errand != null ? S.newList(d.errand!.items.length) : d.order != null ? (d.order!.med ? S.medPacket : S.newOrder) : d.parcel == null ? S.newRequest : S.newParcel,
+            d.errand != null ? S.newList(d.errand!.items.length) : d.order != null ? (d.order!.med ? S.medPacket : S.newOrder) : d.parcel == null ? S.newRequestOf(d.record.vehicle) : S.newParcel,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk),
           ),
           const SizedBox(height: 12),
@@ -713,6 +713,7 @@ class _DriverTripScreenState extends State<DriverTripScreen> {
                             pickup: riding ? null : d.trip?.pickup.point,
                             drop: riding ? d.trip?.drop.point : null,
                             bike: d.me,
+                            vehicle: d.record.vehicle,
                           )
                         : DemoMap(showRoute: true, bike: riding ? const Offset(0.4, 0.4) : null),
                   ),

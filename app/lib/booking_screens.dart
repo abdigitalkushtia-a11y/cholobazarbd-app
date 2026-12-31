@@ -317,8 +317,65 @@ class FareScreen extends StatelessWidget {
     ),
   );
 
+  /// একটা গাড়ি: ছবি, নাম, কতজন আর ভাড়া
+  Widget _choice(String id, FareQuote q) {
+    final chosen = app.vehicleId == id;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: true,
+        selected: chosen,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => app.chooseVehicle(id),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: chosen ? kGreenLight : null,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: chosen ? kAccent : kLine, width: 2),
+            ),
+            child: Row(
+              children: [
+                Icon(vehicleIcon(id), color: chosen ? kAccent : kInk, size: 30),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.vehicleName(id),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
+                      ),
+                      Text(S.seats(id, vehicleSeats(id)), style: TextStyle(fontSize: 13, color: kMuted)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(taka(q.total), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: kInk)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _fare(RouteInfo r, FareQuote q) => [
-    Row(
+    // একাধিক গাড়ি চালু থাকলে বাছার তালিকা, নইলে শুধু বাইকের ভাড়া
+    if (app.quotes.length > 1) ...[
+      Row(
+        children: [
+          Expanded(
+            child: Text(S.pickVehicle, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk)),
+          ),
+          Text(S.tripLine(r.km, r.minutes), style: _muted),
+        ],
+      ),
+      const SizedBox(height: 10),
+      for (final e in app.quotes.entries) _choice(e.key, e.value),
+    ] else Row(
       children: [
         Container(
           width: 52,
@@ -345,7 +402,7 @@ class FareScreen extends StatelessWidget {
         ),
       ],
     ),
-    Divider(height: 24, color: kLine),
+    if (app.quotes.length > 1) const SizedBox(height: 6) else Divider(height: 24, color: kLine),
     _part(S.baseFare, q.base),
     _part(S.kmFare(r.km, q.rates.perKm), q.kmPart),
     _part(S.minFare(r.minutes, q.rates.perMin), q.minPart),
@@ -449,7 +506,7 @@ class FareScreen extends StatelessWidget {
                     )
                   else if (ready)
                     PrimaryButton(
-                      app.parcelMode ? S.sendParcelFor(app.toPay) : S.bookButton(S.vehicleName('bike'), app.toPay),
+                      app.parcelMode ? S.sendParcelFor(app.toPay) : S.bookButton(app.vehicle.name, app.toPay),
                       onTap: app.book,
                     )
                   else if (app.quoteError != null)

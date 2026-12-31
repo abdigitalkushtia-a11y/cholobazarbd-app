@@ -447,7 +447,7 @@ class _OrderCard extends StatelessWidget {
             children: [
               Icon(
                 switch (_kindOf(r)) {
-                  _Kind.ride => Icons.two_wheeler,
+                  _Kind.ride => vehicleIcon(r.vehicle),
                   _Kind.parcel => Icons.inventory_2_rounded,
                   _Kind.shop => Icons.storefront_rounded,
                   _Kind.errand => Icons.shopping_basket_rounded,
@@ -539,7 +539,7 @@ class _OrderDetail extends StatelessWidget {
             _row(S.parcelWhat, S.parcelLine(p.what, p.kg)),
             _row(S.receiverWord, '${p.toName}\n${digits(p.toPhone)}'),
           ],
-          if (r.driverName.isNotEmpty) _row(S.driverWord, '${r.driverName}\n${r.driverPlate}'),
+          if (r.driverName.isNotEmpty) _row(S.driverWord, '${r.driverName}\n${S.vehicleName(r.vehicle)} · ${r.driverPlate}'),
           Divider(height: 20, color: kLine),
           if (r.errand case final e?) ...[
             ErrandLines(e),

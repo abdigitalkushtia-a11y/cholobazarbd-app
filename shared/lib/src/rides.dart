@@ -15,9 +15,10 @@ import 'medicine.dart';
 import 'money.dart';
 import 'orders.dart';
 import 'parcel.dart';
+import 'vehicles.dart';
 
-/// বাইকের ভাড়ার রেট। অ্যাডমিন প্যানেল থেকে বদলানো যায় (settings/fare)।
-/// অ্যাডমিন কিছু না বসালে নিচের শুরুর রেট। এই সংখ্যাগুলো firestore.rules আর অ্যাডমিন প্যানেলেও একই রাখতে হবে।
+/// ভাড়ার রেট। অ্যাডমিন প্যানেল থেকে বদলানো যায় (বাইক settings/fare, অটো settings/auto, কার settings/car)।
+/// অটো আর কার অ্যাডমিন চালু না করা পর্যন্ত বন্ধ। বাইকে অ্যাডমিন কিছু না বসালে নিচের শুরুর রেট। এই সংখ্যাগুলো firestore.rules আর অ্যাডমিন প্যানেলেও একই রাখতে হবে।
 class FareRates {
   const FareRates({this.base = 22, this.perKm = 10, this.perMin = 1});
   final num base;
@@ -67,6 +68,8 @@ class BookedRide {
     this.driverName = '',
     this.driverPhone = '',
     this.driverPlate = '',
+    this.driverModel = '',
+    this.vehicle = 'bike',
     this.offerTo = '',
     this.tried = const [],
     this.cancelledBy = '',
@@ -93,6 +96,12 @@ class BookedRide {
   final RideStatus status;
   final String riderId, riderName, riderPhone;
   final String driverId, driverName, driverPhone, driverPlate;
+
+  /// গাড়ির মডেল ও রং, আগের রাইডে খালি
+  final String driverModel;
+
+  /// [vehicleIds]-এর একটা
+  final String vehicle;
 
   /// এখন যে চালককে জিজ্ঞেস করা হচ্ছে। খালি = কেউ না, বা চালক বাদ দিয়েছেন
   final String offerTo;
@@ -169,6 +178,8 @@ class BookedRide {
       driverName: text('driverName'),
       driverPhone: text('driverPhone'),
       driverPlate: text('driverPlate'),
+      driverModel: text('driverModel'),
+      vehicle: vehicleFrom(d['vehicle']),
       offerTo: text('offerTo'),
       tried: [for (final t in (d['tried'] as List? ?? const [])) '$t'],
       cancelledBy: text('cancelledBy'),
@@ -195,6 +206,7 @@ class BookedRide {
     String? driverName,
     String? driverPhone,
     String? driverPlate,
+    String? driverModel,
     String? offerTo,
     List<String>? tried,
     String? cancelledBy,
@@ -232,6 +244,8 @@ class BookedRide {
     driverName: driverName ?? this.driverName,
     driverPhone: driverPhone ?? this.driverPhone,
     driverPlate: driverPlate ?? this.driverPlate,
+    driverModel: driverModel ?? this.driverModel,
+    vehicle: vehicle,
     offerTo: offerTo ?? this.offerTo,
     tried: tried ?? this.tried,
     cancelledBy: cancelledBy ?? this.cancelledBy,
@@ -301,6 +315,9 @@ abstract class RideStore {
   bool get live;
   Future<FareRates> rates();
 
+  /// যেসব গাড়ি এখন চালু, আর তাদের রেট। বাইক সব সময় থাকে।
+  Future<Map<String, FareRates>> vehicleRates();
+
   /// চালক খোঁজা চলছে এমন রাইড (অ্যাপ বন্ধ করে খুললে ফিরিয়ে আনতে)
   Future<BookedRide?> active(Profile rider);
   Future<BookedRide> book(
@@ -314,6 +331,7 @@ abstract class RideStore {
     ShopOrder? order,
     Errand? errand,
     MedicineAsk? medicine,
+    String vehicle = 'bike',
   });
 
   // ---------- ওষুধ ----------
@@ -377,7 +395,7 @@ abstract class RideStore {
   Future<String> pin(String id);
 
   /// খালি অনলাইন চালক: uid আর মোটামুটি জায়গা
-  Future<Map<String, LatLng>> nearby();
+  Future<Map<String, LatLng>> nearby(String vehicle);
 
   /// একজন চালককে জিজ্ঞেস করা। [to] খালি = কাউকে না (নতুন করে খোঁজা শুরু)
   Future<void> offer(String id, String to, List<String> tried);
@@ -406,6 +424,20 @@ class FirebaseRideStore implements RideStore {
     final d = (await _db.doc('settings/fare').get(_server).timeout(_wait)).data();
     if (d == null) return const FareRates();
     return FareRates(base: d['bikeBase'] as num, perKm: d['bikePerKm'] as num, perMin: d['bikePerMin'] as num);
+  }
+
+  @override
+  Future<Map<String, FareRates>> vehicleRates() async {
+    final bike = rates();
+    final others = await Future.wait([
+      for (final id in const ['auto', 'car']) _db.doc('settings/$id').get(_server).timeout(_wait),
+    ]);
+    return {
+      'bike': await bike,
+      for (final s in others)
+        if (s.data() case {'on': true, 'base': final num base, 'perKm': final num perKm, 'perMin': final num perMin})
+          s.id: FareRates(base: base, perKm: perKm, perMin: perMin),
+    };
   }
 
   @override
@@ -467,6 +499,7 @@ class FirebaseRideStore implements RideStore {
     ShopOrder? order,
     Errand? errand,
     MedicineAsk? medicine,
+    String vehicle = 'bike',
   }) async {
     final off = promo?.discount(quote.total) ?? 0;
     final ref = _db.collection('rides').doc();
@@ -477,7 +510,7 @@ class FirebaseRideStore implements RideStore {
           'riderId': rider.uid,
           'riderName': rider.name,
           'riderPhone': rider.phone,
-          'vehicle': 'bike',
+          'vehicle': vehicle,
           'pay': 'cash',
           'status': order == null ? 'searching' : 'placed',
           'pickup': GeoPoint(pickup.point.latitude, pickup.point.longitude),
@@ -522,6 +555,7 @@ class FirebaseRideStore implements RideStore {
     }
     return BookedRide(
       id: ref.id,
+      vehicle: vehicle,
       pickup: pickup,
       drop: drop,
       km: route.km,
@@ -672,7 +706,7 @@ class FirebaseRideStore implements RideStore {
   late final _live = liveDatabase();
 
   @override
-  Future<Map<String, LatLng>> nearby() async {
+  Future<Map<String, LatLng>> nearby(String vehicle) async {
     // ফোনের ঘড়ি ভুল থাকলেও যেন হিসাব ঠিক থাকে
     final shift = await _live.ref('.info/serverTimeOffset').onValue.first.timeout(_wait);
     final now = DateTime.now().millisecondsSinceEpoch + ((shift.snapshot.value as num?) ?? 0);
@@ -682,7 +716,7 @@ class FirebaseRideStore implements RideStore {
       all.forEach((uid, v) {
         final at = spotFrom(v);
         // ৩ মিনিট ধরে খবর নেই এমন চালক বাদ
-        if (at != null && now - (v['at'] as num) < 180000) found['$uid'] = at;
+        if (at != null && vehicleFrom(v['v']) == vehicle && now - (v['at'] as num) < 180000) found['$uid'] = at;
       });
     }
     return found;
@@ -721,6 +755,10 @@ class DemoRideStore implements RideStore {
 
   /// পরীক্ষায় কোন চালক কোথায় আছেন
   Map<String, LatLng> drivers = {};
+
+  /// কে কী চালান, না থাকলে বাইক
+  Map<String, String> drives = {};
+  Map<String, FareRates> open = const {'bike': FareRates()};
   final offers = <String>[];
   int? stars;
   Map<String, Promo> promos = {};
@@ -813,6 +851,9 @@ class DemoRideStore implements RideStore {
   Future<FareRates> rates() async => const FareRates();
 
   @override
+  Future<Map<String, FareRates>> vehicleRates() async => open;
+
+  @override
   Future<BookedRide?> active(Profile rider) async =>
       current != null && activeRideStatuses.contains(current!.status.name) ? current : null;
 
@@ -841,12 +882,14 @@ class DemoRideStore implements RideStore {
     ShopOrder? order,
     Errand? errand,
     MedicineAsk? medicine,
+    String vehicle = 'bike',
   }) async {
     if (medicine != null) {
       asked = MedicineList(items: medicine.items, rx: medicine.photo != null);
       rxPhoto = medicine.photo;
     }
     return current = BookedRide(
+        vehicle: vehicle,
         errand: errand,
         parcel: parcel,
         order: order,
@@ -880,7 +923,10 @@ class DemoRideStore implements RideStore {
   Future<String> pin(String id) async => '4827';
 
   @override
-  Future<Map<String, LatLng>> nearby() async => drivers;
+  Future<Map<String, LatLng>> nearby(String vehicle) async => {
+    for (final e in drivers.entries)
+      if ((drives[e.key] ?? 'bike') == vehicle) e.key: e.value,
+  };
 
   @override
   Future<void> offer(String id, String to, List<String> tried) async {

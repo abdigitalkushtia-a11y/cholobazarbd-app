@@ -12,6 +12,7 @@ import 'admin_parcel.dart';
 import 'admin_promo.dart';
 import 'admin_rides.dart';
 import 'admin_shop_money.dart';
+import 'admin_vehicles.dart';
 import 'admin_shops.dart';
 import 'colors.dart';
 import 'firebase_setup.dart';
@@ -244,6 +245,10 @@ class _AdminHomeState extends State<AdminHome> {
       6 => const [RideList()],
       7 => const [
         FareRateCard(),
+        SizedBox(height: 12),
+        VehicleRateCard('auto'),
+        SizedBox(height: 12),
+        VehicleRateCard('car'),
         SizedBox(height: 12),
         ParcelRateCard(),
         SizedBox(height: 12),

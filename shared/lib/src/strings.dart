@@ -82,6 +82,7 @@ class S {
   static String get applyStep2 => _t('ধাপ ২/২ · কাগজের ছবি', 'Step 2/2 · Document photos');
   static String get phoneFromLogin => _t('ফোন নম্বর (লগইন থেকে)', 'Phone number (from login)');
   static String get nameWord => _t('নাম', 'Name');
+  static String get whatDrive => _t('কী চালান?', 'What do you drive?');
   static String get plateLabel => _t('বাইকের নম্বর', 'Bike number');
   static String get plateHint => _t('যেমন: কুষ্টিয়া-হ ১২-৩৪৫৬', 'Example: Kushtia-Ha 12-3456');
   static String get modelLabel => _t('বাইকের মডেল ও রং', 'Bike model and colour');
@@ -96,6 +97,39 @@ class S {
   static String get fromGallery => _t('গ্যালারি থেকে নিন', 'Choose from gallery');
   static String get photoFailed => _t('ছবি নেওয়া যায়নি। ক্যামেরার অনুমতি দেখে আবার চেষ্টা করুন।', "Couldn't get the photo. Check the camera permission and try again.");
   static String get photoTooBig => _t('ছবিটা অনেক বড়। ক্যামেরায় নতুন করে তুলুন।', 'The photo is too large. Take a new one with the camera.');
+  static String plateOf(String v) => v == 'bike' ? plateLabel : v == 'auto' ? _t('অটোর নম্বর', 'Auto number') : _t('কারের নম্বর', 'Car number');
+  static String plateHintOf(String v) => switch (v) {
+    'auto' => _t('যেমন: পৌর ১২৩৪', 'Example: Pouro 1234'),
+    'car' => _t('যেমন: কুষ্টিয়া-গ ১২-৩৪৫৬', 'Example: Kushtia-Ga 12-3456'),
+    _ => plateHint,
+  };
+  static String modelOf(String v) => switch (v) {
+    'auto' => _t('অটোর রং ও ধরন', 'Auto colour and type'),
+    'car' => _t('কারের মডেল ও রং', 'Car model and colour'),
+    _ => modelLabel,
+  };
+  static String plateMissingOf(String v) =>
+      v == 'bike' ? plateMissing : _t('গাড়ির নম্বরটা পুরো লিখুন', 'Enter the full vehicle number');
+  static String modelMissingOf(String v) =>
+      v == 'bike' ? modelMissing : _t('গাড়ির ধরন ও রং লিখুন', 'Enter the vehicle type and colour');
+  static String ownOnly(String v) => switch (v) {
+    'auto' => _t(
+      'আপাতত শুধু নিজের অটো দিয়ে আবেদন করা যাবে। রেজিস্ট্রেশন না থাকলে পৌরসভার কাগজ দিন।',
+      'For now you can apply only with your own auto. If it has no registration, give the municipality paper.',
+    ),
+    'car' => _t(
+      'আপাতত শুধু নিজের নামে রেজিস্ট্রেশন করা কার দিয়ে আবেদন করা যাবে।',
+      'For now you can apply only with a car registered in your own name.',
+    ),
+    _ => ownBikeOnly,
+  };
+  static String docPlateOf(String v) => switch (v) {
+    'auto' => _t('অটোর পেছনের ছবি (নম্বরসহ)', 'Back of the auto (with number)'),
+    'car' => _t('কারের পেছনের ছবি (নম্বর প্লেটসহ)', 'Back of the car (with number plate)'),
+    _ => docBikePlate,
+  };
+  static String docPaperOf(String v) =>
+      v == 'auto' ? _t('রেজিস্ট্রেশন বা পৌরসভার কাগজ', 'Registration or municipality paper') : docBikeReg;
   static String get docBikePlate => _t('বাইকের পেছনের ছবি (নম্বর প্লেটসহ)', 'Back of the bike (with number plate)');
   static String get docBikeReg => _t('রেজিস্ট্রেশনের কাগজ বা স্মার্ট কার্ড', 'Registration paper or smart card');
   static String get ownBikeOnly => _t(
@@ -223,7 +257,14 @@ class S {
   static String kmFare(num km, num rate) => _t('${digits(plain(km))} কিমি × ৳${digits(plain(rate))}', '${plain(km)} km × ৳${plain(rate)}');
   static String minFare(int min, num rate) => _t('${digits(min)} মিনিট × ৳${digits(plain(rate))}', '$min min × ৳${plain(rate)}');
   static String get cashOnly => _t('নগদ পেমেন্ট', 'Cash payment');
-  static String get bikeOnlyNow => _t('এখন শুধু বাইক চালু। অটো আর কার পরে আসবে।', 'Only bikes for now. Auto and car come later.');
+  static String vehicleOff(String id) =>
+      _t('${vehicleName(id)} এখনো চালু হয়নি, শিগগির আসছে', '${vehicleName(id)} is not available yet. Coming soon.');
+  static String vehicleGone(String id) =>
+      _t('${vehicleName(id)} এখন বন্ধ আছে, তাই বাইকের ভাড়া দেখানো হলো', '${vehicleName(id)} is off right now, so this is the bike fare');
+  static String seats(String id, int n) => id == 'auto'
+      ? _t('পুরো অটো, ${digits(n)} জন', 'Whole auto, ${digits(n)} seats')
+      : _t('${digits(n)} জন', '${digits(n)} ${n == 1 ? 'seat' : 'seats'}');
+  static String get pickVehicle => _t('গাড়ি বাছুন', 'Choose a vehicle');
   static String get bookFailed => _t('বুক করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Booking failed. Check your internet and try again.');
   static String get fareChanged => _t('ভাড়া নতুন করে হিসাব হয়েছে। দেখে আবার বুক করুন।', 'The fare was recalculated. Check it and book again.');
   static String get cancelFailed => _t('বাতিল করা যায়নি। আবার চেষ্টা করুন।', 'Could not cancel. Try again.');
@@ -670,6 +711,9 @@ class S {
   );
   static String get waitingNote => _t('নতুন রিকোয়েস্টের অপেক্ষায়…', 'Waiting for new requests…');
   static String get showRequestDemo => _t('নতুন রিকোয়েস্ট দেখান (ডেমো)', 'Show a new request (demo)');
+  static String newRequestOf(String v) => v == 'bike'
+      ? newRequest
+      : _t('নতুন ${vehicleName(v)} রিকোয়েস্ট', 'New ${vehicleName(v).toLowerCase()} request');
   static String get newRequest => _t('নতুন রাইড রিকোয়েস্ট', 'New ride request');
   static String seconds(int n) => _t('${digits(n)} সেকেন্ড', '${digits(n)} sec');
   static String get requestFare => _t('৳৯৫ · নগদ', '৳95 · Cash');

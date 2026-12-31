@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin_data.dart';
 import 'colors.dart';
+import 'ride_data.dart' show vehicleName, vehicleOf;
 import 'words.dart';
 
 // ধাপ ৪: চালকের তালিকা, কাগজ যাচাই, অনুমোদন বা ফেরত, কাগজের ছবি মোছা।
@@ -14,23 +15,36 @@ import 'words.dart';
 typedef DriverDoc = DocumentReference<Map<String, dynamic>>;
 
 /// চালকের অ্যাপের docKinds-এর সাথে একই নাম
-Map<String, String> get docNames => {
+Map<String, String> get docNames => docNamesOf('bike');
+
+/// গাড়ির ছবি আর কাগজের নাম গাড়ি অনুযায়ী, ভেতরের নাম একই
+Map<String, String> docNamesOf(String v) => {
   'photo': t('নিজের ছবি', 'Own photo'),
   'nidFront': t('NID সামনের পাশ', 'NID front'),
   'nidBack': t('NID পেছনের পাশ', 'NID back'),
   'license': t('ড্রাইভিং লাইসেন্\u200Cস', 'Driving licence'),
-  'bike': t('বাইক ও নম্বর প্লেট', 'Bike and number plate'),
-  'bikePaper': t('রেজিস্ট্রেশনের কাগজ', 'Registration paper'),
+  'bike': switch (v) {
+    'auto' => t('অটোর পেছন (নম্বরসহ)', 'Back of the auto (with number)'),
+    'car' => t('কার ও নম্বর প্লেট', 'Car and number plate'),
+    _ => t('বাইক ও নম্বর প্লেট', 'Bike and number plate'),
+  },
+  'bikePaper': v == 'auto' ? t('রেজিস্ট্রেশন বা পৌরসভার কাগজ', 'Registration or municipality paper') : t('রেজিস্ট্রেশনের কাগজ', 'Registration paper'),
 };
 
 /// যে ছবিগুলো এখনো জমা নেই (যেমন আগের অ্যাপ থেকে শুধু চারটা দেওয়া)
 List<String> missingDocs(Map<String, dynamic> d) {
   final have = (d['docs'] as List? ?? const []).toSet();
   return [
-    for (final e in docNames.entries)
+    for (final e in docNamesOf(vehicleOf(d['vehicle'])).entries)
       if (!have.contains(e.key)) e.value,
   ];
 }
+
+IconData vehicleIcon(String v) => switch (v) {
+  'auto' => Icons.electric_rickshaw,
+  'car' => Icons.directions_car,
+  _ => Icons.two_wheeler,
+};
 
 /// অবস্থার নাম আর রং
 (String, Color) driverStatusText(Map<String, dynamic> d) {
@@ -70,6 +84,10 @@ class DriverList extends StatelessWidget {
             d.data(),
             trailing: Row(
               children: [
+                if (vehicleOf(d.data()['vehicle']) != 'bike') ...[
+                  Icon(vehicleIcon(vehicleOf(d.data()['vehicle'])), size: 20, color: kMuted),
+                  const SizedBox(width: 6),
+                ],
                 Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
                 Icon(Icons.chevron_right, color: kMuted),
               ],
@@ -108,7 +126,7 @@ class DriverDetailPage extends StatelessWidget {
                       DriverFacts(data),
                       const SizedBox(height: 12),
                       // আবার জমা দিলে বা ছবি মুছলে নতুন করে পড়ার জন্য key
-                      DriverDocs(doc, key: ValueKey('${data['appliedAt']}${data['docs']}')),
+                      DriverDocs(doc, names: docNamesOf(vehicleOf(data['vehicle'])), key: ValueKey('${data['appliedAt']}${data['docs']}')),
                       const SizedBox(height: 12),
                       if (data['status'] == 'pending' && '${data['bikePlate'] ?? ''}'.isNotEmpty) ...[
                         DriverChecklist(data),
@@ -147,7 +165,8 @@ class DriverFacts extends StatelessWidget {
           Text('${d['name'] ?? ''}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: kInk)),
           Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
           line(t('ফোন', 'Phone'), phoneText(d['phone'])),
-          line(t('বাইকের নম্বর', 'Bike number'), '${d['bikePlate'] ?? ''}'),
+          line(t('কী চালান', 'Drives'), vehicleName(vehicleOf(d['vehicle']))),
+          line(t('গাড়ির নম্বর', 'Vehicle number'), '${d['bikePlate'] ?? ''}'),
           line(t('মডেল ও রং', 'Model and colour'), '${d['bikeModel'] ?? ''}'),
           line(t('জমার তারিখ', 'Applied on'), dateText(d['appliedAt'])),
           if (d['status'] == 'returned' && reason.isNotEmpty) line(t('ফেরতের কারণ', 'Reason sent back'), reason),
@@ -174,7 +193,10 @@ class DriverChecklist extends StatelessWidget {
           ),
           for (final line in [
             t('লেখা নম্বর (${d['bikePlate']}), প্লেটের নম্বর আর কাগজের নম্বর এক', 'The number typed (${d['bikePlate']}), the plate and the paper all match'),
-            t('রেজিস্ট্রেশনের কাগজে মালিকের নাম আর NID-র নাম এক', 'The owner on the registration paper matches the NID name'),
+            if (d['vehicle'] == 'auto')
+              t('রেজিস্ট্রেশন বা পৌরসভার কাগজের নাম আর NID-র নাম এক', 'The name on the registration or municipality paper matches the NID name')
+            else
+              t('রেজিস্ট্রেশনের কাগজে মালিকের নাম আর NID-র নাম এক', 'The owner on the registration paper matches the NID name'),
             t('লাইসেন্\u200Cসের নাম আর NID-র নাম এক', 'The licence name matches the NID name'),
             t('নিজের ছবি আর NID-র ছবি একই মানুষের', 'The own photo and the NID photo are the same person'),
           ])

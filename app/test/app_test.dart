@@ -255,6 +255,94 @@ void main() {
     expect(rides.current, isNull);
   });
 
+  for (final (bangla, dark) in [(true, false), (false, true)]) {
+    testWidgets('অটো আর কার: বাছা, বুক, চালক, বন্ধ হলে বাইক (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final rides = DemoRideStore(live: true)
+        ..open = const {
+          'bike': FareRates(),
+          'auto': FareRates(base: 30, perKm: 14, perMin: 1.5),
+          'car': FareRates(base: 80, perKm: 28, perMin: 3),
+        }
+        ..drivers = {'d1': const LatLng(23.905, 89.121), 'd2': const LatLng(23.9051, 89.1211)}
+        ..drives = {'d2': 'auto'};
+      final app = await startWith(tester, rides: rides);
+      app.setLanguage(bangla);
+      app.setLook(dark ? LookMode.dark : LookMode.light);
+      addTearDown(() {
+        app.setLanguage(true);
+        app.setLook(LookMode.light);
+      });
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(S.vehicleName('auto')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.vehicleName('auto')));
+      await tester.pumpAndSettle();
+      expect((app.screen, app.vehicleId), (Screen.destination, 'auto'));
+      tester.view.physicalSize = const Size(640, 1136); // ছোট ফোন, ৩২০ চওড়া
+      tester.view.devicePixelRatio = 2;
+      app.drop = Place(const LatLng(23.91, 89.137), S.dropPlace);
+      app.loadQuote();
+      app.go(Screen.fare);
+      await tester.pumpAndSettle();
+      final auto = app.quotes['auto']!.total, car = app.quotes['car']!.total;
+      expect((app.quotes['bike']!.total, auto, car), (65, 92, 203));
+      expect(find.text(S.seats('auto', 4)), findsOneWidget);
+      expect(find.text(S.bookButton(S.vehicleName('auto'), auto)), findsOneWidget);
+      await tester.ensureVisible(find.text(S.vehicleName('car')));
+      await tester.tap(find.text(S.vehicleName('car')));
+      await tester.pumpAndSettle();
+      expect(find.text(S.bookButton(S.vehicleName('car'), car)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      app.chooseVehicle('auto');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(S.bookButton(S.vehicleName('auto'), auto)));
+      await tester.tap(find.text(S.bookButton(S.vehicleName('auto'), auto)));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect((rides.current!.vehicle, rides.current!.fare), ('auto', auto));
+      // শুধু অটোচালককে জিজ্ঞেস করা হয়, কাছের বাইককে নয়
+      expect(rides.current!.offerTo, 'd2');
+      rides.change(rides.current!.copyWith(
+        status: RideStatus.accepted, driverId: 'd2', driverName: 'কামাল', driverPhone: '01812345678', driverPlate: 'পৌর ১২৩৪', driverModel: 'সবুজ ইজিবাইক'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(app.screen, Screen.track);
+      expect(find.text('${S.vehicleName('auto')} · সবুজ ইজিবাইক'), findsOneWidget);
+      expect(find.byIcon(Icons.electric_rickshaw), findsWidgets);
+      expect(find.byIcon(Icons.two_wheeler), findsNothing);
+      expect(tester.takeException(), isNull);
+      rides.change(rides.current!.copyWith(status: RideStatus.riding));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      rides.change(rides.current!.copyWith(status: RideStatus.cancelled, cancelledBy: 'admin'));
+      await tester.pumpAndSettle();
+      // অ্যাডমিন বন্ধ করে দিলে বাইকের ভাড়া আর কারণ দেখায়
+      app.openDestination(vehicle: 'auto');
+      rides.open = const {'bike': FareRates()};
+      app.drop = Place(const LatLng(23.91, 89.137), S.dropPlace);
+      app.loadQuote();
+      app.go(Screen.fare);
+      await tester.pumpAndSettle();
+      expect(app.vehicleId, 'bike');
+      expect(find.text(S.vehicleGone('auto')), findsOneWidget);
+      expect(find.text(S.pickVehicle), findsNothing);
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      app.go(Screen.home);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5)); // "রাইড বন্ধ" বার্তাটা বাটনের ওপর থেকে সরা পর্যন্ত
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(S.vehicleName('car')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.vehicleName('car')));
+      await tester.pumpAndSettle();
+      expect(find.text(S.vehicleOff('car')), findsOneWidget);
+      expect(app.screen, Screen.home);
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+  }
+
   for (final bangla in [true, false]) {
     testWidgets('পার্সেল: ট্যাব, ফর্ম, চার্জ, পাঠানো, পৌঁছানো (${bangla ? 'বাংলা' : 'English'})', (tester) async {
       final rides = DemoRideStore(live: true);

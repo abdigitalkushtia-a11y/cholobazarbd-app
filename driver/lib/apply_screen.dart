@@ -7,7 +7,7 @@ import 'driver_screens.dart';
 import 'driver_service.dart';
 import 'driver_state.dart';
 
-/// চালকের আবেদন: ১. বাইকের তথ্য, ২. কাগজের ছবি। ফেরত এলে কারণটা ওপরে দেখায়।
+/// চালকের আবেদন: ১. কী চালান ও গাড়ির তথ্য, ২. কাগজের ছবি। ফেরত এলে কারণটা ওপরে দেখায়।
 class ApplyScreen extends StatefulWidget {
   const ApplyScreen(this.d, {super.key});
   final DriverState d;
@@ -20,6 +20,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
   DriverState get d => widget.d;
   late final _plate = TextEditingController(text: _first(d.picker.draft('plate'), d.record.plate));
   late final _model = TextEditingController(text: _first(d.picker.draft('model'), d.record.model));
+  late String vehicle = vehicleFrom(_first(d.picker.draft('vehicle'), d.record.vehicle));
   final _photos = <String, Uint8List>{};
 
   /// এই পাতা থেকে যেগুলো সার্ভারে পৌঁছে গেছে: আবার চেষ্টা করলে সেগুলো বাদ
@@ -51,14 +52,64 @@ class _ApplyScreenState extends State<ApplyScreen> {
     super.dispose();
   }
 
-  bool _has(String kind) => _photos.containsKey(kind) || d.record.docs.contains(kind);
+  static const _vehicleDocs = ['bike', 'bikePaper'];
+
+  // গাড়ি বদলালে আগের গাড়ির ছবি আর চলে না
+  bool _has(String kind) =>
+      _photos.containsKey(kind) ||
+      (d.record.docs.contains(kind) && (vehicle == d.record.vehicle || !_vehicleDocs.contains(kind)));
+
+  void _drive(String v) {
+    if (v == vehicle) return;
+    d.picker.saveDraft('vehicle', v);
+    setState(() {
+      vehicle = v;
+      error = null;
+      for (final k in _vehicleDocs) {
+        _photos.remove(k);
+        _sent.remove(k);
+      }
+    });
+  }
+
+  Widget _choice(String v) {
+    final chosen = v == vehicle;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: chosen,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _drive(v),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: kCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: chosen ? kAccent : kLine, width: 2),
+            ),
+            child: Column(
+              children: [
+                Icon(vehicleIcon(v), size: 30, color: chosen ? kAccent : kMuted),
+                const SizedBox(height: 4),
+                Text(
+                  S.vehicleName(v),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: chosen ? kAccent : kInk),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _next() {
     final plate = _plate.text.trim(), model = _model.text.trim();
     final problem = plate.length < 5
-        ? S.plateMissing
+        ? S.plateMissingOf(vehicle)
         : model.length < 2
-        ? S.modelMissing
+        ? S.modelMissingOf(vehicle)
         : null;
     if (problem == null) {
       d.picker
@@ -126,7 +177,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
         _sent.add(e.key);
         if (mounted) setState(() {});
       }
-      await d.service.apply(d.profile!, plate: _plate.text.trim(), model: _model.text.trim());
+      await d.service.apply(d.profile!, vehicle: vehicle, plate: _plate.text.trim(), model: _model.text.trim());
       await d.picker.clear();
     } catch (_) {
       error = S.submitFailed;
@@ -203,7 +254,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(docName(kind), style: TextStyle(fontSize: 16, color: kInk)),
+                  Text(docName(kind, vehicle), style: TextStyle(fontSize: 16, color: kInk)),
                   Text(done ? S.docGiven : S.docTake, style: TextStyle(fontSize: 14, color: color)),
                 ],
               ),
@@ -242,6 +293,14 @@ class _ApplyScreenState extends State<ApplyScreen> {
           const SizedBox(height: 14),
         ],
         if (step == 1) ...[
+          Text(S.whatDrive, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final v in vehicleIds) ...[if (v != vehicleIds.first) const SizedBox(width: 10), _choice(v)],
+            ],
+          ),
+          const SizedBox(height: 14),
           _known(S.nameWord, d.displayName),
           _known(S.phoneFromLogin, digits(d.profile?.phoneShown ?? '')),
           Padding(
@@ -251,12 +310,12 @@ class _ApplyScreenState extends State<ApplyScreen> {
               children: [
                 Icon(Icons.info_rounded, size: 18, color: kAmberInk),
                 const SizedBox(width: 8),
-                Expanded(child: Text(S.ownBikeOnly, style: TextStyle(fontSize: 14, color: kAmberInk))),
+                Expanded(child: Text(S.ownOnly(vehicle), style: TextStyle(fontSize: 14, color: kAmberInk))),
               ],
             ),
           ),
-          _field(_plate, S.plateLabel, hint: S.plateHint, key: const Key('plateField')),
-          _field(_model, S.modelLabel, key: const Key('modelField')),
+          _field(_plate, S.plateOf(vehicle), hint: S.plateHintOf(vehicle), key: const Key('plateField')),
+          _field(_model, S.modelOf(vehicle), key: const Key('modelField')),
         ] else ...[
           for (final k in docKinds) _docRow(k),
           Row(

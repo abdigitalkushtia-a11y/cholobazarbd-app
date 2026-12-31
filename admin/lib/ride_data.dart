@@ -44,6 +44,15 @@ bool isStuck(Data r, DateTime now) {
   return now.difference(made) > (const ['searching', 'placed', 'priced'].contains(r['status']) ? const Duration(minutes: 10) : const Duration(hours: 3));
 }
 
+/// কোন গাড়ি: 'bike', 'auto' বা 'car'। আগের তথ্যে না থাকলে বাইক।
+String vehicleOf(Object? v) => v == 'auto' || v == 'car' ? '$v' : 'bike';
+
+String vehicleName(String v) => switch (v) {
+  'auto' => t('অটো', 'Auto'),
+  'car' => t('কার', 'Car'),
+  _ => t('বাইক', 'Bike'),
+};
+
 /// নাম, ফোন, বাইকের নম্বর বা জায়গার নামে খোঁজা
 bool rideMatches(Data r, String text) {
   final q = ascii(text.trim().toLowerCase()).replaceAll('-', '');

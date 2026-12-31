@@ -447,6 +447,9 @@ class RideRow extends StatelessWidget {
                 children: [
                   Text('${r['pickupName']} → ${r['dropName']}',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kInk)),
+                  if (vehicleOf(r['vehicle']) != 'bike')
+                    Text(vehicleName(vehicleOf(r['vehicle'])),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kAccent)),
                   if (parcel != null)
                     Text(t('পার্সেল: ${parcel['what']}, ${bn(parcel['kg'])} কেজি পর্যন্ত', 'Parcel: ${parcel['what']}, up to ${bn(parcel['kg'])} kg'),
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kAccent)),

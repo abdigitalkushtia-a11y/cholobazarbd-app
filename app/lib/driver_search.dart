@@ -57,7 +57,7 @@ class DriverSearch {
     _seen = false;
     while (on()) {
       try {
-        final near = await rides.nearby();
+        final near = await rides.nearby(ride.vehicle);
         if (!on()) return;
         final from = ride.pickup.point;
         final left = [

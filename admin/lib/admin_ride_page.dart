@@ -212,7 +212,7 @@ class RideDetailView extends StatelessWidget {
           _fact(order != null || errand != null ? t('ক্রেতা', 'Customer') : parcel == null ? t('যাত্রী', 'Rider') : t('প্রেরক', 'Sender'), '${r['riderName']}\n${phoneText(r['riderPhone'])}'),
           _fact(t('চালক', 'Driver'), r['driverName'] == null
               ? t('কেউ নেননি', 'Nobody took it')
-              : '${r['driverName']}\n${phoneText(r['driverPhone'])}\n${r['driverPlate']}'),
+              : '${r['driverName']}\n${phoneText(r['driverPhone'])}\n${vehicleName(vehicleOf(r['vehicle']))} · ${r['driverPlate']}${r['driverModel'] == null ? '' : '\n${r['driverModel']}'}'),
           const Divider(height: 24),
           _fact(t('বুকিং', 'Booked'), dayClock(timeOf(r['createdAt']))),
           for (final (key, name) in [

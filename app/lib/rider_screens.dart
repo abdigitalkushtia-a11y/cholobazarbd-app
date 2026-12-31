@@ -217,17 +217,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       ServiceTile(
                         S.vehicleName('auto'),
-                        Icons.electric_rickshaw,
+                        vehicleIcon('auto'),
                         tint(0xFFFFF1D6),
                         false,
-                        () => showDemoNote(context, S.bikeOnlyNow),
+                        () => app.openVehicles.contains('auto')
+                            ? app.openDestination(vehicle: 'auto')
+                            : showDemoNote(context, S.vehicleOff('auto')),
                       ),
                       ServiceTile(
                         S.vehicleName('car'),
-                        Icons.directions_car_rounded,
+                        vehicleIcon('car'),
                         tint(0xFFE3ECFA),
                         false,
-                        () => showDemoNote(context, S.bikeOnlyNow),
+                        () => app.openVehicles.contains('car')
+                            ? app.openDestination(vehicle: 'car')
+                            : showDemoNote(context, S.vehicleOff('car')),
                       ),
                     ],
                   ),
@@ -405,11 +409,7 @@ class SearchScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = app.vehicle;
-    final icon = {
-      'bike': Icons.two_wheeler,
-      'auto': Icons.electric_rickshaw,
-      'car': Icons.directions_car_rounded,
-    }[v.id]!;
+    final icon = vehicleIcon(v.id);
     return Stack(
       children: [
         // ম্যাপ আর আপনার অবস্থান ঘিরে ঢেউ
@@ -611,6 +611,7 @@ Widget _tripMap(AppState app) {
     pickup: riding ? null : r.pickup.point,
     drop: riding ? r.drop.point : null,
     bike: app.driverAt,
+    vehicle: r.vehicle,
   );
 }
 
@@ -707,8 +708,14 @@ class TrackScreen extends StatelessWidget {
                       app.driverName,
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
                     ),
+                    Text(
+                      app.driverCar,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: kMuted),
+                    ),
                     const SizedBox(height: 4),
-                    // বাইকের নম্বর প্লেট
+                    // গাড়ির নম্বর প্লেট
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -731,7 +738,7 @@ class TrackScreen extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(color: tint(0xFFDDF1E8), borderRadius: BorderRadius.circular(14)),
-                child: Icon(Icons.two_wheeler, color: kInk, size: 28),
+                child: Icon(vehicleIcon(app.vehicleId), color: kInk, size: 28),
               ),
             ],
           ),
@@ -1033,7 +1040,7 @@ class RideScreen extends StatelessWidget {
         // গাড়ি, পেমেন্ট আর ভাড়া
         Row(
           children: [
-            Icon(Icons.two_wheeler, color: kInk, size: 22),
+            Icon(vehicleIcon(app.vehicleId), color: kInk, size: 22),
             const SizedBox(width: 8),
             Expanded(
               child: Text(

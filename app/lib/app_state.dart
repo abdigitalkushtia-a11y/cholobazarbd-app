@@ -47,7 +47,7 @@ class Vehicle {
   String get eta => S.vehicleEta(etaMinutes, seats);
 }
 
-const vehicles = [Vehicle('bike', 95, 3, 1), Vehicle('auto', 120, 5, 3), Vehicle('car', 220, 8, 4)];
+const vehicles = [Vehicle('bike', 95, 3, 1), Vehicle('auto', 120, 5, 4), Vehicle('car', 220, 8, 4)];
 
 const payMethodIds = ['cash', 'bkash', 'nagad'];
 
@@ -280,9 +280,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// ভাড়ার পাতায় গাড়ি বাছা
   void chooseVehicle(String id) {
+    if (booking || !quotes.containsKey(id)) return;
     vehicleId = id;
+    quote = quotes[id];
+    bookError = null;
     notifyListeners();
+  }
+
+  /// অ্যাডমিন যেসব গাড়ি চালু রেখেছেন
+  Set<String> openVehicles = const {'bike'};
+
+  Future<void> _loadVehicles() async {
+    try {
+      openVehicles = (await rides.vehicleRates()).keys.toSet();
+      notifyListeners();
+    } catch (_) {
+      // নেট নেই: আগের তালিকাই থাকে
+    }
   }
 
   void choosePay(String id) {
@@ -320,6 +336,9 @@ class AppState extends ChangeNotifier {
 
   RouteInfo? route;
   FareQuote? quote;
+
+  /// চালু সব গাড়ির ভাড়া, [quote] তার মধ্যে বাছাটা
+  Map<String, FareQuote> quotes = const {};
   bool quoting = false;
   String? quoteError;
 
@@ -401,6 +420,7 @@ class AppState extends ChangeNotifier {
     if (me == null) locate();
     _resumeRide();
     _loadOffer();
+    _loadVehicles();
   }
 
   // ---------- প্রোমো (ধাপ ৭) ----------
@@ -471,7 +491,7 @@ class AppState extends ChangeNotifier {
     ride = r;
     pickup = r.pickup;
     drop = r.drop;
-    vehicleId = 'bike';
+    vehicleId = r.vehicle;
     pay = 'cash';
     rating = 0;
     ridePin = '';
@@ -1202,6 +1222,9 @@ class AppState extends ChangeNotifier {
   // স্ক্রিনে দেখানোর তথ্য: আসল রাইডে সার্ভারের, ডেমোতে নমুনা
   String get driverName => waitingLive ? ride!.driverName : S.driverName;
   String get driverPlate => waitingLive ? ride!.driverPlate : S.bikePlate;
+
+  /// যেমন "অটো · সবুজ ইজিবাইক"; আগের রাইডে মডেল নেই
+  String get driverCar => [vehicle.name, if (waitingLive && ride!.driverModel.isNotEmpty) ride!.driverModel].join(' · ');
   String get driverRating => !waitingLive
       ? S.driverRating
       : driverStars == null
@@ -1244,10 +1267,10 @@ class AppState extends ChangeNotifier {
     await locate();
   }
 
-  void openDestination({bool forPickup = false}) {
+  void openDestination({bool forPickup = false, String vehicle = 'bike'}) {
     if (parcelMode) drop = null;
     parcelMode = false;
-    vehicleId = 'bike';
+    vehicleId = vehicle;
     errandPick = null;
     choosingPickup = forPickup || pickup == null;
     go(Screen.destination);
@@ -1306,6 +1329,7 @@ class AppState extends ChangeNotifier {
     final no = ++_quoteNo;
     route = null;
     quote = null;
+    quotes = const {};
     quoteError = null;
     bookError = null;
     final far = metersBetween(a.point, b.point);
@@ -1318,33 +1342,46 @@ class AppState extends ChangeNotifier {
     quoting = true;
     notifyListeners();
     RouteInfo? r;
-    FareQuote? q;
+    var all = const <String, FareQuote>{};
     var off = false;
     try {
       final parcel = parcelMode ? await rides.parcelRules() : null;
       if (parcel?.on == false) {
         off = true;
       } else {
-        final rates = rides.rates();
-        r = await geo.route(a.point, b.point);
-        q = (await rates).quote(r, extra: parcel?.extra(parcelKg) ?? 0);
+        // পার্সেল শুধু বাইকে যায়
+        final rates = parcel == null ? rides.vehicleRates() : rides.rates().then((b) => {'bike': b});
+        final (way, now) = await (geo.route(a.point, b.point), rates).wait;
+        r = way;
+        all = {for (final e in now.entries) e.key: e.value.quote(way, extra: parcel?.extra(parcelKg) ?? 0)};
       }
     } catch (_) {}
     if (no != _quoteNo) return; // এর মধ্যে অন্য জায়গা বাছা হয়েছে
     quoting = false;
     if (off) {
       quoteError = S.parcelOff;
-    } else if (q == null) {
+    } else if (all.isEmpty) {
       quoteError = S.routeFailed;
     } else {
       route = r;
-      quote = q;
+      quotes = all;
+      if (parcelMode) {
+        vehicleId = 'bike';
+      } else {
+        openVehicles = all.keys.toSet();
+        if (!all.containsKey(vehicleId)) {
+          bookError = S.vehicleGone(vehicleId);
+          vehicleId = 'bike';
+        }
+      }
+      quote = all[vehicleId];
     }
     notifyListeners();
   }
 
   Future<void> book() async {
     final p = profile, a = pickup, b = drop, r = route, q = quote;
+    final car = vehicleId;
     if (booking || p == null || a == null || b == null || r == null || q == null) return;
     booking = true;
     bookError = null;
@@ -1359,7 +1396,7 @@ class AppState extends ChangeNotifier {
       // আগেরবার ইন্টারনেট ছাড়া ঢুকলে নাম খালি থাকে
       final rider = p.name.isEmpty ? (await auth.restore() ?? p) : p;
       profile = rider;
-      final booked = await rides.book(rider, a, b, r, q, promo: promo, parcel: _parcel);
+      final booked = await rides.book(rider, a, b, r, q, promo: promo, parcel: _parcel, vehicle: car);
       pay = 'cash';
       if (rides.live) {
         _showRide(booked);
@@ -1372,7 +1409,7 @@ class AppState extends ChangeNotifier {
       final code = promo?.code;
       if (code != null) await applyPromo(code);
       await loadQuote();
-      if (quoteError == null && (code == null || promo != null)) bookError = S.fareChanged;
+      if (quoteError == null && bookError == null && (code == null || promo != null)) bookError = S.fareChanged;
     } catch (_) {
       bookError = S.bookFailed;
     } finally {
@@ -1445,6 +1482,8 @@ class AppState extends ChangeNotifier {
     drop = null;
     route = null;
     quote = null;
+    quotes = const {};
+    vehicleId = 'bike';
     me = null;
     geoProblem = null;
     offer = promo = null;

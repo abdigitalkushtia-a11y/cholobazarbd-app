@@ -9,6 +9,7 @@ import 'package:cholobazarbd_admin/colors.dart';
 import 'package:cholobazarbd_admin/admin_errand.dart';
 import 'package:cholobazarbd_admin/admin_medicine.dart';
 import 'package:cholobazarbd_admin/words.dart';
+import 'package:cholobazarbd_admin/admin_vehicles.dart';
 import 'package:cholobazarbd_admin/admin_shop_money.dart';
 import 'package:cholobazarbd_admin/admin_complaints.dart';
 import 'package:cholobazarbd_admin/admin_dashboard.dart';
@@ -299,7 +300,7 @@ void main() {
         tiles: false,
         drivers: [
           DriverSpot(id: 'a', name: 'জামাল', at: kushtia, seen: now),
-          DriverSpot(id: 'b', name: 'রফিক', at: kushtia, seen: now, ride: ride('riding')),
+          DriverSpot(id: 'b', name: 'রফিক', at: kushtia, seen: now, vehicle: 'auto', ride: ride('riding')),
           DriverSpot(id: 'c', name: 'হাসান', at: kushtia, seen: now.subtract(const Duration(minutes: 5))),
         ],
         onRide: (id) => opened = id,
@@ -446,6 +447,47 @@ void main() {
       await tester.pump();
       expect(sent, {'on': false, 'limit': 1000, 'percent': 0});
       await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final en in [false, true]) {
+    testWidgets('অটো আর কার: রেট, চালু-বন্ধ, চালকের তথ্য (${en ? 'English' : 'বাংলা'})', (tester) async {
+      tester.view.physicalSize = const Size(360, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      english.value = en;
+      addTearDown(() => english.value = false);
+      Map<String, dynamic>? sent;
+      Future<void> show(Widget w) => tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: w))));
+      // শুরুতে বন্ধ
+      await show(VehicleRateForm('auto', null, onSave: (d) async => sent = d));
+      expect(find.text(en ? 'Off' : 'বন্ধ'), findsOneWidget);
+      expect(find.textContaining(en ? '৳123' : '৳১২৩'), findsOneWidget); // ৩০ + ৭০ + ২২.৫ → ২৩
+      await tester.enterText(find.byType(TextField).first, 'x');
+      await tester.tap(find.text(en ? 'Save' : 'রাখুন'));
+      await tester.pump();
+      expect(sent, isNull);
+      await tester.enterText(find.byType(TextField).first, '৩৫');
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      await tester.tap(find.text(en ? 'Save' : 'রাখুন'));
+      await tester.pump();
+      expect(sent, {'on': true, 'base': 35, 'perKm': 14, 'perMin': 1.5});
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await show(VehicleRateForm('car', const {'on': true, 'base': 90, 'perKm': 30, 'perMin': 3}, onSave: (_) async {}));
+      expect(find.text(en ? 'On' : 'চালু'), findsOneWidget);
+      expect(find.text('90'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      const d = {'name': 'কামাল', 'vehicle': 'auto', 'bikePlate': 'পৌর ১২৩৪', 'bikeModel': 'সবুজ', 'status': 'pending', 'docs': ['photo']};
+      await show(const Column(children: [DriverFacts(d), DriverChecklist(d)]));
+      expect(find.textContaining(en ? 'Drives: Auto' : 'কী চালান: অটো'), findsOneWidget);
+      expect(find.textContaining(en ? 'municipality' : 'পৌরসভার'), findsOneWidget);
+      expect(missingDocs(d), contains(en ? 'Registration or municipality paper' : 'রেজিস্ট্রেশন বা পৌরসভার কাগজ'));
+      await show(RideRow({...ride('done'), 'vehicle': 'car'}, onTap: () {}));
+      expect(find.text(en ? 'Car' : 'কার'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 

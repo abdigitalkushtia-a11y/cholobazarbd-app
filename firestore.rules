@@ -61,6 +61,8 @@ service cloud.firestore {
         && d.status == 'pending'
         && d.bikePlate is string && d.bikePlate.size() >= 5 && d.bikePlate.size() <= 40
         && d.bikeModel is string && d.bikeModel.size() >= 2 && d.bikeModel.size() <= 40
+        // কী চালান; পুরোনো আবেদনে নেই, মানে বাইক। 'bike' আর 'bikePaper' ছবি যে গাড়িরই হোক একই নামে থাকে।
+        && d.get('vehicle', 'bike') in ['bike', 'auto', 'car']
         && d.docs == ['photo', 'nidFront', 'nidBack', 'license', 'bike', 'bikePaper']
         && d.appliedAt == request.time
         && docThere(uid, 'photo') && docThere(uid, 'nidFront')
@@ -71,7 +73,7 @@ service cloud.firestore {
       allow read: if isMe(uid) || isAdmin();
       allow create: if isMe(uid)
         && request.resource.data.keys().hasOnly(['name', 'phone', 'status', 'createdAt',
-             'bikePlate', 'bikeModel', 'docs', 'appliedAt'])
+             'bikePlate', 'bikeModel', 'vehicle', 'docs', 'appliedAt'])
         && isMyPhone(request.resource.data.phone)
         // চালক শুধু বাংলাদেশি নম্বরে
         && isBdPhone(request.resource.data.phone)
@@ -80,7 +82,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (isMe(uid)
             && openRecord(resource.data)
-            && onlyChanges(['name', 'status', 'bikePlate', 'bikeModel', 'docs', 'appliedAt'])
+            && onlyChanges(['name', 'status', 'bikePlate', 'bikeModel', 'vehicle', 'docs', 'appliedAt'])
             && validApplication(uid, request.resource.data));
       allow delete: if false;
     }
@@ -174,7 +176,16 @@ service cloud.firestore {
     function savedRates() { return /databases/$(database)/documents/settings/fare; }
     // বাইকের ভাড়ার ওপরে বাড়তি: পার্সেলের ওজন, বা বাজার করার চার্জ
     function extra(r) { return 'errand' in r ? errandSet('fee', 30) : parcelExtra(r); }
-    function fareOk(r) {
+    // অটো আর কার: অ্যাডমিন settings/auto বা settings/car-এ চালু করলে তবেই, আর শুধু মানুষের রাইডে
+    function otherRates(v) { return /databases/$(database)/documents/settings/$(v); }
+    function otherFareOk(r) {
+      return r.vehicle in ['auto', 'car'] && !('parcel' in r) && !('shopId' in r) && !('errand' in r)
+        && exists(otherRates(r.vehicle)) && get(otherRates(r.vehicle)).data.on == true
+        && fareMatches(r, get(otherRates(r.vehicle)).data.base, get(otherRates(r.vehicle)).data.perKm,
+              get(otherRates(r.vehicle)).data.perMin);
+    }
+    function fareOk(r) { return r.vehicle == 'bike' ? bikeFareOk(r) : otherFareOk(r); }
+    function bikeFareOk(r) {
       return (!exists(savedRates()) && fareMatches(r, 22 + extra(r), 10, 1))
         || (exists(savedRates()) && fareMatches(r, get(savedRates()).data.bikeBase + extra(r),
               get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin));
@@ -344,13 +355,16 @@ service cloud.firestore {
         return moves(['searching'], 'accepted')
           && was().offerTo == request.auth.uid
           && request.time < was().offerAt + duration.value(25, 's')
-          && onlyChanges(['status', 'driverId', 'driverName', 'driverPhone', 'driverPlate', 'acceptedAt'])
+          && onlyChanges(['status', 'driverId', 'driverName', 'driverPhone', 'driverPlate', 'driverModel', 'acceptedAt'])
           && now().driverId == request.auth.uid
           && driver.status == 'approved'
           && dueOk(request.auth.uid)
           && now().driverName == driver.name
           && now().driverPhone == driver.phone
           && now().driverPlate == driver.bikePlate
+          // অটোর রাইড শুধু অটোচালক, কারেরটা শুধু কারচালক নিতে পারেন
+          && driver.get('vehicle', 'bike') == was().vehicle
+          && now().get('driverModel', driver.bikeModel) == driver.bikeModel
           && now().acceptedAt == request.time;
       }
       function rejects() {
@@ -431,7 +445,6 @@ service cloud.firestore {
         && request.resource.data.riderId == request.auth.uid
         && validName(request.resource.data.riderName)
         && isMyPhone(request.resource.data.riderPhone)
-        && request.resource.data.vehicle == 'bike'
         && request.resource.data.pay == 'cash'
         && request.resource.data.pickup is latlng
         && request.resource.data.drop is latlng

@@ -24,10 +24,11 @@ const cityZoom = 14.0;
 
 /// ম্যাপে একজন চালক
 class DriverSpot {
-  const DriverSpot({required this.id, required this.name, required this.at, required this.seen, this.ride});
+  const DriverSpot({required this.id, required this.name, required this.at, required this.seen, this.vehicle = 'bike', this.ride});
   final String id, name;
   final LatLng at;
   final DateTime seen;
+  final String vehicle;
 
   /// চলতি রাইড, না থাকলে খালি
   final Data? ride;
@@ -119,6 +120,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
               name: _names[e.key] ?? '',
               at: LatLng(lat.toDouble(), lng.toDouble()),
               seen: DateTime.fromMillisecondsSinceEpoch(at.toInt()),
+              vehicle: vehicleOf((e.value as Map)['v']),
               ride: byDriver[e.key]?.data(),
             ),
       ],
@@ -267,7 +269,7 @@ class _LiveMapViewState extends State<LiveMapView> {
                     point: d.at,
                     width: 150,
                     height: 62,
-                    // বাইকের গোল চিহ্নের মাঝখানটাই আসল জায়গা
+                    // গাড়ির গোল চিহ্নের মাঝখানটাই আসল জায়গা
                     alignment: const Alignment(0, -0.22),
                     child: IgnorePointer(
                       child: Column(
@@ -292,7 +294,7 @@ class _LiveMapViewState extends State<LiveMapView> {
                               shape: BoxShape.circle,
                               border: Border.all(color: kCard, width: 3),
                             ),
-                            child: const Icon(Icons.two_wheeler, size: 18, color: Colors.white),
+                            child: Icon(vehicleIcon(d.vehicle), size: 18, color: Colors.white),
                           ),
                         ],
                       ),

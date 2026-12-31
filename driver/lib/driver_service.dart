@@ -20,24 +20,27 @@ import 'package:permission_handler/permission_handler.dart';
 /// অনুমোদনের অবস্থা। none = এখনো আবেদন করেননি, returned = অ্যাডমিন কারণ লিখে ফেরত দিয়েছেন
 enum DriverStatus { loading, none, pending, returned, approved }
 
-/// যে ছয়টা ছবি লাগে (firestore.rules-এও একই নাম)
+/// যে ছয়টা ছবি লাগে (firestore.rules-এও একই নাম)। 'bike' আর 'bikePaper' মানে নিজের গাড়ি, অটো বা কার হলেও।
 const docKinds = ['photo', 'nidFront', 'nidBack', 'license', 'bike', 'bikePaper'];
 
-String docName(String kind) => switch (kind) {
+String docName(String kind, String vehicle) => switch (kind) {
   'photo' => S.docPhoto,
   'nidFront' => S.docNidFront,
   'nidBack' => S.docNidBack,
   'license' => S.docLicense,
-  'bike' => S.docBikePlate,
-  _ => S.docBikeReg,
+  'bike' => S.docPlateOf(vehicle),
+  _ => S.docPaperOf(vehicle),
 };
 
 /// চালকের জমা দেওয়া তথ্য
 class DriverRecord {
-  const DriverRecord({required this.status, this.plate = '', this.model = '', this.reason = '', this.docs = const {}});
+  const DriverRecord({required this.status, this.plate = '', this.model = '', this.vehicle = 'bike', this.reason = '', this.docs = const {}});
   final DriverStatus status;
   final String plate;
   final String model;
+
+  /// কী চালান ([vehicleIds])
+  final String vehicle;
 
   /// ফেরত দেওয়ার কারণ
   final String reason;
@@ -65,7 +68,7 @@ abstract class DriverService {
   Future<void> sendDoc(String kind, Uint8List bytes);
 
   /// সব ছবি যাওয়ার পর আবেদন জমা
-  Future<void> apply(Profile p, {required String plate, required String model});
+  Future<void> apply(Profile p, {required String vehicle, required String plate, required String model});
 
   /// প্রথম লোকেশন পাঠিয়ে অনলাইন হওয়া। না পারলে [OnlineError]।
   Future<void> goOnline(LatLng at);
@@ -134,6 +137,9 @@ class FirebaseDriverService implements DriverService {
   late final _live = liveDatabase();
   StreamSubscription<DatabaseEvent>? _connection;
 
+  /// অনুমোদন করা তথ্য থেকে; লোকেশনের সাথে যায়, যাতে অটোর রিকোয়েস্ট শুধু অটোচালক পান
+  String _vehicle = 'bike';
+
   String get _uid => FirebaseAuth.instance.currentUser!.uid;
   DatabaseReference get _spot => _live.ref('driverLocations/$_uid');
   DatabaseReference get _free => _live.ref('nearDrivers/$_uid');
@@ -145,6 +151,7 @@ class FirebaseDriverService implements DriverService {
   Stream<DriverRecord> watch() => _db.doc('drivers/$_uid').snapshots().map((s) {
     final d = s.data();
     final plate = '${d?['bikePlate'] ?? ''}';
+    _vehicle = vehicleFrom(d?['vehicle']);
     return DriverRecord(
       // ধাপ ২-এ শুধু নাম দিয়ে যারা চালক হয়েছিলেন, তাদেরও এখন তথ্য আর কাগজ দিতে হবে
       status: plate.isEmpty
@@ -156,6 +163,7 @@ class FirebaseDriverService implements DriverService {
             },
       plate: plate,
       model: '${d?['bikeModel'] ?? ''}',
+      vehicle: _vehicle,
       reason: '${d?['returnReason'] ?? ''}',
       docs: {for (final k in (d?['docs'] as List? ?? const [])) '$k'},
     );
@@ -168,12 +176,13 @@ class FirebaseDriverService implements DriverService {
       .timeout(const Duration(seconds: 60));
 
   @override
-  Future<void> apply(Profile p, {required String plate, required String model}) async {
+  Future<void> apply(Profile p, {required String vehicle, required String plate, required String model}) async {
     final ref = _db.doc('drivers/$_uid');
     final data = {
       'name': p.name,
       'bikePlate': plate,
       'bikeModel': model,
+      'vehicle': vehicle,
       'docs': docKinds,
       'status': 'pending',
       'appliedAt': FieldValue.serverTimestamp(),
@@ -231,7 +240,7 @@ class FirebaseDriverService implements DriverService {
 
   @override
   Future<void> sendLocation(LatLng at) =>
-      _spot.set({'lat': at.latitude, 'lng': at.longitude, 'at': ServerValue.timestamp});
+      _spot.set({..._at(at.latitude, at.longitude), ..._mine});
 
   @override
   Future<void> goOffline() async {
@@ -290,7 +299,7 @@ class FirebaseDriverService implements DriverService {
 
   @override
   Future<BookedRide> accept(BookedRide r) async {
-    // নাম, ফোন আর প্লেট অ্যাডমিনের অনুমোদন করা তথ্য থেকেই যায়
+    // নাম, ফোন, প্লেট আর মডেল অ্যাডমিনের অনুমোদন করা তথ্য থেকেই যায়
     final me = (await _db.doc('drivers/$_uid').get(_server).timeout(_wait)).data()!;
     await _change(r.id, {
       'status': 'accepted',
@@ -298,6 +307,7 @@ class FirebaseDriverService implements DriverService {
       'driverName': me['name'],
       'driverPhone': me['phone'],
       'driverPlate': me['bikePlate'],
+      'driverModel': me['bikeModel'],
       'acceptedAt': FieldValue.serverTimestamp(),
     });
     return r.copyWith(status: RideStatus.accepted, driverId: _uid);
@@ -390,12 +400,15 @@ class FirebaseDriverService implements DriverService {
 
   Map<String, Object> _at(double lat, double lng) => {'lat': lat, 'lng': lng, 'at': ServerValue.timestamp};
 
+  /// বাইক হলে কিছু লেখা হয় না, আগের অ্যাপের মতোই
+  Map<String, Object> get _mine => {if (_vehicle != 'bike') 'v': _vehicle};
+
   /// দশমিকের ৩ ঘর = প্রায় ১০০ মিটার, যাতে অচেনা কেউ চালকের ঠিক জায়গা না জানে
   static double _rough(double v) => (v * 1000).round() / 1000;
 
   @override
   Future<void> setFree(LatLng? at) =>
-      at == null ? _free.remove() : _free.set(_at(_rough(at.latitude), _rough(at.longitude)));
+      at == null ? _free.remove() : _free.set({..._at(_rough(at.latitude), _rough(at.longitude)), ..._mine});
 
   @override
   Future<void> sendTripSpot(BookedRide r, LatLng? at) {
@@ -456,11 +469,12 @@ class DemoDriverService implements DriverService {
   }
 
   @override
-  Future<void> apply(Profile p, {required String plate, required String model}) async => setRecord(
+  Future<void> apply(Profile p, {required String vehicle, required String plate, required String model}) async => setRecord(
     DriverRecord(
       status: autoApprove ? DriverStatus.approved : DriverStatus.pending,
       plate: plate,
       model: model,
+      vehicle: vehicle,
       docs: docKinds.toSet(),
     ),
   );

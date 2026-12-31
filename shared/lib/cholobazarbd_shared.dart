@@ -25,3 +25,4 @@ export 'src/complaint.dart';
 export 'src/rides.dart';
 export 'src/strings.dart';
 export 'src/ui.dart';
+export 'src/vehicles.dart';

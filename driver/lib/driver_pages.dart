@@ -270,7 +270,7 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final docs = d.live
-        ? [for (final k in docKinds) if (d.record.docs.contains(k)) docName(k)]
+        ? [for (final k in docKinds) if (d.record.docs.contains(k)) docName(k, d.record.vehicle)]
         : [S.docNid, S.docLicense, S.docBikePaper, S.docPhoto];
     return _Page(d, S.menuProfile, [
       DarkCard(
@@ -309,17 +309,17 @@ class ProfilePage extends StatelessWidget {
       ),
       const SizedBox(height: 14),
 
-      // বাইক
+      // গাড়ি
       DarkCard(
         child: Row(
           children: [
-            Icon(Icons.two_wheeler, color: kAccent, size: 30),
+            Icon(vehicleIcon(d.record.vehicle), color: kAccent, size: 30),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(S.bikeWord, style: _label),
+                  Text(S.vehicleName(d.record.vehicle), style: _label),
                   Text(d.live ? d.record.model : S.bikeModel, style: TextStyle(fontSize: 15, color: kInk)),
                   Text(
                     d.live ? d.record.plate : S.bikePlate,

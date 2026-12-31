@@ -259,6 +259,54 @@ void main() {
     }
   }
 
+  for (final (v, bangla) in [('auto', true), ('auto', false), ('car', true), ('car', false)]) {
+    testWidgets('আবেদন: $v (${bangla ? 'বাংলা' : 'English'})', (tester) async {
+      final (d, service) = await live(tester, approved: false);
+      tester.view.physicalSize = const Size(960, 1704); // ছোট ফোন, ৩২০ চওড়া
+      d.setLanguage(bangla);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(S.vehicleName(v)));
+      await tester.pump();
+      expect(find.text(S.ownOnly(v)), findsOneWidget);
+      expect(find.text(S.ownBikeOnly), findsNothing);
+      Future<void> show(Finder f) => tester.scrollUntilVisible(f, 80, scrollable: find.byType(Scrollable).first);
+      await show(find.byKey(const Key('plateField')));
+      await tester.enterText(find.byKey(const Key('plateField')), 'পৌর ১২৩৪');
+      await show(find.byKey(const Key('modelField')));
+      await tester.enterText(find.byKey(const Key('modelField')), 'সবুজ ইজিবাইক');
+      // বাইকের ছবি তোলা ছিল, গাড়ি বদলানোয় ওই দুটো আবার লাগবে
+      await show(find.text(S.nextStep));
+      await tester.tap(find.text(S.nextStep));
+      await tester.pump();
+      await show(find.text(S.docPlateOf(v)));
+      await show(find.text(S.docPaperOf(v)));
+      await show(find.text(S.submitApplication));
+      await tester.pump();
+      await tester.tap(find.text(S.submitApplication));
+      await tester.pump();
+      await show(find.text(S.docsMissing));
+      expect(service.sent, isEmpty);
+      expect(tester.takeException(), isNull);
+      // অনুমোদনের পর রিকোয়েস্টে গাড়ির নাম, প্রোফাইলে গাড়ির তথ্য
+      service.setRecord(DriverRecord(status: DriverStatus.approved, vehicle: v, plate: 'পৌর ১২৩৪', model: 'সবুজ ইজিবাইক', docs: docKinds.toSet()));
+      await settle(tester);
+      await d.toggleOnline();
+      await settle(tester);
+      service.offerStream.add(booked);
+      await settle(tester);
+      expect(find.text(S.newRequestOf(v)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      service.offerStream.add(null);
+      await settle(tester);
+      tester.view.physicalSize = const Size(1080, 2400);
+      d.go(DriverScreenId.profile);
+      await settle(tester);
+      await show(find.text(S.vehicleName(v)));
+      await show(find.text(S.docPaperOf(v)));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final bangla in [true, false]) {
     testWidgets('আসল রাইড: রিকোয়েস্ট থেকে রেটিং (${bangla ? 'বাংলা' : 'English'})', (tester) async {
       final (d, service) = await live(tester);
