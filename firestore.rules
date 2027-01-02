@@ -173,6 +173,9 @@ service cloud.firestore {
       return r.fare >= base + perKm * r.km + perMin * r.minutes - 2
         && r.fare <= base + perKm * r.km + perMin * r.minutes + 2;
     }
+    // অ্যাডমিনের "অ্যাপের সেটিং" (settings/app)। না থাকলে শুরুর মান, shared/lib/src/app_rules.dart-এও একই।
+    function appRules() { return /databases/$(database)/documents/settings/app; }
+    function appSet(name, start) { return exists(appRules()) ? get(appRules()).data.get(name, start) : start; }
     function savedRates() { return /databases/$(database)/documents/settings/fare; }
     // বাইকের ভাড়ার ওপরে বাড়তি: পার্সেলের ওজন, বা বাজার করার চার্জ
     function extra(r) { return 'errand' in r ? errandSet('fee', 30) : parcelExtra(r); }
@@ -186,9 +189,11 @@ service cloud.firestore {
     }
     function fareOk(r) { return r.vehicle == 'bike' ? bikeFareOk(r) : otherFareOk(r); }
     function bikeFareOk(r) {
-      return (!exists(savedRates()) && fareMatches(r, 22 + extra(r), 10, 1))
+      // বাইক বন্ধ থাকলে শুধু মানুষের রাইড আটকায়; পার্সেল, দোকান আর বাজারের আলাদা সুইচ
+      return ('parcel' in r || 'shopId' in r || 'errand' in r || appSet('bike', true) == true)
+        && ((!exists(savedRates()) && fareMatches(r, 22 + extra(r), 10, 1))
         || (exists(savedRates()) && fareMatches(r, get(savedRates()).data.bikeBase + extra(r),
-              get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin));
+              get(savedRates()).data.bikePerKm, get(savedRates()).data.bikePerMin)));
     }
 
     // পার্সেল: রাইডের মতোই, সাথে জিনিস, ওজন আর প্রাপক। চার্জ = বাইকের ভাড়া + ওজনের বাড়তি টাকা।
@@ -297,11 +302,11 @@ service cloud.firestore {
           && now().tried is list && now().tried.size() <= 30;
       }
 
-      // দোকানের অর্ডার ক্রেতা বাতিল করতে পারেন দোকান নেওয়ার আগে, বা ৪৫ মিনিটেও চালক না পেলে
+      // দোকানের অর্ডার ক্রেতা বাতিল করতে পারেন দোকান নেওয়ার আগে, বা অ্যাডমিনের বসানো সময় (শুরুতে ৪৫ মিনিট) পার হলেও চালক না পেলে
       function riderCanStop() {
         return isOrder()
           ? (was().status in ['placed', 'priced']
-              || (was().status in ['cooking', 'searching'] && request.time > was().createdAt + duration.value(45, 'm')))
+              || (was().status in ['cooking', 'searching'] && request.time > was().createdAt + duration.value(appSet('patience', 45), 'm')))
           // বাজারে পৌঁছানোর পর চালক নিজের টাকায় কিনছেন, তাই তখন আর বাতিল নয়
           : was().status in (isErrand() ? ['searching', 'accepted'] : ['searching', 'accepted', 'arrived']);
       }
@@ -349,12 +354,12 @@ service cloud.firestore {
             && !('driverStars' in was()) && isStars(now().driverStars)));
       }
 
-      // যাকে জিজ্ঞেস করা হয়েছে শুধু সেই অনুমোদিত চালক, ১৫ সেকেন্ডের মধ্যে (নেটের দেরির জন্য ২৫ পর্যন্ত) নিতে পারে।
+      // যাকে জিজ্ঞেস করা হয়েছে শুধু সেই অনুমোদিত চালক, অ্যাডমিনের বসানো সময়ের মধ্যে (শুরুতে ১৫ সেকেন্ড, নেটের দেরির জন্য আরও ১০) নিতে পারে।
       // নাম, ফোন আর বাইকের নম্বর অ্যাডমিনের অনুমোদন করা তথ্যের সাথে মিলতেই হবে।
       function accepts(driver) {
         return moves(['searching'], 'accepted')
           && was().offerTo == request.auth.uid
-          && request.time < was().offerAt + duration.value(25, 's')
+          && request.time < was().offerAt + duration.value(appSet('seconds', 15) + 10, 's')
           && onlyChanges(['status', 'driverId', 'driverName', 'driverPhone', 'driverPlate', 'driverModel', 'acceptedAt'])
           && now().driverId == request.auth.uid
           && driver.status == 'approved'
@@ -407,12 +412,12 @@ service cloud.firestore {
           && getAfter(duePath(request.auth.uid)).data.rideId == rideId
           && (!(isOrder() || isErrand()) || pinOk());
       }
-      // যাত্রী আসেননি: পৌঁছানোর ৫ মিনিট পর
+      // যাত্রী আসেননি: পৌঁছানোর পর অ্যাডমিনের বসানো সময় (শুরুতে ৫ মিনিট) পার হলে
       function noShow() {
         return moves(['arrived'], 'cancelled')
           && onlyChanges(['status', 'cancelledAt', 'cancelledBy'])
           && now().cancelledBy == 'noShow' && now().cancelledAt == request.time
-          && request.time > was().arrivedAt + duration.value(5, 'm');
+          && request.time > was().arrivedAt + duration.value(appSet('noShow', 5), 'm');
       }
       function ratesRider() {
         return was().status == 'done' && onlyChanges(['riderStars'])
@@ -451,6 +456,7 @@ service cloud.firestore {
         && request.resource.data.pickupName is string && request.resource.data.pickupName.size() <= 120
         && request.resource.data.dropName is string && request.resource.data.dropName.size() <= 120
         && request.resource.data.km is number && request.resource.data.km <= 150
+        && request.resource.data.pickup.distance(request.resource.data.drop) <= appSet('maxKm', 50) * 1000
         // দূরত্ব সোজা পথের চেয়ে কম দেখিয়ে ভাড়া কমানো যাবে না
         && request.resource.data.km * 1000 + 200 >= request.resource.data.pickup.distance(request.resource.data.drop)
         && request.resource.data.minutes is int && request.resource.data.minutes >= 1

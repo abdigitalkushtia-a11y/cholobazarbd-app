@@ -1,3 +1,4 @@
+import 'app_rules.dart';
 import 'money.dart';
 
 // দোকান থেকে অর্ডার। অর্ডারও রাইডের মতোই চলে (rides-এর একটা ডকুমেন্ট): ওঠার জায়গা দোকান, গন্তব্য ক্রেতা,
@@ -94,4 +95,4 @@ class ShopRules {
 }
 
 /// দোকান অর্ডার নিয়েও দেরি করলে কত মিনিট পর ক্রেতা বাতিল করতে পারবেন (firestore.rules-এও একই)
-const orderPatience = Duration(minutes: 45);
+Duration get orderPatience => Duration(minutes: AppRules.now.patience);

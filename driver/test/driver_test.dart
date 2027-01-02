@@ -49,7 +49,7 @@ void main() {
 
   testWidgets('১৫ সেকেন্ডে না নিলে রিকোয়েস্ট চলে যায়', (tester) async {
     final d = await _start(tester, {'language': 'en'});
-    await tester.pump(const Duration(seconds: requestSeconds + 1));
+    await tester.pump(Duration(seconds: requestSeconds + 1));
     await tester.pump(const Duration(milliseconds: 300));
     expect(d.requestMissed, isTrue);
     expect(find.text(S.missedNote), findsOneWidget);
@@ -258,6 +258,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
   }
+
+  testWidgets('অ্যাডমিনের নিয়ম: রিকোয়েস্টের সময় আর অপেক্ষার মিনিট', (tester) async {
+    addTearDown(() => AppRules.now = const AppRules());
+    final (d, service) = await live(tester);
+    service.rules.add(const AppRules(seconds: 30, noShow: 2));
+    await d.toggleOnline();
+    await settle(tester);
+    service.offerStream.add(booked);
+    await settle(tester);
+    expect(find.text(S.accept), findsOneWidget);
+    await tester.pump(const Duration(seconds: 20));
+    expect(find.text(S.accept), findsOneWidget); // ১৫ সেকেন্ডের পরেও আছে
+    await tester.pump(const Duration(seconds: 12));
+    await settle(tester);
+    expect(find.text(S.accept), findsNothing);
+    expect(find.textContaining('৩০ সেকেন্ডে'), findsOneWidget);
+    expect((noShowWait, S.tooEarlyNoShow.contains('২ মিনিট')), (const Duration(minutes: 2), true));
+    expect(tester.takeException(), isNull);
+  });
 
   for (final (v, bangla) in [('auto', true), ('auto', false), ('car', true), ('car', false)]) {
     testWidgets('আবেদন: $v (${bangla ? 'বাংলা' : 'English'})', (tester) async {
@@ -679,7 +698,7 @@ void main() {
     service.offerStream.add(booked);
     await settle(tester);
     expect(d.hasRequest, isTrue);
-    await tester.pump(const Duration(seconds: requestSeconds));
+    await tester.pump(Duration(seconds: requestSeconds));
     expect((d.hasRequest, d.requestMissed), (false, true));
     service.offerStream.add(booked); // একই রিকোয়েস্ট আবার দেখায় না
     await settle(tester);

@@ -105,9 +105,12 @@ abstract class DriverService {
   /// আমার পাওনা, আর কমিশনের হার ও সীমা
   Stream<int> due();
   Stream<MoneyRules> moneyRules();
+
+  /// অ্যাডমিনের বসানো নিয়ম, বদলালে সাথে সাথে নতুনটা
+  Stream<AppRules> appRules();
   Stream<List<Notice>> notices();
 
-  /// ৫ মিনিট না হলে [RideDenied]
+  /// অপেক্ষার সময় পার না হলে [RideDenied]
   Future<void> noShow(String id);
   Future<void> ratePassenger(BookedRide r, int stars);
   Future<double?> rating(String uid);
@@ -370,6 +373,9 @@ class FirebaseDriverService implements DriverService {
   Stream<MoneyRules> moneyRules() => _db.doc('settings/money').snapshots().map((d) => MoneyRules.from(d.data()));
 
   @override
+  Stream<AppRules> appRules() => _db.doc('settings/app').snapshots().map((d) => AppRules.from(d.data()));
+
+  @override
   Stream<List<Notice>> notices() => watchNotices(_db, 'drivers');
 
   @override
@@ -579,6 +585,11 @@ class DemoDriverService implements DriverService {
 
   @override
   Stream<MoneyRules> moneyRules() => Stream.value(money);
+
+  final rules = StreamController<AppRules>.broadcast();
+
+  @override
+  Stream<AppRules> appRules() => rules.stream;
 
   @override
   Stream<List<Notice>> notices() => Stream.value(news);

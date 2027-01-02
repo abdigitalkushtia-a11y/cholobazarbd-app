@@ -14,7 +14,7 @@ enum DriverScreenId { language, login, apply, waiting, home, trip, rate, earning
 const demoPin = '4827';
 
 /// যাত্রী না এলে কতক্ষণ পর বাতিল করা যাবে
-const noShowWait = Duration(minutes: 5);
+Duration get noShowWait => Duration(minutes: AppRules.now.noShow);
 
 /// ডেমো রাইডের ভাড়া আর কমিশন। আসল অ্যাপে রেট আসবে অ্যাডমিন প্যানেল থেকে।
 const demoFare = 95;
@@ -167,6 +167,7 @@ class DriverState extends ChangeNotifier {
   bool get blocked => live && commissionDue >= commissionLimit;
   StreamSubscription<int>? _dueSub;
   StreamSubscription<MoneyRules>? _rulesSub;
+  StreamSubscription<AppRules>? _appRulesSub;
 
   void _watchMoney() {
     _stopMoney();
@@ -178,11 +179,17 @@ class DriverState extends ChangeNotifier {
       money = m;
       _checkBlocked();
     }, onError: (_) {});
+    // অ্যাডমিনের "অ্যাপের সেটিং": রিকোয়েস্টের সময় আর অপেক্ষার মিনিট
+    _appRulesSub = service.appRules().listen((r) {
+      AppRules.now = r;
+      notifyListeners();
+    }, onError: (_) {});
   }
 
   void _stopMoney() {
     _dueSub?.cancel();
     _rulesSub?.cancel();
+    _appRulesSub?.cancel();
     if (live) commissionDue = 0;
   }
 

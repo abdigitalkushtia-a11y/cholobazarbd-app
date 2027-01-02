@@ -11,6 +11,7 @@ import 'admin_money.dart';
 import 'admin_parcel.dart';
 import 'admin_promo.dart';
 import 'admin_rides.dart';
+import 'admin_settings.dart';
 import 'admin_shop_money.dart';
 import 'admin_vehicles.dart';
 import 'admin_shops.dart';
@@ -36,6 +37,7 @@ List<(String, IconData)> get sections => [
   (t('অভিযোগ', 'Complaints'), Icons.report_outlined),
   (t('প্রোমো ও নোটিফিকেশন', 'Promos and notices'), Icons.campaign_outlined),
   (t('রিপোর্ট', 'Reports'), Icons.bar_chart),
+  (t('অ্যাপের সেটিং', 'App settings'), Icons.tune),
 ];
 
 Future<void> main() async {
@@ -261,7 +263,8 @@ class _AdminHomeState extends State<AdminHome> {
       8 => const [MoneyPage()],
       9 => const [ComplaintList()],
       10 => const [PromoPage()],
-      _ => const [ReportPage()],
+      11 => const [ReportPage()],
+      _ => const [AppSettingsPage()],
     };
   }
 

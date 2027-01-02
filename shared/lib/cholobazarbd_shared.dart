@@ -26,3 +26,4 @@ export 'src/rides.dart';
 export 'src/strings.dart';
 export 'src/ui.dart';
 export 'src/vehicles.dart';
+export 'src/app_rules.dart';

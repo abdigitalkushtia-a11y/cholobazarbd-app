@@ -381,7 +381,7 @@ class FareScreen extends StatelessWidget {
           width: 52,
           height: 52,
           decoration: BoxDecoration(color: tint(0xFFDDF1E8), borderRadius: BorderRadius.circular(14)),
-          child: Icon(app.parcelMode ? Icons.inventory_2_rounded : Icons.two_wheeler, color: kInk, size: 30),
+          child: Icon(app.parcelMode ? Icons.inventory_2_rounded : vehicleIcon(app.vehicleId), color: kInk, size: 30),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -389,7 +389,7 @@ class FareScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                app.parcelMode ? S.parcel : S.vehicleName('bike'),
+                app.parcelMode ? S.parcel : app.vehicle.name,
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: kInk),
               ),
               Text(S.tripLine(r.km, r.minutes), style: _muted),

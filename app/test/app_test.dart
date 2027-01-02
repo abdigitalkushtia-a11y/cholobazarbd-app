@@ -255,6 +255,57 @@ void main() {
     expect(rides.current, isNull);
   });
 
+  testWidgets('অ্যাডমিনের নিয়ম: দূরত্ব, চালক খোঁজা, বাইক বন্ধ, সব বন্ধ', (tester) async {
+    addTearDown(() => AppRules.now = const AppRules());
+    const auto = {'auto': FareRates(base: 30, perKm: 14, perMin: 1.5)};
+    final rides = DemoRideStore(live: true)
+      ..open = auto
+      ..drivers = {'far': const LatLng(23.94, 89.121)};
+    final app = await startWith(tester, rides: rides);
+    rides.rules.add(const AppRules(maxKm: 5, radius: 1, bike: false));
+    await tester.pumpAndSettle();
+    expect(app.openVehicles, {'auto'});
+    await tester.ensureVisible(find.text(S.vehicleName('bike')));
+    await tester.tap(find.text(S.vehicleName('bike')));
+    await tester.pumpAndSettle();
+    expect(find.text(S.vehicleOff('bike')), findsOneWidget);
+    // গন্তব্যের ঘর থেকে এলে চালু গাড়ির ভাড়া দেখায়
+    app.openDestination();
+    app.drop = Place(const LatLng(23.99, 89.137), S.dropPlace);
+    app.loadQuote();
+    app.go(Screen.fare);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('৫ কিমির ভেতরে'), findsOneWidget);
+    app.drop = Place(const LatLng(23.91, 89.137), S.dropPlace);
+    app.loadQuote();
+    await tester.pumpAndSettle();
+    expect((app.vehicleId, app.quote!.total), ('auto', 92));
+    expect(find.text(S.vehicleGone('bike', 'auto')), findsOneWidget);
+    expect(find.text(S.bookButton(S.vehicleName('auto'), 92)), findsOneWidget);
+    expect(find.byIcon(Icons.two_wheeler), findsNothing);
+    rides.open = const {};
+    app.loadQuote();
+    await tester.pumpAndSettle();
+    expect(find.text(S.ridesOff), findsOneWidget);
+    // ৪ কিমি দূরের চালক: ১ কিমির সীমায় বাদ, ৫ কিমিতে পাওয়া যায়
+    rides.drives = {'far': 'auto'};
+    rides.open = auto;
+    app.loadQuote();
+    await tester.pumpAndSettle();
+    app.book();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(app.noDriver, isTrue);
+    rides.rules.add(const AppRules());
+    await tester.pump();
+    app.searchAgain();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(rides.current!.offerTo, 'far');
+    expect(tester.takeException(), isNull);
+    await app.cancelRide();
+    await tester.pumpAndSettle(const Duration(seconds: 20));
+  });
+
   for (final (bangla, dark) in [(true, false), (false, true)]) {
     testWidgets('অটো আর কার: বাছা, বুক, চালক, বন্ধ হলে বাইক (${bangla ? 'বাংলা' : 'English'})', (tester) async {
       final rides = DemoRideStore(live: true)
@@ -325,7 +376,7 @@ void main() {
       app.go(Screen.fare);
       await tester.pumpAndSettle();
       expect(app.vehicleId, 'bike');
-      expect(find.text(S.vehicleGone('auto')), findsOneWidget);
+      expect(find.text(S.vehicleGone('auto', 'bike')), findsOneWidget);
       expect(find.text(S.pickVehicle), findsNothing);
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;

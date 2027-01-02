@@ -1,3 +1,5 @@
+import 'app_rules.dart';
+
 // অ্যাপের সব লেখা এখানে, প্রতিটার বাংলা আর ইংরেজি পাশাপাশি।
 // নতুন লেখা লাগলে এখানেই যোগ করতে হবে, স্ক্রিনের কোডে সরাসরি লেখা বসানো যাবে না।
 
@@ -248,7 +250,7 @@ class S {
   static String get searchFailed => _t('খোঁজা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Search failed. Check your internet.');
   static String get findingRoute => _t('রাস্তা আর ভাড়া বের করা হচ্ছে…', 'Finding route and fare…');
   static String get routeFailed => _t('রাস্তা বা ভাড়া পাওয়া যায়নি।', 'Could not get the route or fare.');
-  static String get tooFar => _t('জায়গাটা অনেক দূরে। ৫০ কিমির ভেতরে গন্তব্য দিন।', 'Too far. Choose a place within 50 km.');
+  static String get tooFar => _t('জায়গাটা অনেক দূরে। ${digits(AppRules.now.maxKm)} কিমির ভেতরে গন্তব্য দিন।', 'Too far. Choose a place within ${AppRules.now.maxKm} km.');
   static String get tooNear => _t('ওঠার জায়গা আর গন্তব্য প্রায় একই।', 'Pickup and destination are almost the same.');
   static String get tryAgain => _t('আবার চেষ্টা করুন', 'Try again');
   static String tripLine(num km, int min) =>
@@ -257,10 +259,14 @@ class S {
   static String kmFare(num km, num rate) => _t('${digits(plain(km))} কিমি × ৳${digits(plain(rate))}', '${plain(km)} km × ৳${plain(rate)}');
   static String minFare(int min, num rate) => _t('${digits(min)} মিনিট × ৳${digits(plain(rate))}', '$min min × ৳${plain(rate)}');
   static String get cashOnly => _t('নগদ পেমেন্ট', 'Cash payment');
-  static String vehicleOff(String id) =>
-      _t('${vehicleName(id)} এখনো চালু হয়নি, শিগগির আসছে', '${vehicleName(id)} is not available yet. Coming soon.');
-  static String vehicleGone(String id) =>
-      _t('${vehicleName(id)} এখন বন্ধ আছে, তাই বাইকের ভাড়া দেখানো হলো', '${vehicleName(id)} is off right now, so this is the bike fare');
+  static String vehicleOff(String id) => id == 'bike'
+      ? _t('বাইক এখন বন্ধ আছে, একটু পরে দেখুন', 'Bike rides are off right now. Please check later.')
+      : _t('${vehicleName(id)} এখনো চালু হয়নি, শিগগির আসছে', '${vehicleName(id)} is not available yet. Coming soon.');
+  static String vehicleGone(String id, String other) => _t(
+    '${vehicleName(id)} এখন বন্ধ আছে, তাই ${vehicleName(other)}${other == 'auto' ? 'র' : 'ের'} ভাড়া দেখানো হলো',
+    '${vehicleName(id)} is off right now, so this is the ${vehicleName(other).toLowerCase()} fare',
+  );
+  static String get ridesOff => _t('রাইড এখন বন্ধ আছে, একটু পরে আবার দেখুন', 'Rides are off right now. Please try again later.');
   static String seats(String id, int n) => id == 'auto'
       ? _t('পুরো অটো, ${digits(n)} জন', 'Whole auto, ${digits(n)} seats')
       : _t('${digits(n)} জন', '${digits(n)} ${n == 1 ? 'seat' : 'seats'}');
@@ -286,14 +292,14 @@ class S {
   static String etaTo(String place, int n) => _t('$place পৌঁছাতে প্রায় ${digits(n)} মিনিট', 'About ${digits(n)} min to $place');
   static String get newPerson => _t('নতুন', 'New');
   static String get callFailed => _t('ফোনের কল বা মেসেজ খোলা যায়নি', "Couldn't open calls or messages");
-  static String get noShowForRider => _t('চালক ৫ মিনিট অপেক্ষা করে রাইড বাতিল করেছেন', 'The driver waited 5 minutes and cancelled the ride');
+  static String get noShowForRider => _t('চালক ${digits(AppRules.now.noShow)} মিনিট অপেক্ষা করে রাইড বাতিল করেছেন', 'The driver waited ${AppRules.now.noShow} min and cancelled the ride');
   static String get closedByAdmin => _t('অ্যাডমিন রাইডটা বন্ধ করেছেন', 'The admin closed this ride');
   static String get ratingNotSaved => _t('রেটিং জমা হয়নি, তবে রাইড ঠিকমতো শেষ হয়েছে', "Your rating wasn't saved, but the ride is complete");
   static String get actionFailed => _t('হয়নি। ইন্টারনেট দেখে আবার চাপুন।', "That didn't work. Check the internet and try again.");
   static String get requestGone => _t('রিকোয়েস্টটা আর নেই', 'That request is no longer available');
   static String get riderCancelled => _t('যাত্রী রাইড বাতিল করেছেন', 'The passenger cancelled the ride');
   static String get pinWrong => _t('পিন মেলেনি। ৪ অঙ্কের পিনটা আবার শুনে নিন।', "PIN doesn't match. Ask for the 4-digit PIN again.");
-  static String get tooEarlyNoShow => _t('এখনো ৫ মিনিট হয়নি, একটু পরে আবার চাপুন', "It hasn't been 5 minutes yet. Try again shortly.");
+  static String get tooEarlyNoShow => _t('এখনো ${digits(AppRules.now.noShow)} মিনিট হয়নি, একটু পরে আবার চাপুন', "It hasn't been ${AppRules.now.noShow} min yet. Try again shortly.");
   static String requestInfo(num away, num km) =>
       _t('আপনার থেকে ${digits(plain(away))} কিমি দূরে · রাইড ${digits(plain(km))} কিমি', '${plain(away)} km from you · Ride ${plain(km)} km');
   static String awayInfo(String place, num away) => _t('$place · ${digits(plain(away))} কিমি', '$place · ${plain(away)} km');
@@ -479,7 +485,7 @@ class S {
   static String get orderPin => _t('হাতে পাওয়ার পিন', 'Delivery PIN');
   static String get tellOrderPin => _t('জিনিস হাতে পেয়ে তবেই বলুন', 'Tell it only after you get the goods');
   static String get orderLateNote =>
-      _t('দোকান নেওয়ার পর ৪৫ মিনিটেও চালক না এলে এখানে বাতিল করা যাবে', 'If no driver comes within 45 minutes, you can cancel here');
+      _t('দোকান নেওয়ার পর ${digits(AppRules.now.patience)} মিনিটেও চালক না এলে এখানে বাতিল করা যাবে', 'If no driver comes within ${AppRules.now.patience} minutes, you can cancel here');
   static String get cancelOrder => _t('অর্ডার বাতিল করুন', 'Cancel the order');
   static String get orderArrived => _t('অর্ডার পৌঁছে গেছে', 'Order delivered');
   static String get orderPaid => _t('মোট দিয়েছেন · নগদ', 'Total paid · Cash');
@@ -706,8 +712,8 @@ class S {
   static String get offlineNote =>
       _t('আপনি অফলাইনে আছেন, রিকোয়েস্ট আসবে না', "You are offline, so no requests will come");
   static String get missedNote => _t(
-    '১৫ সেকেন্ডে গ্রহণ করেননি, রিকোয়েস্টটা পরের কাছের চালকের কাছে চলে গেছে',
-    'Not accepted in 15 seconds, so the request went to the next nearest driver',
+    '${digits(AppRules.now.seconds)} সেকেন্ডে গ্রহণ করেননি, রিকোয়েস্টটা পরের কাছের চালকের কাছে চলে গেছে',
+    'Not accepted in ${AppRules.now.seconds} seconds, so the request went to the next nearest driver',
   );
   static String get waitingNote => _t('নতুন রিকোয়েস্টের অপেক্ষায়…', 'Waiting for new requests…');
   static String get showRequestDemo => _t('নতুন রিকোয়েস্ট দেখান (ডেমো)', 'Show a new request (demo)');

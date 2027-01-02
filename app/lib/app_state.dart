@@ -75,7 +75,20 @@ class AppState extends ChangeNotifier {
       S.bangla = saved == 'bn';
       screen = _root;
     }
+    if (profile != null) _watchRules();
     if (shopMode) watchShop();
+  }
+
+  /// অ্যাডমিনের "অ্যাপের সেটিং" পাতার নিয়ম, বদলালে সাথে সাথে বসে
+  StreamSubscription<AppRules>? _rulesSub;
+  void _watchRules() {
+    _rulesSub?.cancel();
+    _rulesSub = rides.appRules().listen((r) {
+      final bike = AppRules.now.bike;
+      AppRules.now = r;
+      if (r.bike != bike) _loadVehicles();
+      notifyListeners();
+    }, onError: (_) {});
   }
 
   static const demoProfile = Profile(uid: 'demo', name: '[যাত্রী]', phone: '01700000000');
@@ -253,6 +266,7 @@ class AppState extends ChangeNotifier {
   void onLogin(Profile p) {
     profile = p;
     picker = PhotoPicker(_prefs, p.uid);
+    _watchRules();
     if (shopMode) watchShop();
     go(_root);
   }
@@ -266,6 +280,7 @@ class AppState extends ChangeNotifier {
   Future<void> logout() async {
     // আগে শোনা বন্ধ, নইলে লগআউটের পর সার্ভার "অনুমতি নেই" বলে
     _stopShop();
+    _rulesSub?.cancel();
     shopPhotos.clear();
     await auth.signOut();
     profile = null;
@@ -1333,7 +1348,7 @@ class AppState extends ChangeNotifier {
     quoteError = null;
     bookError = null;
     final far = metersBetween(a.point, b.point);
-    if (far < 100 || far > 50000) {
+    if (far < 100 || far > AppRules.now.maxKm * 1000) {
       quoting = false;
       quoteError = far < 100 ? S.tooNear : S.tooFar;
       notifyListeners();
@@ -1343,7 +1358,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     RouteInfo? r;
     var all = const <String, FareQuote>{};
-    var off = false;
+    var off = false, noRides = false;
     try {
       final parcel = parcelMode ? await rides.parcelRules() : null;
       if (parcel?.on == false) {
@@ -1353,6 +1368,7 @@ class AppState extends ChangeNotifier {
         final rates = parcel == null ? rides.vehicleRates() : rides.rates().then((b) => {'bike': b});
         final (way, now) = await (geo.route(a.point, b.point), rates).wait;
         r = way;
+        noRides = now.isEmpty; // অ্যাডমিন সব গাড়িই বন্ধ রেখেছেন
         all = {for (final e in now.entries) e.key: e.value.quote(way, extra: parcel?.extra(parcelKg) ?? 0)};
       }
     } catch (_) {}
@@ -1360,6 +1376,8 @@ class AppState extends ChangeNotifier {
     quoting = false;
     if (off) {
       quoteError = S.parcelOff;
+    } else if (noRides) {
+      quoteError = S.ridesOff;
     } else if (all.isEmpty) {
       quoteError = S.routeFailed;
     } else {
@@ -1370,8 +1388,9 @@ class AppState extends ChangeNotifier {
       } else {
         openVehicles = all.keys.toSet();
         if (!all.containsKey(vehicleId)) {
-          bookError = S.vehicleGone(vehicleId);
-          vehicleId = 'bike';
+          final other = all.keys.first;
+          bookError = S.vehicleGone(vehicleId, other);
+          vehicleId = other;
         }
       }
       quote = all[vehicleId];
@@ -1502,6 +1521,7 @@ class AppState extends ChangeNotifier {
     _endTrip();
     _stopShop();
     _stopMarket();
+    _rulesSub?.cancel();
     _timer?.cancel();
     super.dispose();
   }

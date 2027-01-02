@@ -213,7 +213,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         Icons.two_wheeler,
                         tint(0xFFDDF1E8),
                         true,
-                        app.openDestination,
+                        () => app.openVehicles.contains('bike')
+                            ? app.openDestination()
+                            : showDemoNote(context, S.vehicleOff('bike')),
                       ),
                       ServiceTile(
                         S.vehicleName('auto'),

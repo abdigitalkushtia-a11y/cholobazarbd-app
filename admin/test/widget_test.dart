@@ -9,6 +9,7 @@ import 'package:cholobazarbd_admin/colors.dart';
 import 'package:cholobazarbd_admin/admin_errand.dart';
 import 'package:cholobazarbd_admin/admin_medicine.dart';
 import 'package:cholobazarbd_admin/words.dart';
+import 'package:cholobazarbd_admin/admin_settings.dart';
 import 'package:cholobazarbd_admin/admin_vehicles.dart';
 import 'package:cholobazarbd_admin/admin_shop_money.dart';
 import 'package:cholobazarbd_admin/admin_complaints.dart';
@@ -487,6 +488,54 @@ void main() {
       expect(missingDocs(d), contains(en ? 'Registration or municipality paper' : 'রেজিস্ট্রেশন বা পৌরসভার কাগজ'));
       await show(RideRow({...ride('done'), 'vehicle': 'car'}, onTap: () {}));
       expect(find.text(en ? 'Car' : 'কার'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (en, dark) in [(false, false), (true, true)]) {
+    testWidgets('অ্যাপের সেটিং: নিয়ম আর সেবার সুইচ (${en ? 'English' : 'বাংলা'})', (tester) async {
+      tester.view.physicalSize = const Size(360, 1700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      english.value = en;
+      Look.dark = dark;
+      addTearDown(() {
+        english.value = false;
+        Look.dark = false;
+      });
+      Map<String, dynamic>? rules;
+      final sent = <(String, Map<String, dynamic>)>[];
+      var fail = false;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(backgroundColor: kGround, body: SingleChildScrollView(child: Column(children: [
+        AppRulesForm(const {'seconds': 20, 'bike': true}, onSave: (d) async => rules = d),
+        ServiceSwitches(const {'app': {'seconds': 20}, 'shop': {'on': false, 'limit': 700, 'percent': 5}}, onSave: (id, d) async {
+          if (fail) throw 'x';
+          sent.add((id, d));
+        }),
+      ])))));
+      expect(find.text(en ? '20' : '২০'), findsOneWidget); // আগে বসানোটা, বাকিগুলো শুরুর মান
+      await tester.enterText(find.byKey(const Key('seconds')), '৫');
+      await tester.tap(find.text(en ? 'Save' : 'রাখুন'));
+      await tester.pump();
+      expect(rules, isNull);
+      await tester.enterText(find.byKey(const Key('seconds')), '৩০');
+      await tester.tap(find.text(en ? 'Save' : 'রাখুন'));
+      await tester.pumpAndSettle();
+      expect(rules, {'radius': 5, 'seconds': 30, 'noShow': 5, 'maxKm': 50, 'patience': 45});
+      bool on(String id) => tester.widget<SwitchListTile>(find.byKey(Key('on-$id'))).value;
+      expect([for (final s in services) on(s.id)], [true, false, false, true, false, true, false]);
+      for (final id in ['bike', 'auto', 'shop']) {
+        await tester.tap(find.byKey(Key('on-$id')));
+        await tester.pumpAndSettle();
+      }
+      expect([for (final (id, _) in sent) id], ['app', 'auto', 'shop']);
+      expect(sent[0].$2, {'bike': false});
+      expect(sent[1].$2, {'base': 30, 'perKm': 14, 'perMin': 1.5, 'on': true}); // প্রথমবার রেটও বসে
+      expect(sent[2].$2, {'on': true});
+      fail = true;
+      await tester.tap(find.byKey(const Key('on-car')));
+      await tester.pumpAndSettle();
+      expect(on('car'), isFalse);
       expect(tester.takeException(), isNull);
     });
   }

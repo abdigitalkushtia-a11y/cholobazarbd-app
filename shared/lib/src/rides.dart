@@ -14,6 +14,7 @@ import 'geo.dart';
 import 'medicine.dart';
 import 'money.dart';
 import 'orders.dart';
+import 'app_rules.dart';
 import 'parcel.dart';
 import 'vehicles.dart';
 
@@ -144,7 +145,7 @@ class BookedRide {
   /// পিন লাগে শেষে, ক্রেতার হাতে জিনিস দেওয়ার সময় (রাইড আর পার্সেলে শুরুতে)
   bool get pinAtEnd => order != null || errand != null;
 
-  /// দোকানের অর্ডার ক্রেতা এখন বাতিল করতে পারেন কি না: দোকান নেওয়ার আগে, বা ৪৫ মিনিটেও চালক না পেলে
+  /// দোকানের অর্ডার ক্রেতা এখন বাতিল করতে পারেন কি না: দোকান নেওয়ার আগে, বা [orderPatience] পার হলেও চালক না পেলে
   /// লিস্টের বাজার বাতিল করা যায় চালক বাজারে পৌঁছানোর আগে পর্যন্ত, তারপর তিনি নিজের টাকায় কেনা শুরু করেন
   bool get buyerCanCancel => switch (status) {
     RideStatus.searching || RideStatus.accepted when errand != null => true,
@@ -255,13 +256,13 @@ class BookedRide {
 }
 
 /// চালক রিকোয়েস্ট গ্রহণের জন্য কত সেকেন্ড পাবেন
-const requestSeconds = 15;
+int get requestSeconds => AppRules.now.seconds;
 
 /// যাত্রীর অ্যাপ এর পর পরের চালকের কাছে যায় (নেটের দেরির জন্য ৩ সেকেন্ড বেশি)
-const offerWait = Duration(seconds: requestSeconds + 3);
+Duration get offerWait => Duration(seconds: requestSeconds + 3);
 
 /// কত দূরের চালককে জিজ্ঞেস করা হবে (মিটার, সোজা পথে)
-const searchRadius = 5000.0;
+double get searchRadius => AppRules.now.radius * 1000.0;
 
 /// সোজা পথের মিটার থেকে আনুমানিক মিনিট: রাস্তা ১.৩ গুণ, শহরে ঘণ্টায় ২০ কিমি।
 /// প্রতিবার রুটের সার্ভারে না গিয়ে হিসাব, যাতে ফ্রি সীমা শেষ না হয়।
@@ -315,8 +316,11 @@ abstract class RideStore {
   bool get live;
   Future<FareRates> rates();
 
-  /// যেসব গাড়ি এখন চালু, আর তাদের রেট। বাইক সব সময় থাকে।
+  /// যেসব গাড়ি এখন চালু, আর তাদের রেট
   Future<Map<String, FareRates>> vehicleRates();
+
+  /// অ্যাডমিনের বসানো নিয়ম, বদলালে সাথে সাথে নতুনটা
+  Stream<AppRules> appRules();
 
   /// চালক খোঁজা চলছে এমন রাইড (অ্যাপ বন্ধ করে খুললে ফিরিয়ে আনতে)
   Future<BookedRide?> active(Profile rider);
@@ -429,16 +433,22 @@ class FirebaseRideStore implements RideStore {
   @override
   Future<Map<String, FareRates>> vehicleRates() async {
     final bike = rates();
+    final app = _db.doc('settings/app').get(_server).timeout(_wait);
     final others = await Future.wait([
       for (final id in const ['auto', 'car']) _db.doc('settings/$id').get(_server).timeout(_wait),
     ]);
+    final now = AppRules.from((await app).data());
+    final bikeRates = await bike;
     return {
-      'bike': await bike,
+      if (now.bike) 'bike': bikeRates,
       for (final s in others)
         if (s.data() case {'on': true, 'base': final num base, 'perKm': final num perKm, 'perMin': final num perMin})
           s.id: FareRates(base: base, perKm: perKm, perMin: perMin),
     };
   }
+
+  @override
+  Stream<AppRules> appRules() => _db.doc('settings/app').snapshots().map((d) => AppRules.from(d.data()));
 
   @override
   Future<BookedRide?> active(Profile rider) async {
@@ -852,6 +862,12 @@ class DemoRideStore implements RideStore {
 
   @override
   Future<Map<String, FareRates>> vehicleRates() async => open;
+
+  /// অ্যাডমিনের প্যানেলের মতো
+  final rules = StreamController<AppRules>.broadcast();
+
+  @override
+  Stream<AppRules> appRules() => rules.stream;
 
   @override
   Future<BookedRide?> active(Profile rider) async =>
